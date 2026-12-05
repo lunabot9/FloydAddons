@@ -5,15 +5,17 @@ import java.util.regex.Pattern
 
 internal class FloydServerIdAccumulator {
     private val seenIds = linkedSetOf<String>()
+    private var replacementIds: List<String> = emptyList()
     var currentId: String = ""
         private set
 
     fun clear() {
         seenIds.clear()
+        replacementIds = emptyList()
         currentId = ""
     }
 
-    fun cachedIds(): List<String> = seenIds.toList()
+    fun cachedIds(): List<String> = replacementIds
 
     fun scanText(text: String): Boolean {
         val serverLine = SERVER_LINE_PATTERN.matcher(text)
@@ -40,10 +42,7 @@ internal class FloydServerIdAccumulator {
     fun scanScoreboardText(text: String): Boolean {
         if (scanText(text)) return true
 
-        for (prefix in PREFIXES) {
-            val abbreviation = Pattern.compile(
-                "(?i)(?:^|\\s)${Pattern.quote(prefix.first().toString())}(\\d{1,4}[a-z]{1,4})(?:\\s|$)"
-            )
+        for ((prefix, abbreviation) in ABBREVIATION_PATTERNS) {
             val match = abbreviation.matcher(text)
             if (match.find()) {
                 addAbbreviatedId(prefix, match.group(1))
@@ -68,6 +67,7 @@ internal class FloydServerIdAccumulator {
 
         val abbreviated = normalizedPrefix.first() + normalizedSuffix
         if (!abbreviated.equals(fullId, ignoreCase = true)) seenIds.add(abbreviated)
+        updateReplacementIds()
     }
 
     private fun addAbbreviatedId(matchedPrefix: String, suffix: String) {
@@ -82,12 +82,18 @@ internal class FloydServerIdAccumulator {
             val expanded = prefix + normalizedSuffix
             if (!expanded.equals(abbreviation, ignoreCase = true)) seenIds.add(expanded)
         }
+        updateReplacementIds()
     }
 
     private fun addRawId(id: String) {
         val normalized = id.lowercase(Locale.ROOT)
         currentId = normalized
         seenIds.add(normalized)
+        updateReplacementIds()
+    }
+
+    private fun updateReplacementIds() {
+        if (replacementIds.size != seenIds.size) replacementIds = seenIds.toList()
     }
 
     private fun serverIdAfterDate(text: String): String? {
@@ -109,20 +115,21 @@ internal class FloydServerIdAccumulator {
 
     companion object {
         private val PREFIXES = listOf("mini", "mega", "lobby", "limbo", "housing", "prototype", "node", "legacylobby")
+        private val ABBREVIATION_PATTERNS = PREFIXES.distinctBy { it.first() }.map { prefix ->
+            prefix to Pattern.compile("(?i)(?:^|\\s)${Pattern.quote(prefix.first().toString())}(\\d{1,4}[a-z]{1,4})(?:\\s|$)")
+        }
         val FULL_SERVER_ID_PATTERN: Pattern = Pattern.compile("(?i)(${PREFIXES.joinToString("|")})(\\d{1,4}[a-z]{0,4})")
         val SERVER_LINE_PATTERN: Pattern = Pattern.compile("(?i)Server:\\s*(${PREFIXES.joinToString("|")})(\\d{1,4}[a-z]{0,4})")
         private val DATE_PATTERN: Pattern = Pattern.compile("\\d{2}/\\d{2}/\\d{2}")
 
         fun replaceIgnoreCase(input: String, find: String, replace: String): String {
             if (find.isEmpty()) return input
-            val lowerInput = input.lowercase(Locale.ROOT)
-            val lowerFind = find.lowercase(Locale.ROOT)
-            if (!lowerInput.contains(lowerFind)) return input
+            var hit = input.indexOf(find, ignoreCase = true)
+            if (hit < 0) return input
 
             val out = StringBuilder(input.length)
             var index = 0
             while (index < input.length) {
-                val hit = lowerInput.indexOf(lowerFind, index)
                 if (hit < 0) {
                     out.append(input, index, input.length)
                     break
@@ -130,6 +137,7 @@ internal class FloydServerIdAccumulator {
                 out.append(input, index, hit)
                 out.append(replace)
                 index = hit + find.length
+                hit = input.indexOf(find, startIndex = index, ignoreCase = true)
             }
             return out.toString()
         }

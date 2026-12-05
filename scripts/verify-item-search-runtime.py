@@ -60,6 +60,33 @@ def main():
     mouse(all_items["x"] + 15, all_items["y"] + 70, event="scroll", amount=-1)
     shot("page-two")
     assert panel()["page"] == 1
+    for skin in ["PET_SKIN_SCATHA_MECHA", "PET_SKIN_REINDEER_ELEMENTAL", "ICE_KNIGHT_PERSONALITY"]:
+        result = query("@" + skin, skin.lower())
+        assert result["matches"] == 1 and result["tiles"][0]["id"] == skin
+        tile = result["tiles"][0]
+        mouse(tile["x"] + 8, tile["y"] + 8, event="move")
+        shot(skin.lower() + "-tooltip")
+        assert panel()["hoveredItem"] == skin and panel()["nativeItemTooltips"]
+    def select_query(text, reverse=False):
+        p = query(text, "drag-query")
+        left, right, y = p["searchX"] + 1, p["x"] + p["width"] + 20, p["searchY"] + 4
+        # Start inside the field; keep capture when dragging beyond the panel edge.
+        start = p["searchX"] + p["searchTextWidth"] + 2 if reverse else left
+        end = p["searchX"] - 20 if reverse else right
+        mouse(start, y, event="down", button=0)
+        mouse(end, y, event="drag", button=0, deltaX=end-start, deltaY=0)
+        mouse(end, y, event="up", button=0)
+        shot("drag-highlight")
+        assert panel()["selectedText"] == text and not panel()["draggingSearch"]
+
+    select_query("hyperion")
+    request("/action", {"action": "inputKey", "keyCode": 259, "event": "press"})
+    shot("drag-backspace")
+    assert panel()["query"] == ""
+    select_query("enchanted", reverse=True)
+    request("/type", {"text": "bow"})
+    shot("drag-replace")
+    assert panel()["query"] == "bow"
     hyperion = query("hyperion", "hyperion")
     assert hyperion["matches"] == 1 and hyperion["tiles"][0]["id"] == "HYPERION"
     tile = hyperion["tiles"][0]
@@ -164,6 +191,10 @@ def main():
     request("/action", {"action": "inputKey", "keyCode": 69})
     shot("inventory")
     assert request("/state")["itemSearch"]["inventoryPanelVisible"]
+    select_query("hyperion", reverse=True)
+    request("/action", {"action": "inputKey", "keyCode": 261, "event": "press"})
+    shot("sidebar-drag-delete")
+    assert panel()["query"] == ""
     p = query("enchanted", "inventory-typing")
     assert request("/state")["itemSearch"]["inventoryPanelVisible"] and p["matches"] > 0
     # E is the inventory close key. It must be consumed while the search box is focused.
@@ -199,8 +230,8 @@ def main():
     assert detail["mobDyeColors"]["CHEST"] == 255
     assert detail["dropChancesBelowIcons"] and detail["dropChancesOnHover"]
     assert detail["dropLabelFormat"] == "fraction" and detail["dropHoverFormat"] == "percentage_and_fraction"
-    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["chance"] == "1%" for d in detail["drops"])
-    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["percentage"] == "1%" and d["fraction"] == "1/100" and "1/100" in d["tooltip"] for d in detail["drops"])
+    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["chance"] == "2.5%" for d in detail["drops"])
+    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["percentage"] == "2.5%" and d["fraction"] == "1/40" and "1/40" in d["tooltip"] for d in detail["drops"])
     assert any(d["item"].split(":")[0] == "ROTTEN_FLESH" for d in detail["drops"])
     final = request("/state")
     args.output.parent.mkdir(parents=True, exist_ok=True)

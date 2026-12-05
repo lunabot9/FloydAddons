@@ -11,6 +11,7 @@ import org.joml.Vector4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -23,19 +24,49 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
 
+    //? if >=26.2 {
+    /*@ModifyArg(method = "render", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ShaderManager;getPostChain(Lnet/minecraft/resources/Identifier;Ljava/util/Set;)Lnet/minecraft/client/renderer/PostChain;"), index = 0)
+    *///?} else {
+    @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/renderer/ShaderManager;getPostChain(Lnet/minecraft/resources/Identifier;Ljava/util/Set;)Lnet/minecraft/client/renderer/PostChain;"), index = 0)
+    //?}
+    private net.minecraft.resources.Identifier floydaddons$cleanPlayerOutline(net.minecraft.resources.Identifier id) {
+        if (id.equals(net.minecraft.resources.Identifier.withDefaultNamespace("entity_outline"))
+            && (gg.floyd.features.impl.pvp.FloydPlayerEsp.usesOutline() || gg.floyd.features.impl.render.FloydMobEsp.usesOutline())) {
+            return net.minecraft.resources.Identifier.fromNamespaceAndPath("floydaddons", gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineEffect());
+        }
+        return id;
+    }
+
+    //? if >=26.2 {
+    /*@Inject(method = "render", at = @At("HEAD"))
+    *///?} else {
     @Inject(method = "renderLevel", at = @At("HEAD"), require = 0)
+    //?}
     private void floydaddons$captureRenderMatrices(
         GraphicsResourceAllocator allocator,
+        //? if <26.3 {
         DeltaTracker deltaTracker,
+        //?}
         boolean renderBlockOutline,
         CameraRenderState cameraRenderState,
+        //? if <26.3 {
         Matrix4fc viewRotationMatrix,
+        //?}
         com.mojang.blaze3d.buffers.GpuBufferSlice fogBuffer,
         Vector4f fogColor,
         boolean renderSky,
+        //? if >=26.3 {
+        /*boolean renderClouds,
+        *///?}
+        //? if <26.2 {
         ChunkSectionsToRender chunkSectionsToRender,
+        //?}
         CallbackInfo ci
     ) {
+        //? if >=26.3 {
+        /*WorldToScreen.capture(cameraRenderState, cameraRenderState.viewRotationMatrix);
+        *///?} else {
         WorldToScreen.capture(cameraRenderState, viewRotationMatrix);
+        //?}
     }
 }

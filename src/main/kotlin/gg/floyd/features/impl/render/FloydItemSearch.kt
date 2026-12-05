@@ -59,6 +59,8 @@ object FloydItemSearch : Module("Item Search", category = Category.RENDER,
         on<ScreenEvent.MouseClick> {
             sidebar(screen)?.let { if (it.click(click, screen)) cancel() }
         }
+        on<ScreenEvent.MouseDrag> { sidebar(screen)?.let { if (it.drag(click, deltaX, deltaY)) cancel() } }
+        on<ScreenEvent.MouseRelease> { sidebar(screen)?.let { if (it.release(click)) cancel() } }
         on<ScreenEvent.KeyPress> { sidebar(screen)?.let { if (it.key(input)) cancel() } }
         on<ScreenEvent.CharType> { sidebar(screen)?.let { if (it.character(input)) cancel() } }
         on<ScreenEvent.MouseScroll> { sidebar(screen)?.let { if (it.scroll(x, y, vertical)) cancel() } }

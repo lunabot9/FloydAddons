@@ -353,7 +353,7 @@ class RoundRectPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
             outTL: Int, outTR: Int, outBR: Int, outBL: Int, outlineWidth: Float,
         ) {
             if (outlineWidth > 0f) {
-                collector.submitRoundedRect(pose, w, h, floatArrayOf(radTL, radTR, radBR, radBL), intArrayOf(outTL, outTR, outBR, outBL))
+                collector.submitRoundedOutline(pose, w, h, floatArrayOf(radTL, radTR, radBR, radBL), outTL, outlineWidth)
                 val inner = PoseStack()
                 inner.mulPose(pose.last().pose())
                 inner.translate(outlineWidth, outlineWidth, 0.001f)
@@ -379,6 +379,8 @@ class RoundRectPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
 
             val p0 = pose.transformPosition(Vector2f(x0.toFloat(), y0.toFloat()))
             val p1 = pose.transformPosition(Vector2f(x1.toFloat(), y1.toFloat()))
+
+            if (!p0.x.isFinite() || !p0.y.isFinite() || !p1.x.isFinite() || !p1.y.isFinite()) return
 
             val screenLeft  = minOf(p0.x, p1.x).roundToInt()
             val screenTop   = minOf(p0.y, p1.y).roundToInt()

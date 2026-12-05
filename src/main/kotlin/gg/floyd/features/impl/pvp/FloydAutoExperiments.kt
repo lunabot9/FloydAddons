@@ -59,6 +59,7 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
     private var renewPending = false
     private var tableStageSerial = 0
     private val finishedGames = mutableSetOf<ExperimentGame>()
+    private var sessionLevel: net.minecraft.client.multiplayer.ClientLevel? = null
     var status = "Open the Experimentation Table"; private set
     private val activeTitle = Regex("^(Chronomatron|Ultrasequencer|Superpairs)\\s*\\([^)]*\\)$", RegexOption.IGNORE_CASE)
     private val roundPattern = Regex("Round:\\s*(\\d+)", RegexOption.IGNORE_CASE)
@@ -88,6 +89,7 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
     }
 
     fun resetSession() {
+        sessionLevel = mc.level
         focusGuard.reset(mc.window?.isFocused ?: false, now()); ignoredFocusClicks = 0; blockedMenuClicks = 0
         clearMenu(); finishedGames.clear(); stakesGoals.clear(); manualPause = false; lastRoundStoppedAt = 0
         tableOpener.reset()
@@ -96,7 +98,7 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
         status = "Open the Experimentation Table"
     }
     private fun clearMenu() {
-        ownedMenu = null; ownedScreen = null; authoritative = emptyList(); cachedFrame = null
+        ownedMenu = null; ownedScreen = null; title = ""; authoritative = emptyList(); cachedFrame = null
         cachedRevision = -1; routerSentAt = null; solver.reset(); roundReader.reset()
     }
     override fun onEnable() { super.onEnable(); resetSession() }
@@ -113,9 +115,13 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
         listOf("Chronomatron", "Ultrasequencer", "Superpairs").any { name.startsWith(it, true) && name.contains("Stakes", true) }
 
     private fun ownsMenuInput(screen: net.minecraft.client.gui.screens.Screen): Boolean {
-        if (!allowedServer()) return false
+        if (!allowedServer() || manualPause || solver.halted) return false
         val container = screen as? AbstractContainerScreen<*> ?: return false
-        return container.menu is ChestMenu && container.menu === mc.player?.containerMenu && recognized(clean(screen.title.string))
+        // Navigation, rewards and confirmation screens remain manually clickable.
+        // Protect only a running memory game from accidental/refocus clicks.
+        return container.menu is ChestMenu && container.menu === mc.player?.containerMenu &&
+            activeTitle.matches(clean(screen.title.string)) &&
+            (superpairs || !clean(screen.title.string).startsWith("Superpairs", true))
     }
 
     private fun attach(): Boolean {
@@ -124,6 +130,8 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
         val name = clean(screen.title.string)
         if (!recognized(name) || (activeTitle.matches(name) && menu.rowCount != 6)) return false
         if (ownedMenu !== menu) {
+            // Explicitly reopening the table is a new attempt, including after a halt.
+            if (name.equals("Experimentation Table", true) && (manualPause || solver.halted || allSessionsComplete)) resetSession()
             clearMenu(); ownedMenu = menu; ownedScreen = screen; title = name
             // Bootstrap only once. All subsequent observations come from authoritative packets,
             // never Minecraft's locally predicted inventory after our clicks.
@@ -181,6 +189,9 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
     }
 
     private fun tick() {
+        // Proxy transfers can replace the level without a connection DISCONNECT event.
+        // Also covers loading with the module already enabled in the saved config.
+        if (sessionLevel !== mc.level) resetSession()
         focusGuard.observe(mc.isWindowActive, now())
         if (!allowedServer()) return
         if (autoOpen && !allSessionsComplete && mc.screen == null && !manualPause) {
@@ -247,7 +258,7 @@ object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP
         val c = card(index, authoritative[index]); val text = c.name + " " + c.lore.joinToString(" ")
         (text.contains("Click to claim rewards", true) || c.name.equals("Claim Rewards", true)) && !paidOrLocked(text)
     }
-    private fun paidOrLocked(text: String) = Regex("bits|renew|recharge|purchase|not enough|on cooldown|already (?:played|completed)|locked|unavailable", RegexOption.IGNORE_CASE).containsMatchIn(text)
+    private fun paidOrLocked(text: String) = ExperimentMenuPolicy.paidOrLocked(text)
     private fun sendRouterClick(slot: Int) { if (click(slot)) { routerSentAt = now(); status = "Waiting for next experiment menu" } }
     private fun routeMenu() {
         if (autoClaim && (title.equals("Experiment Over", true) || title.equals("Superpairs Rewards", true))) {

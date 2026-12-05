@@ -6,13 +6,18 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class FloydUiPaletteTest {
-    @Test fun `all six presets cover every customizable role`() {
-        assertEquals(6, FloydUiPalette.presets.size)
+    @Test fun `all presets cover every customizable role`() {
+        assertEquals(12, FloydUiPalette.presets.size)
         FloydUiPalette.presets.forEach { (name, palette) ->
             assertEquals(FloydUiPalette.roles.keys, palette.colors.keys, name)
             assertTrue(palette.colors.values.all { it ushr 24 == 255 }, "$name has an opaque base")
         }
-        assertEquals(6, FloydUiPalette.presets.values.map { it["Accent"] }.distinct().size)
+        assertEquals(FloydUiPalette.presets.size, FloydUiPalette.presets.values.map { it["Accent"] }.distinct().size)
+    }
+
+    @Test fun `saved preset indices keep the original order`() {
+        assertEquals(listOf("Midnight Silver", "Golden Amber", "Nebula Violet", "Glacier Blue", "Emerald Grove", "Rose Quartz"),
+            FloydUiPalette.presets.keys.take(6))
     }
 
     @Test fun `Golden Amber retains the original Floyd menu colors`() {

@@ -254,13 +254,13 @@ object NvgTextReplay {
         pose.mulPose(matrix)
         if (run.wrapWidth <= 0f) {
             collector.submitText(pose, 0f, 0f, Component.literal(run.text).visualOrderText, false,
-                Font.DisplayMode.SEE_THROUGH, run.color, 0, LightTexture.FULL_BRIGHT, 0)
+                Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT, run.color, 0, 0)
         } else {
             val lines = ClickGuiFont.font.split(Component.literal(run.text), MsdfFontMetrics.wrapUnitsFor(run.wrapWidth, run.size))
             var lineY = 0f
             for (line in lines) {
                 collector.submitText(pose, 0f, lineY, line, false,
-                    Font.DisplayMode.SEE_THROUGH, run.color, 0, LightTexture.FULL_BRIGHT, 0)
+                    Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT, run.color, 0, 0)
                 lineY += MsdfFontMetrics.LINE_HEIGHT * run.lineHeight
             }
         }

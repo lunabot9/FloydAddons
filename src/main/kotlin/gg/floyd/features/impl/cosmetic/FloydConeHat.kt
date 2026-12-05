@@ -68,7 +68,7 @@ object FloydConeHat : Module(
     @JvmStatic
     fun isSharedActiveFor(id: Int): Boolean =
         if (gg.floyd.clickgui.FloydSettingsModelPreviews.isConePreviewEntity(id)) true
-        else if (FloydSelfPlayer.isSelf(id)) isActive()
+        else if (FloydSelfPlayer.isSelf(id)) isActive() && !gg.floyd.features.impl.render.FloydChinaHat.enabled
         else FloydSharedCosmetics.appearanceForEntity(id)?.cone?.enabled == true
 
     @JvmStatic fun textureFor(id: Int): Identifier =

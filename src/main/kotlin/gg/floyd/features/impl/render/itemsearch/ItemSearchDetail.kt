@@ -149,7 +149,7 @@ internal class ItemSearchDetail(private val parent: Screen, val entry: SearchIte
             else -> "minecraft:" + render.replace(Regex("([a-z])([A-Z])"), "$1_$2").lowercase()
         }
         val level = mc.level ?: return null
-        preview = runCatching { BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(entityId)).orElse(null)?.create(level, EntitySpawnReason.COMMAND) as? LivingEntity }.getOrNull()
+        preview = runCatching { BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.parse(entityId)).orElse(null)?.let { gg.floyd.utils.ClientPreviewEntities.create(it, level) } as? LivingEntity }.getOrNull()
         meta?.getAsJsonArray("modifiers")?.map { it.asJsonObject }?.filter { it["type"]?.asString == "equipment" }?.forEach { m ->
             mapOf("hand" to EquipmentSlot.MAINHAND, "helmet" to EquipmentSlot.HEAD, "chestplate" to EquipmentSlot.CHEST, "leggings" to EquipmentSlot.LEGS, "feet" to EquipmentSlot.FEET).forEach { (key, slot) ->
                 m[key]?.asString?.let { id -> ItemSearchCatalog.byId[id]?.let { preview?.setItemSlot(slot, ItemSearchCatalog.icon(it).copy()) } }

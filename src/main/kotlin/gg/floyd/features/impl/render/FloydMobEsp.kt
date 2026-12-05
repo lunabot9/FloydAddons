@@ -1,5 +1,13 @@
 package gg.floyd.features.impl.render
 
+import gg.floyd.clickgui.settings.impl.SelectorSetting
+import gg.floyd.clickgui.settings.impl.NumberSetting
+import gg.floyd.features.impl.pvp.FloydPlayerEsp
+import net.minecraft.client.gui.GuiGraphics
+import net.minecraft.client.gui.drawString
+import net.minecraft.client.gui.renderItem
+import net.minecraft.world.entity.EquipmentSlot
+import gg.floyd.utils.render.WorldToScreen
 import gg.floyd.clickgui.settings.impl.BooleanSetting
 import gg.floyd.clickgui.settings.impl.ColorSetting
 import gg.floyd.clickgui.settings.impl.ExtendedSearchableListSetting
@@ -41,16 +49,30 @@ import org.lwjgl.glfw.GLFW
 object FloydMobEsp : Module(
     name = "Mob ESP",
     category = Category.RENDER,
-    description = "Floyd mob ESP filters, tracers, hitboxes, star mob matching, and stalk rendering."
+    description = "Highlights filtered mobs with silhouettes, tracers, names, health and equipment."
 ) {
     val tracers by BooleanSetting("Tracers", false, desc = "Draws mob ESP tracers.")
-    val hitboxes by BooleanSetting("Hitboxes", false, desc = "Draws mob ESP hitboxes.")
+    private val legacyHitboxes by BooleanSetting("Hitboxes", false, desc = "Legacy box preference.").hide()
+    private val highlight by SelectorSetting("Highlight", "Outline", listOf("Outline", "Box", "None"), desc = "Highlights the mob silhouette, its bounding box, or neither.")
+    val hitboxes get() = highlight == 1
+    private val outlineLook by FloydPlayerEsp.sharedOutlineLook
+    private val glowStrength by FloydPlayerEsp.sharedGlowStrength
+    private val display by SelectorSetting("Display", "Overhead", listOf("Overhead", "HUD List", "Both", "None"), desc = "Where matched mobs' names, health and equipment are shown.")
+    private val showHealth by BooleanSetting("Show Health", true, desc = "Shows matched mobs' health.")
+    private val showEquipment by BooleanSetting("Show Equipment", true, desc = "Shows equipped armor and held items when the mob has them.")
+    private val overheadScale by NumberSetting("Overhead Scale", 1f, .25f, 5f, .05f, desc = "Scale of the overhead name and equipment panels.")
+    private val borderIsEspColor by BooleanSetting("Border = ESP Color", true, desc = "Match each mob's panel border to its resolved filter color.")
+    private var overheadPlayers = 0
+    private var overheadItems = 0
+    private val overheadNames = arrayListOf<String>()
+    private val listHud by HUD("Mob ESP List", "Movable list of matching mobs, health and gear.", false, 12, 100, 1f) { example -> drawMobList(example) }
+
     val starMobs by BooleanSetting("Star Mobs", false, desc = "Highlights starred mob labels and nearby mobs.")
     private val toggleKey by KeybindSetting("Toggle Mob ESP", GLFW.GLFW_KEY_UNKNOWN, desc = "Floyd Mob ESP toggle key.").onPress {
         toggle()
         if (ClickGUIModule.enableNotification) moduleToggle(name, enabled)
     }
-    private val defaultColor by ColorSetting("Default ESP Color", Colors.ACCENT.copy(), desc = "Default color for Mob ESP tracers and hitboxes (toggle chroma inside the picker).")
+    private val defaultColor by ColorSetting("Default ESP Color", Colors.ACCENT.copy(), desc = "Default color for silhouettes, tracers, boxes, and matching panel borders.")
     private val stalkColor by ColorSetting("Tracer Color", Colors.ACCENT.copy(), desc = "Color for the stalk tracer (toggle chroma inside the picker).")
     // One searchable multi-select list covering both name and type filters. An option containing
     // ':' is treated as a type id (e.g. "minecraft:zombie"); anything else is a free-text name
@@ -190,6 +212,67 @@ object FloydMobEsp : Module(
                 drawTracerFan(targets, Color(rgba), thickness = 2f, depth = false, mirrorBehindCamera = true)
             }
         }
+    }
+
+    @JvmStatic fun usesOutline(): Boolean = enabled && highlight == 0
+    @JvmStatic fun shouldOutline(entity: Entity): Boolean = usesOutline() && entity is LivingEntity &&
+        !entity.isRemoved && !entity.isSpectator && mc.player?.let { shouldRenderDirectEntity(entity, it) } == true
+    @JvmStatic fun outlineColor(entity: Entity): Int = colorFor(entity).rgba
+    @JvmStatic fun previewColor(): Int = defaultColor.rgba
+    @JvmStatic fun replacesNameTag(entity: Entity): Boolean {
+        if (!enabled || (display != 0 && display != 2) || (!showHealth && !showEquipment)) return false
+        val mob = if (entity is ArmorStand) armorStandToMob[entity.id]?.let { mc.level?.getEntity(it) } else entity
+        return mob is LivingEntity && mc.player?.let {
+            mob.distanceToSqr(it) <= 64.0 * 64.0 && shouldRenderDirectEntity(mob, it)
+        } == true
+    }
+
+    private fun displayName(entity: LivingEntity): net.minecraft.network.chat.Component =
+        armorStandToMob.entries.firstOrNull { it.value == entity.id }?.key?.let { mc.level?.getEntity(it)?.displayName }
+            ?: entity.displayName
+
+    private fun matchingMobs(): List<LivingEntity> {
+        val player = mc.player ?: return emptyList()
+        return mc.level?.entitiesForRendering()?.filterIsInstance<LivingEntity>()?.filter {
+            !it.isRemoved && !it.isSpectator && it.distanceToSqr(player) <= 64.0 * 64.0 && shouldRenderDirectEntity(it, player)
+        }?.sortedByDescending { it.distanceToSqr(player) } ?: emptyList()
+    }
+
+    fun renderOverhead(graphics: GuiGraphics) {
+        overheadPlayers = 0; overheadItems = 0; overheadNames.clear()
+        if (!enabled || (display != 0 && display != 2) || (!showHealth && !showEquipment)) return
+        for (mob in matchingMobs()) {
+            val anchor = mob.renderPos.add(0.0, mob.bbHeight + .6, 0.0)
+            val screen = WorldToScreen.project(anchor) ?: continue
+            val scale = WorldToScreen.screenScale(anchor)?.times(.025f * overheadScale) ?: continue
+            if (!scale.isFinite() || scale <= 0f) continue
+            val name = displayName(mob)
+            FloydPlayerEsp.drawOverheadProjected(graphics, mob, anchor, screen.x, screen.y, scale,
+                FloydPlayerEsp.OverheadAppearance(name, showHealth, showEquipment, borderIsEspColor, colorFor(mob).rgba))
+            overheadPlayers++; overheadNames.add(name.string)
+            if (showEquipment) overheadItems += equipmentSlots.count { !mob.getItemBySlot(it).isEmpty }
+        }
+    }
+
+    private val equipmentSlots = arrayOf(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+        EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND)
+    private fun GuiGraphics.drawMobList(example: Boolean): Pair<Int, Int> {
+        if (!enabled || (display != 1 && display != 2)) return 0 to 0
+        val mobs = if (example) emptyList() else matchingMobs().reversed().take(12)
+        val height = maxOf(1, mobs.size) * 30 + 6
+        fill(0, 0, 230, height, 0x90000000.toInt())
+        if (mobs.isEmpty()) drawString(mc.font, "Mob ESP — no matching mobs", 5, 6, defaultColor.rgba, true)
+        for ((index, mob) in mobs.withIndex()) {
+            val y = 3 + index * 30
+            drawString(mc.font, displayName(mob), 5, y, colorFor(mob).rgba, true)
+            var x = 5
+            if (showHealth) { drawString(mc.font, "❤ ${mob.health.toInt()}", x, y + 12, Colors.MINECRAFT_RED.rgba, true); x += 50 }
+            if (showEquipment) for (slot in equipmentSlots) {
+                val stack = mob.getItemBySlot(slot)
+                if (!stack.isEmpty) { renderItem(stack, x, y + 11); x += 18 }
+            }
+        }
+        return 230 to height
     }
 
     private fun shouldRenderDirectEntity(entity: Entity, player: Player): Boolean {
@@ -570,6 +653,14 @@ object FloydMobEsp : Module(
         return mapOf(
             "enabled" to enabled,
             "tracers" to tracers,
+            "highlight" to listOf("Outline", "Box", "None")[highlight],
+            "outlineLook" to listOf("Soft", "Crisp", "Glow")[outlineLook],
+            "glowStrength" to glowStrength,
+            "display" to display,
+            "showHealth" to showHealth,
+            "showEquipment" to showEquipment,
+            "overhead" to mapOf("count" to overheadPlayers, "items" to overheadItems, "names" to overheadNames.toList()),
+            "outlineCount" to (level?.entitiesForRendering()?.count { shouldOutline(it) } ?: 0),
             "hitboxes" to hitboxes,
             "starMobs" to starMobs,
             "nameFilters" to nameFilterIds().toList(),

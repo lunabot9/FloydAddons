@@ -18,6 +18,7 @@ import gg.floyd.features.impl.camera.FloydFreecam
 import gg.floyd.features.impl.camera.FloydFreelook
 import gg.floyd.features.impl.camera.FloydF5Customizer
 import gg.floyd.features.impl.cosmetic.FloydCape
+import gg.floyd.features.impl.render.FloydChinaHat
 import gg.floyd.features.impl.cosmetic.FloydConeHat
 import gg.floyd.features.impl.cosmetic.FloydPlayerModel
 import gg.floyd.features.impl.cosmetic.FloydSharedCosmetics
@@ -126,7 +127,7 @@ object ModuleManager {
             FloydSackTracker,
 
             // FloydAddons feature groups.
-            gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger,
+            gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger, FloydChinaHat,
             // Hiders (each feature is its own module).
             FloydNoHurtCamera, FloydRemoveFireOverlay, FloydDisableHungerBar, FloydHidePotionEffects, FloydThirdPersonCrosshair,
             FloydHideEntityFire, FloydDisableArrows, FloydRemoveFallingBlocks, FloydRemoveExplosionParticles, FloydRemoveTabPing,
@@ -300,13 +301,16 @@ object ModuleManager {
                         if (hudSettings.isEnabled) hudSettings.value.draw(guiGraphics, false)
                     }
                 }
-                if (safeHudLayer) {
-                    FloydPerf.section("HudLayer.playerEspOverhead") {
-                        FloydPlayerEsp.renderOverheadOnHudLayer()
-                    }
-                }
             } finally {
                 guiGraphics.pose().popMatrix()
+            }
+            FloydMobEsp.renderOverhead(guiGraphics)
+            // Projected ESP coordinates are GUI units. Pixel-based HUD widgets above use an
+            // inverse GUI scale, so submit the nameplates after restoring the normal GUI pose.
+            if (safeHudLayer) {
+                FloydPerf.section("HudLayer.playerEspOverhead") {
+                    FloydPlayerEsp.renderOverheadOnHudLayer(guiGraphics)
+                }
             }
         } finally {
             if (safeHudLayer) {

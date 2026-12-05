@@ -62,6 +62,7 @@ object ClickGUIModule : Module(
     data class PanelData(var x: Float = 10f, var y: Float = 10f, var extended: Boolean = true)
 
     fun state(): Map<String, Any?> = mapOf(
+        "search" to gg.floyd.clickgui.SearchBar.state(),
         "enabled" to enabled,
         "chatNotifications" to enableNotification,
         "color" to "#${clickGUIColor.hex()}",

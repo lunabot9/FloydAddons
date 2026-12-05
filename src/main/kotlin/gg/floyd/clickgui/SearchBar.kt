@@ -152,6 +152,12 @@ object SearchBar {
         textInputHandler.mouseReleased()
     }
 
+    fun mouseDragged(mouseX: Float): Boolean = textInputHandler.mouseDragged(mouseX)
+
+    fun state(): Map<String, Any> = textInputHandler.selectionState() + mapOf(
+        "query" to currentSearch, "renderScale" to ClickGUIModule.getClickGuiRenderScale(),
+    )
+
     fun keyPressed(input: KeyEvent): Boolean {
         return textInputHandler.keyPressed(input)
     }

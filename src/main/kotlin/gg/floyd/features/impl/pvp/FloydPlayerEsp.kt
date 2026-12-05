@@ -1,5 +1,6 @@
 package gg.floyd.features.impl.pvp
 
+
 import gg.floyd.clickgui.settings.impl.ActionSetting
 import gg.floyd.clickgui.settings.impl.BooleanSetting
 import gg.floyd.clickgui.settings.impl.ColorSetting
@@ -17,10 +18,10 @@ import gg.floyd.utils.modMessage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.vertex.PoseStack
 import gg.floyd.utils.render.HudPanel
-import gg.floyd.utils.render.HudTextRenderer
 import gg.floyd.utils.render.ItemStateRenderer.Companion.drawItemStack
 import gg.floyd.utils.render.ItemStateRenderer.Companion.drawItemWorld
-import gg.floyd.utils.render.ItemStateRenderer.Companion.drawItemInline
+import gg.floyd.utils.ui.rendering.NVGPIPRenderer
+import gg.floyd.utils.ui.rendering.NVGRenderer
 import gg.floyd.utils.render.RoundRectPIPRenderer
 import gg.floyd.utils.render.WorldToScreen
 import gg.floyd.utils.render.drawTracerFan
@@ -30,9 +31,11 @@ import gg.floyd.utils.renderPos
 import net.minecraft.client.gui.Font
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.drawString
+import net.minecraft.client.gui.renderItem
 import net.minecraft.client.player.AbstractClientPlayer
 import net.minecraft.client.renderer.LightTexture
 import net.minecraft.client.renderer.MultiBufferSource
+import net.minecraft.network.chat.Component
 import net.minecraft.world.entity.EquipmentSlot
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.phys.Vec3
@@ -52,7 +55,11 @@ object FloydPlayerEsp : Module(
     // 0 = Overhead, 1 = HUD List, 2 = Both, 3 = None
     private val display by SelectorSetting("Display", "Overhead", listOf("Overhead", "HUD List", "Both", "None"), desc = "How other players are shown.")
     private val color by ColorSetting("Color", Colors.ACCENT.copy(), desc = "ESP color (toggle chroma inside the picker).")
-    private val boxes by BooleanSetting("Boxes", true, desc = "Draws a box around each player.")
+    private val highlight by SelectorSetting("Highlight", "Outline", listOf("Outline", "Box", "None"), desc = "Model silhouette outline, bounding box, or no highlight. Independent of the health/equipment display.")
+    val sharedOutlineLook = SelectorSetting("Outline Look", "Glow", listOf("Soft", "Crisp", "Glow"), desc = "Shared Player/Mob ESP outline style. Each target keeps its own ESP color.")
+    val sharedGlowStrength = NumberSetting("Glow Strength", 1.0f, 0.0f, 3.0f, 0.1f, desc = "Shared Player/Mob ESP glow brightness and spread.")
+    private val outlineLook by sharedOutlineLook
+    private val glowStrength by sharedGlowStrength
     private val tracers by BooleanSetting("Tracers", false, desc = "Draws a tracer line to each player.")
     private val showHealth by BooleanSetting("Show Health", true, desc = "Shows each player's health.")
     private val showEquipment by BooleanSetting("Show Equipment", true, desc = "Shows each player's equipped item icons.")
@@ -103,14 +110,12 @@ object FloydPlayerEsp : Module(
     init {
         on<RenderEvent.Extract> {
             if (!enabled) return@on
-            // World overlay (boxes + tracers) only for Overhead (0) or Both (2).
-            if (display != 0 && display != 2) return@on
             if (mc.player == null) return@on
             val others = otherPlayers()
             if (others.isEmpty()) return@on
             for (other in others) {
                 val c = color
-                if (boxes) drawWireFrameBox(other.renderBoundingBox, c, thickness = 1.5f, depth = false)
+                if (highlight == 1) drawWireFrameBox(other.renderBoundingBox, c, thickness = 1.5f, depth = false)
             }
             if (tracers) {
                 val targets = ArrayList<Vec3>(others.size)
@@ -129,7 +134,53 @@ object FloydPlayerEsp : Module(
         } ?: emptyList()
     }
 
-    private fun equipmentOf(player: AbstractClientPlayer): List<ItemStack> =
+    /** Use the same eligibility for the model mask, boxes, tracers and nameplates. */
+    @JvmStatic
+    fun shouldOutline(entity: net.minecraft.world.entity.Entity): Boolean =
+        enabled && highlight == 0 && entity is AbstractClientPlayer && entity !== mc.player &&
+            !entity.isSpectator && (!realPlayersOnly || RealPlayerFilter.isRealPlayer(entity))
+
+    @JvmStatic
+    fun outlineColor(): Int = color.rgba
+
+    @JvmStatic
+    fun usesOutline(): Boolean = enabled && highlight == 0
+
+    @JvmStatic
+    fun outlineEffect(): String = when (outlineLook) { 1 -> "player_outline_crisp"; 2 -> "player_outline_glow"; else -> "player_outline" }
+
+    @JvmStatic fun glowStrength(): Float = glowStrength
+
+    @JvmStatic
+    fun replacesNameTag(entity: net.minecraft.world.entity.Entity): Boolean =
+        enabled && (display == 0 || display == 2) && (showHealth || showEquipment) &&
+            entity is AbstractClientPlayer && entity !== mc.player && !entity.isSpectator &&
+            (!realPlayersOnly || RealPlayerFilter.isRealPlayer(entity)) &&
+            mc.player?.let { entity.distanceToSqr(it) <= 64.0 * 64.0 } == true
+
+    private val skyBlockLevelPrefix = Regex("(?:\\[\\d{1,4}\\]|^\\d{1,4}\\s)")
+    internal fun nameSource(display: String, tab: String?): Int =
+        if (!skyBlockLevelPrefix.containsMatchIn(display) && tab != null && skyBlockLevelPrefix.containsMatchIn(tab)) 1 else 0
+
+    private fun overheadName(player: AbstractClientPlayer): Component {
+        val display = player.displayName
+        val tab = mc.connection?.getPlayerInfo(player.uuid)?.tabListDisplayName
+        return if (nameSource(display.string, tab?.string) == 1) tab!! else display
+    }
+
+    private val overheadNames = linkedSetOf<String>()
+    private var overheadQueuedPlayers = 0
+    private var overheadQueuedItems = 0
+    private var overheadQueuedAt = 0L
+    private var overheadPath = "none"
+
+    private fun beginOverhead(path: String) {
+        overheadNames.clear()
+        overheadQueuedPlayers = 0; overheadQueuedItems = 0
+        overheadQueuedAt = System.currentTimeMillis(); overheadPath = path
+    }
+
+    private fun equipmentOf(player: net.minecraft.world.entity.LivingEntity): List<ItemStack> =
         equipmentSlots.map { player.getItemBySlot(it) }
 
     /** Enables/disables the all-players ESP. Returns the new enabled state. */
@@ -152,6 +203,8 @@ object FloydPlayerEsp : Module(
         if (!showHealth && !showEquipment) return
         val self = mc.player ?: return
 
+        beginOverhead("world")
+
         // Equipment icons are real item models drawn through the vanilla item path, which depth-tests
         // against the world — so they'd vanish behind any block between you and the player, while the
         // rounded plate (no-depth SDF) and the health text (see-through) sit on top. Clear the main depth
@@ -159,7 +212,11 @@ object FloydPlayerEsp : Module(
         // hand renders after this (END_MAIN) and always draws on top regardless of prior depth.
         if (showEquipment) {
             mc.mainRenderTarget.depthTexture?.let { depth ->
+                //? if >=26.2 {
+                /*RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(depth, 0.0)
+                *///?} else {
                 RenderSystem.getDevice().createCommandEncoder().clearDepthTexture(depth, 1.0)
+                //?}
             }
         }
 
@@ -168,6 +225,8 @@ object FloydPlayerEsp : Module(
             if (player.distanceToSqr(self) > 64.0 * 64.0) continue
             val anchor = player.renderPos.add(0.0, player.bbHeight + OVERHEAD_ANCHOR_OFFSET, 0.0)
             drawOverheadBillboard(pose, player, anchor, camera, cameraRotation, bufferSource)
+            overheadQueuedPlayers++
+            if (showEquipment) overheadQueuedItems += equipmentOf(player).count { !it.isEmpty }
         }
     }
 
@@ -175,22 +234,24 @@ object FloydPlayerEsp : Module(
      * Safe-HUD compatibility path for mods like SkyHanni: project the overhead plate into screen space and
      * draw it on the normal HUD layer instead of the shared END_MAIN world-overlay pass.
      */
-    fun renderOverheadOnHudLayer() {
+    fun renderOverheadOnHudLayer(graphics: GuiGraphics) {
         if (!enabled) return
         if (!FloydCompatibility.shouldUseSafeHudLayer()) return
         if (display != 0 && display != 2) return
         if (!showHealth && !showEquipment) return
         val self = mc.player ?: return
-        val guiScale = mc.window.guiScale.toFloat()
+        beginOverhead("deferred HUD")
 
         for (player in otherPlayers().sortedByDescending { it.distanceToSqr(self) }) {
             if (player.distanceToSqr(self) > 64.0 * 64.0) continue
             val anchor = player.renderPos.add(0.0, player.bbHeight + OVERHEAD_ANCHOR_OFFSET, 0.0)
             val screen = WorldToScreen.project(anchor) ?: continue
             val worldBlockScale = WorldToScreen.screenScale(anchor) ?: continue
-            val localPx = worldBlockScale * OVERHEAD_WORLD_PX * overheadScale * guiScale
+            val localPx = worldBlockScale * OVERHEAD_WORLD_PX * overheadScale
             if (!localPx.isFinite() || localPx <= 0f) continue
-            drawOverheadProjected(player, anchor, screen.x * guiScale, screen.y * guiScale, localPx)
+            drawOverheadProjected(graphics, player, anchor, screen.x, screen.y, localPx)
+            overheadQueuedPlayers++
+            if (showEquipment) overheadQueuedItems += equipmentOf(player).count { !it.isEmpty }
         }
     }
 
@@ -209,6 +270,11 @@ object FloydPlayerEsp : Module(
 
         val dims = overheadDimensions(hpWidth, items.size, pad, mc.font.lineHeight)
         if (dims.panelWidth <= 0) return
+        val name = overheadName(player)
+        val nameWidth = mc.font.width(name) + pad * 2
+        val nameHeight = mc.font.lineHeight + pad * 2
+        val nameGap = 3
+        overheadNames.add(name.string)
 
         val s = OVERHEAD_WORLD_PX * overheadScale
 
@@ -240,11 +306,13 @@ object FloydPlayerEsp : Module(
         val fill = FloydPanelStyle.fillColorFor(target)
         // "Border = ESP Color" tints with this player's ESP color (honouring chroma); else the global panel
         // border, seeded by the (stable) world anchor so adjacent plates animate out of phase.
-        val border = if (borderIsEspColor) HudPanel.monochrome(color.rgba)
+        val border = if (borderIsEspColor) HudPanel.monochrome(outlineColor())
             else HudPanel.panelBorderColors(target, anchor.x.toInt(), anchor.z.toInt())
         val radius = (FloydPanelStyle.cornerRadiusFor(target) / 2f).coerceAtLeast(1f)
         // Thinner border too — the full HUD border width reads as a heavy, chunky outline on the small plate.
-        val outline = FloydPanelStyle.borderWidthFor(target).let { if (it <= 0) 0f else (it / 2f).coerceAtLeast(1f) }
+        val outline = FloydPanelStyle.borderWidthFor(target).let {
+            if (borderIsEspColor) (it / 2f).coerceAtLeast(1f) else if (it <= 0) 0f else (it / 2f).coerceAtLeast(1f)
+        }
 
         // 1) Rounded panel + border (world MVP = view×basis translated to the rect's local top-left).
         RoundRectPIPRenderer.drawWorld(
@@ -255,6 +323,28 @@ object FloydPlayerEsp : Module(
             border.topLeft, border.topRight, border.bottomRight, border.bottomLeft,
             outline
         )
+
+        //? if >=26.2 {
+        /*gg.floyd.utils.render.SubmitNodeRenderScope.flush()
+        *///?}
+
+        val nameLeft = -nameWidth / 2f
+        val nameTop = top - nameHeight - nameGap
+        RoundRectPIPRenderer.drawWorld(Matrix4f(viewBasis).translate(nameLeft, nameTop, 0f),
+            nameWidth.toFloat(), nameHeight.toFloat(), fill, fill, fill, fill,
+            radius, radius, radius, radius, border.topLeft, border.topRight, border.bottomRight, border.bottomLeft, outline)
+        //? if >=26.2 {
+        /*gg.floyd.utils.render.SubmitNodeRenderScope.flush()
+        val namePose = PoseStack()
+        namePose.mulPose(basis)
+        bufferSource.submitText(namePose, nameLeft + pad, nameTop + pad, name.visualOrderText,
+            true, Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT, -1, 0, 0)
+        gg.floyd.utils.render.SubmitNodeRenderScope.flush()
+        *///?} else {
+        mc.font.drawInBatch(name, nameLeft + pad, nameTop + pad, -1, true,
+            basis, bufferSource, Font.DisplayMode.SEE_THROUGH, 0, LightTexture.FULL_BRIGHT)
+        bufferSource.endBatch()
+        //?}
 
         // ---- Content row (font-px local space, +y DOWN; the basis -y flip already matches glyph layout). ----
         val rowHeight = if (items.isNotEmpty()) ICON_SIZE else mc.font.lineHeight
@@ -269,9 +359,10 @@ object FloydPlayerEsp : Module(
             bufferSource.submitText(
                 textPose, left + pad, tyLocal,
                 net.minecraft.network.chat.Component.literal(hpText).visualOrderText,
-                true, Font.DisplayMode.SEE_THROUGH, Colors.MINECRAFT_RED.rgba,
-                0, LightTexture.FULL_BRIGHT, 0,
+                true, Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT,
+                Colors.MINECRAFT_RED.rgba, 0, 0,
             )
+            gg.floyd.utils.render.SubmitNodeRenderScope.flush()
             *///?} else {
             mc.font.drawInBatch(
                 hpText, left + pad, tyLocal, Colors.MINECRAFT_RED.rgba, true,
@@ -297,63 +388,97 @@ object FloydPlayerEsp : Module(
         }
     }
 
-    private fun drawOverheadProjected(player: AbstractClientPlayer, anchor: Vec3, anchorX: Float, anchorY: Float, localPx: Float) {
+    internal data class OverheadAppearance(val name: Component, val showHealth: Boolean, val showEquipment: Boolean,
+                                            val borderMatches: Boolean, val color: Int)
+
+    internal fun drawOverheadProjected(graphics: GuiGraphics, player: net.minecraft.world.entity.LivingEntity, anchor: Vec3, anchorX: Float, anchorY: Float, requestedScale: Float, appearance: OverheadAppearance? = null) {
+        val displayHealth = appearance?.showHealth ?: showHealth
+        val displayEquipment = appearance?.showEquipment ?: showEquipment
+        val borderMatches = appearance?.borderMatches ?: borderIsEspColor
+        val espColor = appearance?.color ?: outlineColor()
         val target = FloydPanelStyle.PanelTarget.ESP_OVERHEAD
         val pad = (FloydPanelStyle.paddingFor(target) / 2).coerceAtLeast(1)
-        val hpText = if (showHealth) "$HEART ${player.health.toInt()}" else null
+        val hpText = if (displayHealth) "$HEART ${player.health.toInt()}" else null
         val hpWidth = hpText?.let { mc.font.width(it) } ?: 0
-        val items = if (showEquipment) equipmentOf(player).filter { !it.isEmpty } else emptyList()
+        val items = if (displayEquipment) equipmentOf(player).filter { !it.isEmpty } else emptyList()
 
         val dims = overheadDimensions(hpWidth, items.size, pad, mc.font.lineHeight)
         if (dims.panelWidth <= 0) return
+        val name = appearance?.name ?: overheadName(player as AbstractClientPlayer)
+        val nameWidth = mc.font.width(name) + pad * 2
+        val nameHeight = mc.font.lineHeight + pad * 2
+        val nameGap = 3
+        if (appearance == null) overheadNames.add(name.string)
 
-        val widthPx = dims.panelWidth * localPx
-        val heightPx = dims.panelHeight * localPx
-        val leftPx = anchorX - widthPx / 2f
-        val topPx = anchorY - heightPx
+        val localPx = projectedOverheadScale(requestedScale, maxOf(dims.panelWidth, nameWidth), mc.window.guiScaledWidth) ?: return
+        val left = anchorX - dims.panelWidth * localPx / 2f
+        val top = anchorY - dims.panelHeight * localPx
+        if (!left.isFinite() || !top.isFinite() || left > mc.window.guiScaledWidth || top - (nameHeight + nameGap) * localPx > mc.window.guiScaledHeight ||
+            left + dims.panelWidth * localPx < 0 || top + dims.panelHeight * localPx < 0) return
 
         val fill = FloydPanelStyle.fillColorFor(target)
-        val border = if (borderIsEspColor) HudPanel.monochrome(color.rgba)
+        val border = if (borderMatches) HudPanel.monochrome(espColor)
         else HudPanel.panelBorderColors(target, anchor.x.toInt(), anchor.z.toInt())
-        val radiusPx = (FloydPanelStyle.cornerRadiusFor(target) / 2f).coerceAtLeast(1f) * localPx
-        val outlinePx = FloydPanelStyle.borderWidthFor(target).let { if (it <= 0) 0f else (it / 2f).coerceAtLeast(1f) } * localPx
-
-        RoundRectPIPRenderer.drawInline(
-            leftPx, topPx, widthPx, heightPx,
-            fill, fill, fill, fill,
-            radiusPx, radiusPx, radiusPx, radiusPx,
-            border.topLeft, border.topRight, border.bottomRight, border.bottomLeft,
-            outlinePx
-        )
-
-        val rowHeight = if (items.isNotEmpty()) ICON_SIZE else mc.font.lineHeight
-        val rowTop = -dims.panelHeight.toFloat() + pad
-
-        if (hpText != null) {
-            val tyLocal = rowTop + (rowHeight - mc.font.lineHeight) / 2f
-            HudTextRenderer.drawText(
-                hpText,
-                leftPx + pad * localPx,
-                topPx + tyLocal * localPx,
-                localPx,
-                Colors.MINECRAFT_RED.rgba
-            )
+        val radius = (FloydPanelStyle.cornerRadiusFor(target) / 2f).coerceAtLeast(1f)
+        val outline = FloydPanelStyle.borderWidthFor(target).let {
+            if (borderMatches) (it / 2f).coerceAtLeast(1f) else if (it <= 0) 0f else (it / 2f).coerceAtLeast(1f)
         }
 
-        if (items.isNotEmpty()) {
-            val gapAfterText = if (hpText != null) OVERHEAD_TEXT_ICON_GAP else 0
-            var cxLocal = (-dims.panelWidth / 2f) + pad + hpWidth + gapAfterText
-            val iconTopLocal = rowTop + (rowHeight - ICON_SIZE) / 2f
-            for (stack in items) {
-                drawItemInline(
-                    stack,
-                    anchorX + cxLocal * localPx,
-                    topPx + iconTopLocal * localPx,
-                    ICON_SIZE * localPx
-                )
-                cxLocal += ICON_SIZE + OVERHEAD_ICON_GAP
+        // Queue every element into GuiGraphics. Immediate GL draws during extraction are
+        // erased by the subsequent world/GUI render, especially with SkyHanni installed.
+        graphics.pose().pushMatrix()
+        try {
+            graphics.pose().translate(left, top)
+            graphics.pose().scale(localPx, localPx)
+            // Use the regular antialiased NanoVG panel renderer, with the exact same ARGB
+            // snapshot supplied to the entity silhouette (including alpha/chroma/fade).
+            drawOverheadPanel(graphics, dims.panelWidth, dims.panelHeight, radius, outline, fill, border.topLeft)
+
+            graphics.pose().pushMatrix()
+            try {
+                graphics.pose().translate((dims.panelWidth - nameWidth) / 2f, -(nameHeight + nameGap).toFloat())
+                drawOverheadPanel(graphics, nameWidth, nameHeight, radius, outline, fill, border.topLeft)
+                graphics.drawString(mc.font, name, pad, pad, 0xFFFFFFFF.toInt(), true)
+            } finally { graphics.pose().popMatrix() }
+
+            val rowHeight = if (items.isNotEmpty()) ICON_SIZE else mc.font.lineHeight
+            val rowTop = pad.toFloat()
+
+            if (hpText != null) {
+                val tyLocal = rowTop + (rowHeight - mc.font.lineHeight) / 2f
+                graphics.drawString(mc.font, hpText, pad, tyLocal.toInt(), Colors.MINECRAFT_RED.rgba, true)
+            }
+
+            if (items.isNotEmpty()) {
+                val gapAfterText = if (hpText != null) OVERHEAD_TEXT_ICON_GAP else 0
+                var cxLocal = pad + hpWidth + gapAfterText
+                val iconTopLocal = rowTop + (rowHeight - ICON_SIZE) / 2f
+                for (stack in items) {
+                    graphics.renderItem(stack, cxLocal, iconTopLocal.toInt())
+                    cxLocal += ICON_SIZE + OVERHEAD_ICON_GAP
+                }
+            }
+        } finally { graphics.pose().popMatrix() }
+    }
+
+    private fun drawOverheadPanel(graphics: GuiGraphics, width: Int, height: Int, radius: Float,
+                                  borderWidth: Float, fill: Int, border: Int) {
+        val pixelsPerGuiUnit = mc.window.guiScale.toFloat() / NVGRenderer.devicePixelRatio()
+        NVGPIPRenderer.draw(graphics, 0, 0, width, height,
+            renderScaleMultiplier = pixelsPerGuiUnit, localCoordinates = true, outerPadding = 1) {
+            NVGRenderer.rect(0f, 0f, width.toFloat(), height.toFloat(), fill, radius)
+            if (borderWidth > 0f) {
+                val inset = borderWidth / 2f
+                NVGRenderer.hollowRect(inset, inset, width - borderWidth, height - borderWidth,
+                    borderWidth, border, (radius - inset).coerceAtLeast(0f))
             }
         }
+    }
+
+    /** A camera-plane crossing must never produce an unbounded HUD texture or item transform. */
+    internal fun projectedOverheadScale(requested: Float, width: Int, viewportWidth: Int): Float? {
+        if (!requested.isFinite() || requested <= 0f || width <= 0 || viewportWidth <= 0) return null
+        return minOf(requested, viewportWidth * .5f / width)
     }
 
     /** Single-row panel dimensions (local px) for the overhead plate. Pure for layout testing. */
@@ -416,6 +541,18 @@ object FloydPlayerEsp : Module(
     fun state(): Map<String, Any?> = mapOf(
         "enabled" to enabled,
         "display" to display,
-        "playerCount" to otherPlayers().size
+        "highlight" to listOf("Outline", "Box", "None")[highlight],
+        "outlineLook" to listOf("Soft", "Crisp", "Glow")[outlineLook],
+        "glowStrength" to glowStrength,
+        "overheadBorderRenderer" to "NanoVG",
+        "overheadBorderMatchesEsp" to borderIsEspColor,
+        "overheadBorderArgb" to if (borderIsEspColor) outlineColor() else null,
+        "outlineArgb" to outlineColor(),
+        "showHealth" to showHealth,
+        "showEquipment" to showEquipment,
+        "overhead" to mapOf("path" to overheadPath, "players" to overheadQueuedPlayers, "items" to overheadQueuedItems, "names" to overheadNames.toList(), "ageMs" to (System.currentTimeMillis() - overheadQueuedAt)),
+        "realPlayersOnly" to realPlayersOnly,
+        "playerCount" to otherPlayers().size,
+        "outlineCount" to (mc.level?.players()?.count { shouldOutline(it) } ?: 0)
     )
 }

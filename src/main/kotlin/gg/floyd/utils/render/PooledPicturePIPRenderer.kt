@@ -74,9 +74,8 @@ import net.minecraft.client.renderer.RenderPipelines
         featureRenderDispatcher: net.minecraft.client.renderer.feature.FeatureRenderDispatcher,
         windowScale: Int,
     ) {
-        val w = (state.x1() - state.x0()) * windowScale
-        val h = (state.y1() - state.y0()) * windowScale
-        if (w <= 0 || h <= 0) return
+        val (w, h) = PipTextureBounds.dimensions(state.x0(), state.y0(), state.x1(), state.y1(),
+            windowScale, RenderSystem.getDevice().deviceInfo.limits().maxTextureSize()) ?: return
 
         val slot = acquire(w, h)
         val savedColorOverride = RenderSystem.outputColorTextureOverride
@@ -101,7 +100,7 @@ import net.minecraft.client.renderer.RenderPipelines
                 pose.scale(scale, scale, -scale)
                 val submits = net.minecraft.client.renderer.SubmitNodeStorage()
                 renderToTexture(state, pose, submits)
-                featureRenderDispatcher.renderAllFeatures(submits)
+                FloydFeatureDispatcher.get().renderAllFeatures(submits)
             } finally {
                 modelView.popMatrix()
             }
@@ -218,9 +217,8 @@ abstract class PooledPicturePIPRenderer<T : PictureInPictureRenderState>(
     final override fun renderToTexture(state: T, poseStack: PoseStack) = renderContent(state, poseStack)
 
     override fun prepare(state: T, guiRenderState: GuiRenderState, windowScale: Int) {
-        val w = (state.x1() - state.x0()) * windowScale
-        val h = (state.y1() - state.y0()) * windowScale
-        if (w <= 0 || h <= 0) return
+        val (w, h) = PipTextureBounds.dimensions(state.x0(), state.y0(), state.x1(), state.y1(),
+            windowScale, RenderSystem.getDevice().maxTextureSize) ?: return
 
         val slot = acquire(w, h)
         val savedColorOverride = RenderSystem.outputColorTextureOverride

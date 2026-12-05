@@ -22,7 +22,8 @@ class KeybindSetting(
     override val default: InputConstants.Key,
     desc: String
 ) : RenderableSetting<InputConstants.Key>(name, desc), Saving {
-    constructor(name: String, defaultKeyCode: Int, desc: String = "") : this(name, InputConstants.Type.KEYSYM.getOrCreate(defaultKeyCode), desc)
+    constructor(name: String, defaultKeyCode: Int, desc: String = "") : this(name,
+        if (defaultKeyCode < 0) InputConstants.UNKNOWN else InputConstants.Type.KEYSYM.getOrCreate(defaultKeyCode), desc)
 
     override var value: InputConstants.Key = default
         set(newKey) {
@@ -72,7 +73,7 @@ class KeybindSetting(
 
     override fun mouseClicked(mouseX: Float, mouseY: Float, click: MouseButtonEvent): Boolean {
         if (listening) {
-            value = InputConstants.Type.MOUSE.getOrCreate(click.button())
+            value = InputConstants.Type.MOUSE.getOrCreate(click.input())
             listening = false
             return true
         } else {
@@ -139,7 +140,7 @@ class KeybindSetting(
 
         fun InputConstants.Key.isDown(): Boolean {
             val window = mc.window
-            return if (value > 7) InputConstants.isKeyDown(window, value)
+            return if (type != InputConstants.Type.MOUSE) InputConstants.isKeyDown(window, value)
             else GLFW.glfwGetMouseButton(window.handle(), value) == GLFW.GLFW_PRESS
         }
     }

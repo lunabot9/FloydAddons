@@ -125,6 +125,8 @@ object FloydSkyBlockPackAssets {
             val pack = preparePack(targetFile) ?: error("No valid Hypixel pack is available")
             activePack = lazyOf(pack)
             activePackFile = targetFile
+            liveBaseModelsCache = null
+            liveHeadSkinsCache = null
             Minecraft.getInstance().submit(Minecraft.getInstance()::reloadResourcePacks)
         }
         reloadJob?.invokeOnCompletion { error ->
@@ -226,7 +228,9 @@ object FloydSkyBlockPackAssets {
             .maxByOrNull(Files::getLastModifiedTime)
 
     private fun loadLiveBaseModels(): Map<Identifier, Identifier> {
-        val packPath = getPackFile() ?: return emptyMap()
+        // Rendering calls this per item: use the mounted generation, avoiding file stats
+        // on both cached ZIPs for every inventory icon and held-item draw.
+        val packPath = activePackFile
         liveBaseModelsCache?.takeIf { it.first == packPath }?.let { return it.second }
 
         return runCatching { FloydSkyBlockLivePackCache.inspect(packPath).baseModels }
@@ -246,7 +250,7 @@ object FloydSkyBlockPackAssets {
      * what lets new SkyBlock heads resolve without a hand-maintained registry entry.
      */
     private fun loadLiveHeadSkins(): Map<Identifier, Identifier> {
-        val packPath = getPackFile() ?: return emptyMap()
+        val packPath = activePackFile
         liveHeadSkinsCache?.takeIf { it.first == packPath }?.let { return it.second }
 
         return runCatching { FloydSkyBlockLivePackCache.inspect(packPath).headSkins }

@@ -166,6 +166,11 @@ object ClickGUI : Screen(Component.literal("Click GUI")) {
         return super.mouseReleased(mouseButtonEvent)
     }
 
+    override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
+        if (event.button() == 0 && SearchBar.mouseDragged(floydMouseX / ClickGUIModule.getClickGuiRenderScale())) return true
+        return super.mouseDragged(event, deltaX, deltaY)
+    }
+
     override fun charTyped(characterEvent: CharacterEvent): Boolean {
         if (SearchBar.keyTyped(characterEvent)) return true
         for (i in panels.size - 1 downTo 0) {

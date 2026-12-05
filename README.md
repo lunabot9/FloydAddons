@@ -2,7 +2,7 @@
 
 [.gg/floyd](https://discord.gg/floyd)
 
-A Fabric **1.21.11** client mod: a module suite with a ClickGUI, HUD, ESP, and
+A Fabric client mod for **26.1.2, 26.2, and 26.3**: a module suite with a ClickGUI, HUD, ESP, and
 PvP utilities. Mod id `floydaddons`, package root `gg.floyd`.
 
 The module registry, settings, config persistence, event bus, render batching,
@@ -31,13 +31,16 @@ attribution). Behavior runs against official Mojang mappings.
 ## Build
 
 ```bash
-./gradlew build        # produces build/libs/FloydAddons-0.1.0.jar
-./gradlew test         # run the Kotlin test suites
-./gradlew runClient    # launch a dev client (DevAuth)
+./gradlew :26.1.2:build :26.2:build :26.3:build
+./gradlew :26.3:test       # run tests for one Minecraft target
+./gradlew :26.3:runClient  # launch exactly one version-specific dev client
 ```
 
 The built jar requires Fabric Loader, Fabric API, and Fabric Language Kotlin
 (see `fabric.mod.json` for pinned versions).
+Build outputs are under `versions/<minecraft>/build/libs/`; use the runtime JAR
+matching your Minecraft version. Minecraft 26.1 is no longer built; its final public
+build remains available in older GitHub releases.
 
 ## Licensing
 

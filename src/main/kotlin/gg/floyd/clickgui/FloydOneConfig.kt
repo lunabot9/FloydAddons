@@ -232,6 +232,12 @@ object FloydOneConfig {
             module.settings.values.forEach { setting ->
                 if (inlineCycler && (setting === previous || setting === next)) return@forEach
                 val prop = adapt("${prefix}_${slug(setting.name)}", setting) ?: return@forEach
+                if (module === gg.floyd.features.impl.pvp.FloydPlayerEsp && setting.name == "Color") {
+                    prop.addMetadata("visualizer", FloydEspColorVisualizer())
+                }
+                if (module === gg.floyd.features.impl.render.FloydMobEsp && setting.name == "Default ESP Color") {
+                    prop.addMetadata("visualizer", FloydEspColorVisualizer(mob = true))
+                }
                 if (inlineCycler && setting === file) {
                     prop.addMetadata("visualizer", if(module === gg.floyd.features.impl.render.FloydFont) FloydFontPickerVisualizer() else FloydFileSelectorVisualizer(previous!!, next!!))
                     inlineFileSelectors[module.name] = file!!

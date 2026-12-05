@@ -221,7 +221,7 @@ object FloydSidecarConfig {
         set("Custom Scoreboard", "Scoreboard HUD", hudSetting(data, "customScoreboardX", "customScoreboardY", null, "customScoreboardEnabled", 0, 0, 1f))
 
         set("Mob ESP", "Tracers", data.boolOrDefault("mobEspTracers", true))
-        set("Mob ESP", "Hitboxes", data.boolOrDefault("mobEspHitboxes", true))
+        set("Mob ESP", "Highlight", data.boolOrDefault("mobEspHitboxes", true)?.let { JsonPrimitive(if (it.asBoolean) "Box" else "None") })
         set("Mob ESP", "Star Mobs", data.boolOrDefault("mobEspStarMobs", true))
         set("Mob ESP", "Default ESP Color", data.argbColor("defaultEspColor", data.bool("defaultEspChromaEnabled") ?: true))
         set("Mob ESP", "Tracer Color", data.argbColor("stalkTracerColor", data.bool("stalkTracerChromaEnabled") ?: true))

@@ -28,6 +28,8 @@ import kotlin.math.min
 
 @Composable internal fun FloydModelIcon(id: String, mob: Boolean) = NativePreview(if (mob) "mob" else "block", id, Modifier.size(28.dp))
 @Composable internal fun FloydConeModelPreview() = NativePreview("cone", "cone", Modifier.size(250.dp, 210.dp))
+@Composable internal fun FloydEspModelPreview(modifier: Modifier) = NativePreview("esp", "player", modifier)
+@Composable internal fun FloydMobEspModelPreview(modifier: Modifier) = NativePreview("mobesp", "minecraft:zombie", modifier)
 @Composable private fun NativePreview(kind: String, id: String, modifier: Modifier) {
     val key = remember(kind, id) { Any() }
     DisposableEffect(key) { onDispose { FloydSettingsModelPreviews.remove(key) } }
@@ -41,6 +43,11 @@ object FloydSettingsModelPreviews {
     private val mobs = hashMapOf<String, LivingEntity?>()
     private var cachedLevel: Any? = null
     private var conePlayer: RemotePlayer? = null
+    private var espPlayer: RemotePlayer? = null
+    private var renderingEsp = false
+    private var renderingMobEsp = false
+    private var espBlits = 0L
+    private var espTextureSize = ""
     private var lastRendered = emptyList<String>()
     private val guiState = GuiRenderState()
     private var guiRenderer: GuiRenderer? = null
@@ -48,10 +55,17 @@ object FloydSettingsModelPreviews {
     internal fun remove(key: Any) { previews.remove(key) }
     @JvmStatic fun isConePreviewEntity(id: Int): Boolean = conePlayer?.id == id && mc.screen is FloydSettingsScreen
     fun state(): Map<String, Any?> = mapOf("rendered" to lastRendered, "conePreview" to lastRendered.contains("cone:cone"),
+        "espPreview" to lastRendered.contains("esp:player"),
+        "mobEspPreview" to lastRendered.contains("mobesp:minecraft:zombie"),
+        "mobEspPreviewColor" to gg.floyd.features.impl.render.FloydMobEsp.previewColor(),
+        "espBlits" to espBlits,
+        "espTextureSize" to espTextureSize,
+        "espColor" to gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor(),
+        "espColorPicker" to FloydEspColorVisualizer.state(),
         "bounds" to previews.values.map { mapOf("kind" to it.kind, "id" to it.id, "x" to it.bounds.left, "y" to it.bounds.top, "w" to it.bounds.width, "h" to it.bounds.height) })
     fun close() {
         guiRenderer?.close(); guiRenderer = null; lastRendered = emptyList()
-        mobs.clear(); conePlayer = null; cachedLevel = null
+        mobs.clear(); conePlayer = null; espPlayer = null; cachedLevel = null
     }
     @JvmStatic fun renderAfterCompose() {
         if (mc.screen !is FloydSettingsScreen) {
@@ -66,11 +80,34 @@ object FloydSettingsModelPreviews {
     }
     private fun createRenderer(): GuiRenderer {
         //? if >=26.2 {
+        /*val entityRenderer = object : GuiEntityRenderer(mc.entityRenderDispatcher) {
+        *///?} else {
+        val entityRenderer = object : GuiEntityRenderer(mc.renderBuffers().bufferSource(), mc.entityRenderDispatcher) {
+        //?}
+            override fun blitTexture(state: net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState, gui: GuiRenderState) {
+                if (!renderingEsp) { super.blitTexture(state, gui); return }
+                val texture = (this as gg.floyd.mixin.accessors.PictureInPictureTextureAccessor).`floydaddons$getTextureView`() ?: return
+                espBlits++
+                espTextureSize = "${texture.texture().getWidth(0)}x${texture.texture().getHeight(0)}"
+                val pipeline = when (gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineEffect()) {
+                    "player_outline_crisp" -> gg.floyd.utils.render.CustomRenderPipelines.ESP_PREVIEW_CRISP
+                    "player_outline_glow" -> gg.floyd.utils.render.CustomRenderPipelines.espPreviewGlow(gg.floyd.features.impl.pvp.FloydPlayerEsp.glowStrength())
+                    else -> gg.floyd.utils.render.CustomRenderPipelines.ESP_PREVIEW_SOFT
+                }
+                gui.addBlitToCurrentLayer(net.minecraft.client.renderer.state.gui.BlitRenderState(
+                    pipeline, net.minecraft.client.gui.render.TextureSetup.singleTexture(texture,
+                        com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
+                    state.pose(), state.x0(), state.y0(), state.x1(), state.y1(), 0f, 1f, 1f, 0f,
+                    (if (renderingMobEsp) gg.floyd.features.impl.render.FloydMobEsp.previewColor() else gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor()), state.scissorArea(), null
+                ))
+            }
+        }
+        //? if >=26.2 {
         /*return GuiRenderer(guiState, mc.gameRenderer.featureRenderDispatcher,
-            listOf(GuiEntityRenderer(mc.entityRenderDispatcher)))
+            listOf(entityRenderer))
         *///?} else {
         return GuiRenderer(guiState, mc.renderBuffers().bufferSource(), mc.gameRenderer.submitNodeStorage,
-            mc.gameRenderer.featureRenderDispatcher, listOf(GuiEntityRenderer(mc.renderBuffers().bufferSource(), mc.entityRenderDispatcher)))
+            mc.gameRenderer.featureRenderDispatcher, listOf(entityRenderer))
         //?}
     }
     private fun flush(renderer: GuiRenderer) {
@@ -81,11 +118,13 @@ object FloydSettingsModelPreviews {
         //?}
     }
     private fun render(graphics: GuiGraphicsExtractor, flushEntities: () -> Unit) {
-        if (cachedLevel !== mc.level) { cachedLevel = mc.level; mobs.clear(); conePlayer = null }
+        if (cachedLevel !== mc.level) { cachedLevel = mc.level; mobs.clear(); conePlayer = null; espPlayer = null }
         val scale = mc.window.width.toFloat() / mc.window.guiScaledWidth
         val rendered = mutableListOf<String>()
         graphics.nextStratum()
         for (preview in previews.values.toList()) {
+            renderingMobEsp = preview.kind == "mobesp"
+            renderingEsp = preview.kind == "esp" || renderingMobEsp
             val b = preview.bounds
             if (b.width < 4 || b.height < 4) continue
             val l = (b.left / scale).toInt(); val t = (b.top / scale).toInt()
@@ -104,25 +143,31 @@ object FloydSettingsModelPreviews {
                         graphics.pose().pushMatrix(); graphics.pose().translate(l.toFloat(), t.toFloat()); graphics.pose().scale(s, s)
                         graphics.item(ItemStack(item), 0, 0); graphics.pose().popMatrix()
                     }
-                    "mob", "cone" -> {
+                    "mob", "cone", "esp", "mobesp" -> {
                         val level = mc.level ?: continue
-                        val entity = if (preview.kind == "cone") {
+                        val entity = if (preview.kind == "esp") {
                             val player = mc.player ?: continue
-                            val clone = conePlayer ?: RemotePlayer(level, player.gameProfile).also { conePlayer = it }
+                            val clone = espPlayer ?: gg.floyd.utils.ClientPreviewEntities.assignId(RemotePlayer(level, player.gameProfile)).also { espPlayer = it }
+                            for (slot in EquipmentSlot.entries) clone.setItemSlot(slot, player.getItemBySlot(slot).copy())
+                            clone
+                        } else if (preview.kind == "cone") {
+                            val player = mc.player ?: continue
+                            val clone = conePlayer ?: gg.floyd.utils.ClientPreviewEntities.assignId(RemotePlayer(level, player.gameProfile)).also { conePlayer = it }
                             for (slot in EquipmentSlot.entries) clone.setItemSlot(slot, player.getItemBySlot(slot).copy())
                             clone
                         } else mobs.getOrPut(preview.id) {
                             val id = Identifier.tryParse(preview.id)
-                            if (id != null && preview.id.contains(':')) BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null)?.create(level, EntitySpawnReason.COMMAND) as? LivingEntity
+                            if (id != null && preview.id.contains(':')) BuiltInRegistries.ENTITY_TYPE.getOptional(id).orElse(null)?.let { gg.floyd.utils.ClientPreviewEntities.create(it, level) } as? LivingEntity
                             else level.entitiesForRendering().filterIsInstance<LivingEntity>().firstOrNull { it.name.string.equals(preview.id, true) }
                         } ?: continue
-                        val size = if (preview.kind == "cone") ((bottom-t) / 2.9f).toInt()
+                        val size = if (preview.kind == "cone" || preview.kind == "esp" || preview.kind == "mobesp") ((bottom-t) / 2.9f).toInt()
                             else (min(r-l, bottom-t) / (maxOf(entity.bbHeight, entity.bbWidth) * 1.35f)).toInt().coerceAtLeast(1)
                         InventoryScreen.extractEntityInInventoryFollowsMouse(graphics, l, t, r, bottom, size, .0625f, (l+r)/2f, (t+bottom)/2f, entity)
                         guiState.forEachPictureInPicture {
                             if (it is net.minecraft.client.renderer.state.gui.pip.GuiEntityRenderState) {
                                 it.renderState().nameTag = null
                                 it.renderState().scoreText = null
+                                it.renderState().outlineColor = 0
                             }
                         }
                     }

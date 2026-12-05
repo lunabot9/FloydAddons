@@ -6,6 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
@@ -18,6 +23,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
@@ -45,10 +51,11 @@ fun FloydThemeEditor() {
         horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         Column(Modifier.width(286.dp).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Presets", color = theme.textColor, fontSize = 20.sp, fontWeight = FontWeight.Medium)
-            Text("A complete look in one click.", color = theme.textColorSecondary, fontSize = 12.sp)
+            Text("A complete look in one click. Scroll for more.", color = theme.textColorSecondary, fontSize = 12.sp)
             Spacer(Modifier.height(4.dp))
             val presetIndex = FloydUiPalette.presets.keys.indexOf(selectedPreset).coerceAtLeast(0)
             val density = LocalDensity.current
+            val presetScroll = rememberScrollState()
             val cardBounds = remember { mutableStateMapOf<Int, Pair<Float, Int>>() }
             var cardsRootY by remember { mutableStateOf<Float?>(null) }
             val selectedBounds = cardBounds[presetIndex]
@@ -61,7 +68,8 @@ fun FloydThemeEditor() {
             val selectionY by animateFloatAsState(targetY.toFloat(),
                 tween(220, easing = FastOutSlowInEasing), label = "preset selection")
             val selectionAlpha by animateFloatAsState(if (custom) 0f else 1f, tween(160), label = "preset selection visibility")
-            Box(Modifier.fillMaxWidth().height(442.dp).onGloballyPositioned { coordinates ->
+            Box(Modifier.fillMaxWidth().weight(1f).clipToBounds()) {
+            Box(Modifier.fillMaxWidth().padding(end = 16.dp).verticalScroll(presetScroll).onGloballyPositioned { coordinates ->
                 cardsRootY = coordinates.positionInRoot().y
             }) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -110,6 +118,13 @@ fun FloydThemeEditor() {
                     Text("✓", color = FloydOneConfigTheme.accent, fontSize = 16.sp,
                         modifier = Modifier.align(Alignment.CenterEnd).padding(end = 14.dp))
                 }
+            }
+                Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(8.dp)
+                    .clip(RoundedCornerShape(4.dp)).background(theme.componentBackground))
+                VerticalScrollbar(rememberScrollbarAdapter(presetScroll),
+                    Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                    style = ScrollbarStyle(24.dp, 8.dp, RoundedCornerShape(4.dp), 150,
+                        theme.textColorSecondary.copy(alpha = 0.65f), FloydOneConfigTheme.accent))
             }
             Spacer(Modifier.height(4.dp))
             Text(if (custom) "Your custom palette is active." else "$selectedPreset is active.",

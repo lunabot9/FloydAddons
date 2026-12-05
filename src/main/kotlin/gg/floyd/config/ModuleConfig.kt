@@ -63,6 +63,13 @@ class ModuleConfig internal constructor(file: File) {
                     val moduleName = moduleObj.get("name").asString
                     val canonicalModule = canonicalModuleName(moduleName)
                     val module = this@ModuleConfig.modules[canonicalModule] ?: continue
+                    if (canonicalModule == "mob esp") {
+                        moduleObj.getAsJsonObject("settings")?.let { settings ->
+                            if (!settings.has("Highlight") && settings.get("Hitboxes")?.asBoolean == true) {
+                                settings.addProperty("Highlight", "Box")
+                            }
+                        }
+                    }
                     val enabledElement = moduleObj.get("enabled")
                     if (enabledElement != null && enabledElement.asBoolean != module.enabled) module.toggle(notify = false)
                     val settingObj = moduleObj.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet() ?: continue

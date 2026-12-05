@@ -22,7 +22,7 @@ object FloydUiTheme : Module(
     // Keep the existing persisted module id/settings, but theme editing is its own menu page.
     override val visibleInGui: Boolean = false
     private val preset by SelectorSetting("Preset", FloydUiPalette.DEFAULT_PRESET, FloydUiPalette.presets.keys.toList(),
-        desc = "Six complete palettes. Turn Custom Colors off to preview the selected preset.")
+        desc = "Complete palettes, including extra-dark options. Turn Custom Colors off to preview the selected preset.")
     var customColors by BooleanSetting("Custom Colors", false,
         desc = "Use your own colors below. Off uses the selected preset and keeps your custom colors saved.")
     var snowfall by BooleanSetting("Snowfall", false,

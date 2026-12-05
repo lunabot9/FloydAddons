@@ -1,11 +1,13 @@
 # Auto Experiments
 
 QoL module, disabled by default. Open the Experimentation Table on Hypixel and enable
-Auto Experiments. While enabled, the solver owns recognized experiment menus and
-suppresses manual mouse clicks/releases instead of pausing. Turn the module off to
-interact with those menus manually. Initial menu clicks and delayed refocus clicks
+Auto Experiments. While enabled, the solver protects active memory games from
+manual mouse clicks/releases. Table navigation, confirmation and reward screens
+remain manually clickable, as do halted games. Initial game clicks and delayed refocus clicks
 cannot latch a pause. It continues running when Minecraft loses focus. A
 reinitialized screen around the same server container preserves the learned sequence.
+Login and lobby world changes reset the session without requiring a toggle. Reopening
+the table after a halt or a completed session starts a fresh attempt.
 
 Auto Open (on by default) detects a nearby Experimentation Table hologram. Yellow or
 explicitly available text permits opening; red text, a countdown, or no-session text

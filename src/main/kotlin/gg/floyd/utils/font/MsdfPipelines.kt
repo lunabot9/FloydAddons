@@ -39,6 +39,9 @@ object MsdfPipelines {
             .withLocation(id("pipeline/msdf_text"))
             .withVertexShader(id("core/msdf_text"))
             .withFragmentShader(id("core/msdf_text"))
+            //? if >=26.3 {
+            /*.withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            *///?}
             //? if <26.2 {
             .withSampler("Sampler0")
             //?}
@@ -53,6 +56,9 @@ object MsdfPipelines {
             .withLocation(id("pipeline/msdf_text_see_through"))
             .withVertexShader(id("core/msdf_text_see_through"))
             .withFragmentShader(id("core/msdf_text_see_through"))
+            //? if >=26.3 {
+            /*.withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            *///?}
             //? if <26.2 {
             .withSampler("Sampler0")
             //?}
@@ -72,6 +78,9 @@ object MsdfPipelines {
             //?}
         )
             .withLocation(id("pipeline/msdf_text_polygon_offset"))
+            //? if >=26.3 {
+            /*.withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            *///?}
             .withVertexShader(id("core/msdf_text"))
             .withFragmentShader(id("core/msdf_text"))
             //? if <26.2 {
@@ -80,7 +89,9 @@ object MsdfPipelines {
             //? if <26.2 {
             .withSampler("Sampler2")
             //?}
-            .withDepthStencilState(DepthStencilState(CompareOp.LESS_THAN_OR_EQUAL, true, -1.0F, -10.0F))
+            // 26.2 uses reversed depth: inherit both the comparison and bias direction.
+            // A hard-coded LESS test makes sign text appear only behind nearer entities.
+            .withDepthStencilState(requireNotNull(RenderPipelines.TEXT_POLYGON_OFFSET.depthStencilState))
             .build()
     )
 
@@ -92,6 +103,9 @@ object MsdfPipelines {
             //?}
         )
             .withLocation(id("pipeline/msdf_text_gui"))
+            //? if >=26.3 {
+            /*.withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState(com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT))
+            *///?}
             .withVertexShader(id("core/msdf_text"))
             .withFragmentShader(id("core/msdf_text"))
             //? if <26.2 {

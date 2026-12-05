@@ -13,7 +13,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntity.class)
 public abstract class AnimationLivingEntityMixin {
+    //? if <26.3 {
     @Shadow public boolean swinging;
+    //?}
 
     @Inject(method = "getCurrentSwingDuration", at = @At("HEAD"), cancellable = true)
     private void floydaddons$customSwingDuration(CallbackInfoReturnable<Integer> cir) {
@@ -27,6 +29,18 @@ public abstract class AnimationLivingEntityMixin {
         }
     }
 
+    //? if >=26.3 {
+    /*@Inject(method = "swing", at = @At("HEAD"), cancellable = true)
+    private void floydaddons$preventSwingRestart(InteractionHand hand,
+        net.minecraft.world.item.component.SwingAnimation animation, boolean updateSelf,
+        CallbackInfoReturnable<Boolean> cir) {
+        if (!FloydAnimations.shouldApply() || !((Object) this instanceof LocalPlayer)) return;
+        if (FloydAnimations.swingTicks() != 6 && ((LivingEntity) (Object) this).isSwinging()) {
+            FloydAnimations.recordPreventedSwingRestart();
+            cir.setReturnValue(false);
+        }
+    }
+    *///?} else {
     @Inject(method = "swing(Lnet/minecraft/world/InteractionHand;Z)V", at = @At("HEAD"), cancellable = true)
     private void floydaddons$preventSwingRestart(InteractionHand hand, boolean updateSelf, CallbackInfo ci) {
         if (!FloydAnimations.shouldApply()) return;
@@ -37,4 +51,5 @@ public abstract class AnimationLivingEntityMixin {
             ci.cancel();
         }
     }
+    //?}
 }

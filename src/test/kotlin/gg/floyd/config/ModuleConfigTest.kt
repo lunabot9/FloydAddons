@@ -19,6 +19,17 @@ class ModuleConfigTest {
     lateinit var tempDir: Path
 
     @Test
+    fun `mob box preference migrates but an explicit highlight choice wins`() {
+        val module = object : Module("Mob ESP", category = Category.RENDER, description = "Migration test") {
+            val highlight by SelectorSetting("Highlight", "Outline", listOf("Outline", "Box", "None"), desc = "Highlight")
+        }
+        loadLegacyConfigEntry("Mob ESP", module, """{"Hitboxes":true}""")
+        assertEquals(1, module.highlight)
+        loadLegacyConfigEntry("Mob ESP", module, """{"Hitboxes":true,"Highlight":"None"}""")
+        assertEquals(2, module.highlight)
+    }
+
+    @Test
     fun `failed load cannot overwrite the existing config with defaults`() {
         val configPath = tempDir.resolve("failed-load.json")
         val original = """[{"name":"Broken","enabled":true,"settings":{"Keep":"unchanged"}}]"""

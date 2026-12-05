@@ -16,6 +16,7 @@ import gg.floyd.utils.modMessage
 import gg.floyd.utils.perf.FloydPerf
 import gg.floyd.utils.perf.FloydPerfCounters
 import gg.floyd.utils.render.BlockIconCache
+import gg.floyd.utils.render.BlockMaskRenderer
 import gg.floyd.utils.render.drawStyledBoxBatch
 import gg.floyd.utils.render.drawTracerFan
 import it.unimi.dsi.fastutil.objects.ObjectArrayList
@@ -89,7 +90,7 @@ object FloydBlockSearch : Module(
     description = "Outlines all loaded blocks matching the searched block IDs (reaches your full render distance).",
 ) {
     private val color by ColorSetting("Color", Colors.ACCENT.copy().also { it.chroma = true }, desc = "Outline color (toggle chroma inside the picker).")
-    private val boxStyle by SelectorSetting("Box Style", "Outline", listOf("Outline", "Filled", "Both"), desc = "How matched blocks are highlighted.")
+    private val boxStyle by SelectorSetting("Box Style", "Outline", listOf("Outline", "Filled", "Both", "Wireframe"), desc = "Shape mask outline, tinted shape mask, both, or legacy wire boxes.")
     private val tracers by BooleanSetting("Tracers", false, desc = "Draws a tracer line from your crosshair to each matched block (like Mob/Player ESP tracers).")
 
     private val blockSearchList by ExtendedSearchableListSetting(
@@ -140,6 +141,7 @@ object FloydBlockSearch : Module(
     private var cachedSelection: ObjectArrayList<AABB> = ObjectArrayList()
     // Block centers parallel to [cachedSelection], for the tracer fan (built per rebuild, not per frame).
     private var cachedCenters: ObjectArrayList<Vec3> = ObjectArrayList()
+    private var cachedShapes: List<AABB> = emptyList()
     private var cachedSelectionCapped = false
     private var lastSelEyeX = 0
     private var lastSelEyeY = 0
@@ -202,15 +204,10 @@ object FloydBlockSearch : Module(
             }
             if (cachedSelection.isEmpty) return@on
 
-            val drawStyle = when (boxStyle) {
-                1 -> 0 // Filled
-                2 -> 2 // Both
-                else -> 1 // Outline (wireframe)
-            }
             // depth = false renders the highlight through occlusion (no depth test), like X-Ray's
             // through-walls pass. Color/style are read here per frame, so chroma keeps animating
             // and style switches apply instantly even while the cached AABBs are reused.
-            drawStyledBoxBatch(cachedSelection, color, drawStyle, depth = false)
+            if (boxStyle == 3) drawStyledBoxBatch(cachedSelection, color, 1, depth = false)
             if (tracers) drawTracerFan(cachedCenters, color, thickness = 2f, depth = false)
 
             // Warn once per interval that we are capped, so the user knows the highlight is partial.
@@ -220,6 +217,12 @@ object FloydBlockSearch : Module(
                     lastCapWarningMs = now
                     modMessage("Block Search: too many matches — showing nearest ${cachedSelection.size}")
                 }
+            }
+        }
+
+        on<RenderEvent.Last> {
+            if (enabled && boxStyle != 3 && indexedLevel === mc.level && cachedEpoch == indexEpoch) {
+                BlockMaskRenderer.draw(cachedShapes, color.rgba, boxStyle)
             }
         }
 
@@ -294,7 +297,23 @@ object FloydBlockSearch : Module(
         }
         cachedSelection = out
         cachedCenters = centers
+        val level = mc.level
+        cachedShapes = if (level == null) emptyList() else buildList {
+            for (center in centers) {
+                val pos = BlockPos.containing(center)
+                val shape = level.getBlockState(pos).getShape(level, pos)
+                for (box in shape.toAabbs()) add(box.move(pos))
+            }
+        }
     }
+
+    fun state(): Map<String, Any?> = mapOf(
+        "enabled" to enabled,
+        "style" to listOf("Outline", "Filled", "Both", "Wireframe")[boxStyle],
+        "indexedCount" to indexedCount,
+        "selectedCount" to cachedCenters.size,
+        "mask" to BlockMaskRenderer.state()
+    )
 
     private fun inflatedBox(x: Int, y: Int, z: Int): AABB {
         val xd = x.toDouble()
@@ -386,11 +405,13 @@ object FloydBlockSearch : Module(
         val key = ChunkPos.pack(pos)
         val id = BuiltInRegistries.BLOCK.getKey(state.block).toString()
         if (!state.isAir && id in ids) {
-            if (indexedCount >= MAX_INDEXED) { capped = true; return }
+            if (indexedCount >= MAX_INDEXED && matchedByChunk[key]?.contains(pos) != true) { capped = true; return }
             if (matchedByChunk.getOrPut(key) { LinkedHashSet() }.add(pos.immutable())) {
                 indexedCount++
-                bumpEpoch()
             }
+            // A stair rotation, slab merge or fence connection changes the mask even if
+            // this position still matches the same block ID.
+            bumpEpoch()
         } else {
             val set = matchedByChunk[key] ?: return
             if (set.remove(pos)) {
@@ -428,6 +449,8 @@ object FloydBlockSearch : Module(
         cachedEpoch = -1L
         cachedSelection = ObjectArrayList()
         cachedCenters = ObjectArrayList()
+        cachedShapes = emptyList()
+        BlockMaskRenderer.clearGeometry()
         cachedSelectionCapped = false
         scratchDist = LongArray(0)
         scratchPos = LongArray(0)

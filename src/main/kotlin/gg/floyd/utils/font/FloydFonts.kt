@@ -53,6 +53,8 @@ object FloydFonts {
                 "linearFilteredTtf" to ((glyph as? gg.floyd.utils.FloydTtfGlyph)?.`floyd$usesLinearFiltering`() == true))
         }
         return mapOf(
+            "signDepthMatchesVanilla" to (MsdfPipelines.TEXT_POLYGON_OFFSET.depthStencilState ==
+                net.minecraft.client.renderer.RenderPipelines.TEXT_POLYGON_OFFSET.depthStencilState),
             "defaultGlyphs" to glyphs(FontDescription.DEFAULT),
             "panelGlyphs" to glyphs(FontDescription.Resource(PANEL_FONT_ID)),
             "symbolGlyphs" to listOf(0x263D, 0x23E3, 0xE001).map { cp ->

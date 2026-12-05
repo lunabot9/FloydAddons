@@ -7,6 +7,7 @@
     "defaultRequire": 1
   },
   "client": [
+    ${swing_mixins}
     "mixins.AgentCharacterInputMixin",
     "accessors.BeaconBeamAccessor",
     "accessors.CameraAccessor",
@@ -14,6 +15,7 @@
     "accessors.SheetGlyphInstanceAccessor",
     "accessors.MinecraftFontAccessor",
     "accessors.MouseHandlerAccessor",
+    "accessors.PictureInPictureTextureAccessor",
     "accessors.GameRendererFogAccessor",
     "accessors.KeyMappingAccessor",
     "accessors.KeyMappingCategoryAccessor",
@@ -68,6 +70,7 @@
     "mixins.GameRendererMixin",
     "mixins.GlyphRenderStateMixin",
     "mixins.SkyblockerMsdfTextMixin",
+    "mixins.SkyblockerFeatureMsdfTextMixin",
     "mixins.MaLiLibMsdfTextMixin",
     "mixins.FloydTtfGlyphMixin",
     "mixins.GuiRendererMixin",
@@ -88,6 +91,7 @@
     "mixins.ParticleEngineMixin",
     "mixins.PerfFrameMixin",
     "mixins.PlayerTabOverlayMixin",
+    "mixins.PlayerEspGlowMixin",
     "mixins.RotateOnlySwingItemLayerMixin",
     "mixins.ScreenEffectRendererMixin",
     "mixins.ScreenMixin",
@@ -105,7 +109,8 @@
     "mixins.XrayRenderLayersMixin",
     "mixins.XraySodiumAlphaMixin",
     "mixins.XraySodiumFaceCullMixin",
-    "mixins.XraySodiumFluidAlphaMixin"
+    "mixins.XraySodiumFluidAlphaMixin",
+    "mixins.PostPassMixin"
   ],
   "mixins": [
     "mixins.ConnectionMixin",

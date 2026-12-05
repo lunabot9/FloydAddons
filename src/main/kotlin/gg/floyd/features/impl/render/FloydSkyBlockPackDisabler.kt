@@ -92,13 +92,15 @@ internal object FloydSkyBlockItemModelPolicy {
         skyBlockId: String?,
         knownModels: Map<String, Identifier>,
         quiverArrowModel: Identifier? = null,
+        vanillaItemModel: Identifier,
     ): Identifier = when {
         skyBlockId != null && knownModels.containsKey(skyBlockId) -> knownModels.getValue(skyBlockId)
         quiverArrowModel != null -> quiverArrowModel
-        // Unknown items include menu controls and new items whose base item is often paper.
-        // Like Noamm's PackDisabler, keep their complete server-pack definition instead of
-        // guessing a vanilla model from a model parent (e.g. item/generated or template_skull).
-        else -> currentModel
+        // Paper is commonly only the carrier for a custom item. Without a known
+        // equivalent, preserve its complete SkyBlock appearance instead of guessing.
+        vanillaItemModel == Identifier.withDefaultNamespace("paper") -> currentModel
+        // Use the actual item's default, never a generic parent such as item/generated.
+        else -> vanillaItemModel
     }
 
     /** Keep head items as skull models; their skin loader preserves the original PNG alpha. */

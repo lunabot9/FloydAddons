@@ -24,6 +24,16 @@ import java.util.Set;
  * the player's appearance and cannot affect hitboxes, AI, networking, or gameplay.
  */
 public final class VanillaMobPlayerModel {
+    //? if >=26.3 {
+    /*private static void copySwingState(LivingEntity source, LivingEntity target) {
+        var from = (gg.floyd.mixin.accessors.SwingStateAccessor) ((gg.floyd.mixin.accessors.LivingSwingAccessor) source).floyd$getSwingState();
+        var to = (gg.floyd.mixin.accessors.SwingStateAccessor) ((gg.floyd.mixin.accessors.LivingSwingAccessor) target).floyd$getSwingState();
+        to.floyd$setSwing(from.floyd$getSwing());
+        to.floyd$setTicks(from.floyd$getTicks());
+        to.floyd$setAnimation(from.floyd$getAnimation());
+        to.floyd$setOldAnimation(from.floyd$getOldAnimation());
+    }
+    *///?}
     private static final String MINION_MODEL = "Minion";
     private static final Identifier MINION_TEXTURE = Identifier.fromNamespaceAndPath("floydaddons", "textures/entity/player_model/minion_copper_golem.png");
     private static final Map<Integer, CachedMob> CACHE = new HashMap<>();
@@ -49,6 +59,8 @@ public final class VanillaMobPlayerModel {
     }
 
     public static EntityRenderState extract(EntityRenderDispatcher dispatcher, AbstractClientPlayer player, float partialTick) {
+        if (!FloydPlayerModel.isActiveFor(player.getId())) return null;
+        if (!FloydPlayerModel.isActiveFor(player.getId())) return null;
         String mobId = FloydPlayerModel.selectedVanillaMobIdFor(player.getId());
         if (mobId == null) return null;
         lastRequestedMobId = mobId;
@@ -90,7 +102,7 @@ public final class VanillaMobPlayerModel {
         Identifier id = Identifier.fromNamespaceAndPath("minecraft", mobId);
         if (!BuiltInRegistries.ENTITY_TYPE.containsKey(id)) return null;
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getValue(id);
-        Entity entity = type.create(level, EntitySpawnReason.COMMAND);
+        Entity entity = gg.floyd.utils.ClientPreviewEntities.create(type, level);
         return entity instanceof Mob ? entity : null;
     }
 
@@ -144,11 +156,15 @@ public final class VanillaMobPlayerModel {
             mob.yBodyRotO = player.yBodyRotO;
             mob.yHeadRot = player.yHeadRot;
             mob.yHeadRotO = player.yHeadRotO;
+            //? if >=26.3 {
+            /*copySwingState(player, mob);
+            *///?} else {
             mob.attackAnim = player.attackAnim;
             mob.oAttackAnim = player.oAttackAnim;
             mob.swinging = player.swinging;
             mob.swingingArm = player.swingingArm;
             mob.swingTime = player.swingTime;
+            //?}
 
             if (cached.lastAnimationTick != player.tickCount) {
                 float speed = player.walkAnimation.speed();

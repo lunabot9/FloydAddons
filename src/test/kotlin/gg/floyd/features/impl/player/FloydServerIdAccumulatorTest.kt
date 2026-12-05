@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import kotlin.test.assertSame
 import net.minecraft.ChatFormatting
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.FontDescription
@@ -12,6 +13,20 @@ import net.minecraft.resources.Identifier
 import net.minecraft.util.FormattedCharSequence
 
 class FloydServerIdAccumulatorTest {
+    @Test
+    fun `rendering reuses server id snapshots until the known set changes`() {
+        val accumulator = FloydServerIdAccumulator()
+        accumulator.scanText("Server: mini28D")
+        val original = accumulator.cachedIds()
+        repeat(100) { assertSame(original, accumulator.cachedIds()) }
+        accumulator.scanText("Server: mini28D")
+        assertSame(original, accumulator.cachedIds())
+        accumulator.scanText("Server: mega29A")
+        assertEquals(listOf("mini28d", "m28d"), original)
+        assertEquals(listOf("mini28d", "m28d", "mega29a", "m29a"), accumulator.cachedIds())
+        accumulator.clear()
+        assertTrue(accumulator.cachedIds().isEmpty())
+    }
     @Test
     fun `full server ids add full and abbreviated replacement targets`() {
         val accumulator = FloydServerIdAccumulator()

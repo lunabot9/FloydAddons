@@ -40,7 +40,7 @@ class ItemAcquisitionTest {
     @Test fun `drop acquisition links items back to complete mob drop tables`() {
         val sources = ItemAcquisition.sources(ItemSearchCatalog.byId.getValue("LAPIS_ARMOR_HELMET"))
         val mob = sources.first { it.kind == "drops" && it.owner.id == "LAPIS_ZOMBIE_MONSTER" }
-        assertEquals("1%", mob.drops.first { ItemAmount.parse(it["id"].asString).id == "LAPIS_ARMOR_HELMET" }["chance"].asString)
+        assertEquals("2.5%", mob.drops.first { ItemAmount.parse(it["id"].asString).id == "LAPIS_ARMOR_HELMET" }["chance"].asString)
         assertTrue(mob.drops.any { ItemAmount.parse(it["id"].asString).id == "ROTTEN_FLESH" })
         assertTrue(mob.drops.any { ItemAmount.parse(it["id"].asString).id == "LAPIS_CRYSTAL" })
     }

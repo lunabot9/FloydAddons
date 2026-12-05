@@ -5,7 +5,9 @@ import gg.floyd.FloydAddonsMod
 import gg.floyd.utils.FloydPlatform
 import net.minecraft.resources.Identifier
 import org.lwjgl.glfw.GLFW
+//? if <26.3 {
 import org.lwjgl.glfw.GLFWImage
+//?}
 import org.lwjgl.system.JNI
 import org.lwjgl.system.MemoryUtil
 import org.lwjgl.system.macosx.ObjCRuntime
@@ -102,6 +104,15 @@ object FloydTaskbarIcon {
         if (loaded.isEmpty()) return
 
         FloydAddonsMod.mc.execute {
+            //? if >=26.3 {
+            /*try {
+                val icon = loaded.maxBy { it.width }
+                val surface = org.lwjgl.sdl.SDLSurface.SDL_CreateSurfaceFrom(icon.width, icon.height,
+                    org.lwjgl.sdl.SDLPixels.SDL_PIXELFORMAT_RGBA32, icon.pixels, icon.width * 4)
+                if (surface != null) try { org.lwjgl.sdl.SDLVideo.SDL_SetWindowIcon(window.handle(), surface) }
+                finally { org.lwjgl.sdl.SDLSurface.SDL_DestroySurface(surface) }
+            } finally { loaded.forEach { MemoryUtil.memFree(it.pixels) } }
+            *///?} else {
             val images = GLFWImage.malloc(loaded.size)
             try {
                 loaded.forEachIndexed { index, icon ->
@@ -120,6 +131,7 @@ object FloydTaskbarIcon {
                 images.free()
                 loaded.forEach { MemoryUtil.memFree(it.pixels) }
             }
+            //?}
         }
     }
 

@@ -96,6 +96,10 @@ object FloydXray : Module(
     private val allBlockIds by lazy { BuiltInRegistries.BLOCK.keySet().map { it.toString() }.filterNot { it in BlockIconCache.invisibleBlockIds }.sorted() }
 
     private var lastActive = false
+    private var lastLightmapBrightness = 0f
+
+    @JvmStatic
+    fun recordLightmapBrightness(value: Float) { lastLightmapBrightness = value }
 
     init {
         on<TickEvent.End> {
@@ -164,6 +168,7 @@ object FloydXray : Module(
     fun state(): Map<String, Any?> = mapOf(
         "enabled" to enabled,
         "active" to isActive(),
+        "lightmapBrightness" to lastLightmapBrightness,
         "opacity" to opacity,
         "alpha" to alpha(),
         "opaqueBlockCount" to opaqueBlockIds().size,

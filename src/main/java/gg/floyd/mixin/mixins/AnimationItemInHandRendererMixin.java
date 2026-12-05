@@ -29,7 +29,12 @@ public class AnimationItemInHandRendererMixin {
         )
     )
     private void floydaddons$applyItemTransforms(
+        //? if >=26.3 {
+        /*net.minecraft.client.renderer.state.level.PlayerRenderState player,
+        net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState firstPerson,
+        *///?} else {
         AbstractClientPlayer player,
+        //?}
         float partialTick,
         float pitch,
         InteractionHand hand,
@@ -52,7 +57,11 @@ public class AnimationItemInHandRendererMixin {
         float scale = FloydAnimations.itemScale();
         if (scale != 1.0f) poseStack.scale(scale, scale, scale);
 
+        //? if >=26.3 {
+        /*RotateOnlySwingTransform.begin(swingProgress, player.avatarRenderState.mainArm);
+        *///?} else {
         RotateOnlySwingTransform.begin(swingProgress, player.getMainArm());
+        //?}
     }
 
     @Inject(
@@ -64,7 +73,12 @@ public class AnimationItemInHandRendererMixin {
         )
     )
     private void floydaddons$clearRotateOnlySwing(
+        //? if >=26.3 {
+        /*net.minecraft.client.renderer.state.level.PlayerRenderState player,
+        net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState firstPerson,
+        *///?} else {
         AbstractClientPlayer player,
+        //?}
         float partialTick,
         float pitch,
         InteractionHand hand,
@@ -81,7 +95,12 @@ public class AnimationItemInHandRendererMixin {
 
     @Inject(method = "renderArmWithItem", at = @At("HEAD"), cancellable = true)
     private void floydaddons$hideEmptyMainHand(
+        //? if >=26.3 {
+        /*net.minecraft.client.renderer.state.level.PlayerRenderState player,
+        net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState firstPerson,
+        *///?} else {
         AbstractClientPlayer player,
+        //?}
         float partialTick,
         float pitch,
         InteractionHand hand,

@@ -221,7 +221,11 @@ class ItemStateRenderer(vertexConsumers: MultiBufferSource.BufferSource)
         private fun drawInlineGroup(group: ArrayList<InlineEntry>, count: Int, lighting: Lighting.Entry) {
             if (count == 0) return
             mc.gameRenderer.lighting.setupFor(lighting)
+            //? if >=26.2 {
+            /*val dispatcher = FloydFeatureDispatcher.get()
+            *///?} else {
             val dispatcher = mc.gameRenderer.featureRenderDispatcher
+            //?}
             //? if >=26.2 {
             /*val submitNodeStorage = net.minecraft.client.renderer.SubmitNodeStorage()
             *///?}
@@ -306,7 +310,8 @@ class ItemStateRenderer(vertexConsumers: MultiBufferSource.BufferSource)
                 //? if >=26.2 {
                 /*val submitNodeStorage = net.minecraft.client.renderer.SubmitNodeStorage()
                 tracking.submit(pose, submitNodeStorage, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0)
-                dispatcher.renderAllFeatures(submitNodeStorage)
+                SubmitNodeRenderScope.flush()
+                FloydFeatureDispatcher.get().renderAllFeatures(submitNodeStorage)
                 *///?} else {
                 tracking.submit(pose, dispatcher.submitNodeStorage, LightTexture.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0)
                 dispatcher.renderAllFeatures()

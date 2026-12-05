@@ -34,5 +34,16 @@ public abstract class EntityRenderDispatcherMixin {
         CallbackInfoReturnable<EntityRenderState> cir
     ) {
         VanillaMobPlayerModel.onEntityStateExtracted(entity, cir.getReturnValue());
+        if (cir.getReturnValue() != null && (gg.floyd.features.impl.pvp.FloydPlayerEsp.replacesNameTag(entity) || gg.floyd.features.impl.render.FloydMobEsp.replacesNameTag(entity))) {
+            cir.getReturnValue().nameTag = null;
+            if (cir.getReturnValue() instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar) {
+                avatar.scoreText = null;
+            }
+        }
+        if (cir.getReturnValue() != null && gg.floyd.features.impl.pvp.FloydPlayerEsp.shouldOutline(entity)) {
+            cir.getReturnValue().outlineColor = gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor();
+        } else if (cir.getReturnValue() != null && gg.floyd.features.impl.render.FloydMobEsp.shouldOutline(entity)) {
+            cir.getReturnValue().outlineColor = gg.floyd.features.impl.render.FloydMobEsp.outlineColor(entity);
+        }
     }
 }

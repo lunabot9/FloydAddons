@@ -281,7 +281,7 @@ object FloydAutoClicker : Module(
 
     private fun InputConstants.Key.isHeld(): Boolean {
         if (this == InputConstants.UNKNOWN || value < 0) return false
-        return if (value > GLFW.GLFW_MOUSE_BUTTON_LAST) InputConstants.isKeyDown(mc.window, value)
+        return if (type != InputConstants.Type.MOUSE) InputConstants.isKeyDown(mc.window, value)
         else GLFW.glfwGetMouseButton(mc.window.handle(), value) == GLFW.GLFW_PRESS
     }
 

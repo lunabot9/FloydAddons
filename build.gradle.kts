@@ -78,6 +78,12 @@ base {
 }
 
 repositories {
+    maven("https://libraries.minecraft.net") {
+        // Loom 1.15 otherwise routes all LWJGL artifacts exclusively to Central,
+        // which does not host Minecraft 26.2's patched FreeType build.
+        name = "MavenCentralLWJGL"
+        content { includeModule("org.lwjgl", "lwjgl-freetype") }
+    }
     mavenCentral()
     maven("https://repo.polyfrost.org/releases")
     maven("https://redirector.kotlinlang.org/maven/compose-dev")
@@ -92,7 +98,11 @@ val oneConfigPlatformApi by configurations.creating { isTransitive = false }
 dependencies {
     // Use the upstream distribution (with its nested libraries) on every supported release line.
     // API jars are compile-only: the distribution supplies the same classes at runtime.
-    val oneConfigRelease = if (minecraftVersion.startsWith("26.1")) "xnIw4EqI" else "bDhbYaqU"
+    val oneConfigRelease = when {
+        minecraftVersion.startsWith("26.1") -> "xnIw4EqI"
+        minecraftVersion == "26.2" -> "bDhbYaqU"
+        else -> "5zK4c5gX"
+    }
     listOf("config", "config-impl", "ui", "internal", "utils", "poly-compose", "hud").forEach { api ->
         compileOnly("org.polyfrost.oneconfig:$api:1.4.2") { isTransitive = false }
     }
@@ -189,8 +199,8 @@ dependencies {
 loom {
     runConfigs.named("client") {
         isIdeConfigGenerated = true
-        vmArgs.addAll(
-            arrayOf(
+        vmArgs(
+            listOf(
                 "-Xms512M",
                 "-Xmx2G",
                 "-Dmixin.debug.export=true",
@@ -318,10 +328,48 @@ tasks {
             "fabric_api_version" to project.property("fabric_api_version").toString(),
             "minecraft_version" to minecraftVersion,
             "fabric_kotlin_version" to project.property("fabric_kotlin_version").toString(),
+            "swing_mixins" to if (sc.current.parsed >= "26.3")
+                "\"accessors.LivingSwingAccessor\",\n    \"accessors.SwingStateAccessor\"," else "",
         )
         inputs.properties(resourceProps)
-        filesMatching(listOf("fabric.mod.json", "assets/floydaddons/lang/en_us.json")) {
+        inputs.property("renderPearlShaderCompatibility", sc.current.parsed >= "26.3")
+        filesMatching(listOf("fabric.mod.json", "floydaddons.mixins.json", "assets/floydaddons/lang/en_us.json")) {
             expand(resourceProps)
+        }
+        if (sc.current.parsed >= "26.3") {
+            filesMatching(listOf("assets/floydaddons/shaders/core/*.vsh", "assets/floydaddons/shaders/core/*.fsh",
+                "assets/floydaddons/shaders/post/*.fsh")) {
+                val shader = name
+                // The landscape is compiled directly by OpenGL; the others go through RenderPearl's SPIR-V compiler.
+                if (!shader.startsWith("menu_landscape")) {
+                    val vertex = shader.endsWith(".vsh")
+                    val msdf = shader.startsWith("msdf_text")
+                    val attributes = if (shader.startsWith("lines_aa"))
+                        mapOf("Position" to 0, "Color" to 1, "Normal" to 2, "LineWidth" to 3)
+                    else mapOf("Position" to 0, "Color" to 1, "UV0" to 2, "UV2" to 3)
+                    val varyings = when {
+                        msdf -> mapOf("sphericalVertexDistance" to 0, "cylindricalVertexDistance" to 1, "vertexColor" to 2, "texCoord0" to 3)
+                        shader.startsWith("esp_preview") -> mapOf("texCoord0" to 0, "vertexColor" to 1)
+                        shader.startsWith("lines_aa") -> mapOf("edgePx" to 0, "vHalfPx" to 1, "vColor" to 2)
+                        else -> mapOf("f_Color" to 0, "f_Position" to 1, "texCoord" to 0)
+                    }
+                    val declaration = Regex("^(\\s*)((?:(?:flat|noperspective|smooth)\\s+)?)(in|out)\\s+\\w+\\s+(\\w+)\\s*;")
+                    filter { line: String ->
+                        var result = line.replace("#moj_import", "#include").replace("gl_VertexID", "gl_VertexIndex")
+                        if (result.startsWith("#version")) result = "#version 330\n#extension GL_ARB_separate_shader_objects : require"
+                        declaration.find(result)?.let { match ->
+                            val direction = match.groupValues[3]
+                            val variable = match.groupValues[4]
+                            val location = if (vertex && direction == "in") attributes[variable]
+                                else if (!vertex && direction == "out") 0 else varyings[variable]
+                            require(location != null) { "Unknown shader interface: $shader $variable" }
+                            result = result.replaceRange(match.range.first, match.range.first + match.groupValues[1].length,
+                                "${match.groupValues[1]}layout(location = $location) ")
+                        }
+                        result
+                    }
+                }
+            }
         }
     }
 

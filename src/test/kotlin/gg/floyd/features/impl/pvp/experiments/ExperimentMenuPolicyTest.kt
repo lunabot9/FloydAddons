@@ -3,6 +3,14 @@ package gg.floyd.features.impl.pvp.experiments
 import kotlin.test.*
 
 class ExperimentMenuPolicyTest {
+    @Test fun unlockedStakesAreNotMistakenForLockedStakes() {
+        val unlocked = ExperimentCard(24, "dye", "Metaphysical Experiment", listOf("Unlocked!", "Click to play!"))
+        assertEquals(unlocked, ExperimentMenuPolicy.highestUnlocked(listOf(unlocked)))
+        assertFalse(ExperimentMenuPolicy.paidOrLocked(unlocked.lore.joinToString(" ")))
+        assertNull(ExperimentMenuPolicy.highestUnlocked(listOf(unlocked.copy(lore = listOf("Locked!")))))
+        assertTrue(ExperimentMenuPolicy.paidOrLocked("Locked!"))
+        assertTrue(ExperimentMenuPolicy.paidOrLocked("Not unlocked!"))
+    }
     @Test fun ironmanConsumesOwnedTitanicWithoutABazaarPrice() {
         val owned = ExperimentCard(14, "minecraft:experience_bottle", "Titanic Experience Bottle", listOf(
             "Cost", "Titanic Experience Bottle \u2714", "Click to consume!"))

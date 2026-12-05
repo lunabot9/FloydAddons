@@ -40,6 +40,12 @@ class TextInputHandler(
     private var caretBlinkTime = System.currentTimeMillis()
     private var lastClickTime = 0L
     private var listening = false
+        set(value) {
+            field = value
+            //? if >=26.3 {
+            /*net.minecraft.client.Minecraft.getInstance()?.textInputManager()?.onTextInputFocusChange(this, value)
+            *///?}
+        }
     val isListening: Boolean get() = listening
     private var dragging = false
     private var clickCount = 1
@@ -60,9 +66,9 @@ class TextInputHandler(
 
         NVGRenderer.pushScissor(x, y, width, height)
         if (selectionWidth != 0f) NVGRenderer.rect(
-            x + caretX + textPaddingX,
+            x + min(caretX, caretX + selectionWidth) + textPaddingX - textOffset,
             y,
-            selectionWidth,
+            kotlin.math.abs(selectionWidth),
             height,
             Colors.MINECRAFT_BLUE.rgba,
             4f
@@ -123,9 +129,18 @@ class TextInputHandler(
         dragging = false
     }
 
-    private fun mouseDragged(mouseX: Float) {
-        if (dragging) caretFromMouse(mouseX)
+    fun mouseDragged(mouseX: Float): Boolean {
+        if (!dragging) return false
+        caretFromMouse(mouseX)
+        return true
     }
+
+    fun selectionState(): Map<String, Any> = mapOf(
+        "selectedText" to text.substringSafe(caret, selection), "cursor" to caret,
+        "dragging" to dragging, "focused" to listening,
+        "x" to x, "y" to y, "width" to width, "height" to height,
+        "textX" to (x + textPaddingX - textOffset), "textWidth" to textWidth(text),
+    )
 
     fun keyPressed(input: KeyEvent): Boolean {
         if (!listening) return false
@@ -351,6 +366,7 @@ class TextInputHandler(
 
     private fun resetState() {
         listening = false
+        dragging = false
         textOffset = 0f
         clearSelection()
     }

@@ -8,5 +8,9 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(Window.class)
 public interface WindowFocusAccessor {
     @Invoker("onFocus")
+    //? if >=26.3 {
+    /*void floyd$focus(boolean focused);
+    *///?} else {
     void floyd$focus(long window, boolean focused);
+    //?}
 }

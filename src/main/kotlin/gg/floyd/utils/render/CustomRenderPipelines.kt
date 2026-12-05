@@ -15,10 +15,43 @@ import net.minecraft.resources.Identifier
 object CustomRenderPipelines {
     private fun id(path: String): Identifier = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, path)
 
+    private fun espPreviewShader(style: String, strength: Float = 1f): RenderPipeline = RenderPipelines.register(
+        RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET)
+            .withLocation(id("esp_preview_${style}_${(strength * 10).toInt()}"))
+            .withFragmentShader(id("core/esp_preview_$style"))
+            .withShaderDefine("GLOW_STRENGTH", strength)
+            .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA))
+            .withCull(false)
+            .build()
+    )
+    val ESP_PREVIEW_SOFT = espPreviewShader("soft")
+    val ESP_PREVIEW_CRISP = espPreviewShader("crisp")
+    private val glowPreviews = hashMapOf<Int, RenderPipeline>()
+    fun espPreviewGlow(strength: Float): RenderPipeline {
+        val step = (strength * 10).toInt().coerceIn(0, 30)
+        return glowPreviews.getOrPut(step) { espPreviewShader("glow", step / 10f) }
+    }
+
+    //? if >=26.2 {
+    /*val ROUNDED_FAN_ESP: RenderPipeline = RenderPipelines.register(
+        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+            .withLocation(id("rounded_fan_esp"))
+            .withVertexBinding(0, DefaultVertexFormat.POSITION_COLOR)
+            .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLE_FAN)
+            .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, false))
+            .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false)
+            .build()
+    )
+    *///?}
+
     val LINES_ESP: RenderPipeline = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .withLocation("${FloydAddonsMod.MOD_ID}/lines_esp")
+            //? if >=26.3 {
+            /*.withColorTargetState(requireNotNull(RenderPipelines.LINES.colorTargetStates.first()))
+            *///?}
             .build()
     )
 
@@ -26,6 +59,9 @@ object CustomRenderPipelines {
         RenderPipeline.builder(RenderPipelines.LINES_SNIPPET)
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, false))
             .withLocation("${FloydAddonsMod.MOD_ID}/lines_translucent_esp")
+            //? if >=26.3 {
+            /*.withColorTargetState(requireNotNull(RenderPipelines.LINES_TRANSLUCENT.colorTargetStates.first()))
+            *///?}
             .build()
     )
 
@@ -48,10 +84,20 @@ object CustomRenderPipelines {
             .build()
     )
 
+    val CHINA_HAT: RenderPipeline = RenderPipelines.register(
+        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+            .withLocation(id("china_hat"))
+            .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false).build()
+    )
+
     val QUADS_ESP: RenderPipeline = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, true))
             .withLocation("${FloydAddonsMod.MOD_ID}/quads_esp")
+            //? if >=26.3 {
+            /*.withColorTargetState(requireNotNull(RenderPipelines.DEBUG_FILLED_BOX.colorTargetStates.first()))
+            *///?}
             .build()
     )
 

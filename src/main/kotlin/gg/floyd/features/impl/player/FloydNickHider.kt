@@ -77,13 +77,15 @@ object FloydNickHider : Module(
             }
             result = FloydServerIdAccumulator.FULL_SERVER_ID_PATTERN.matcher(result).replaceAll(SERVER_ID_REPLACEMENT)
         }
-        if (FloydHiders.profileIdHider) result = PROFILE_ID_PATTERN.matcher(result).replaceAll(PROFILE_ID_REPLACEMENT)
+        if (FloydHiders.profileIdHider && result.contains("profile", ignoreCase = true))
+            result = PROFILE_ID_PATTERN.matcher(result).replaceAll(PROFILE_ID_REPLACEMENT)
         return result
     }
 
     @JvmStatic
     fun replaceComponent(component: Component): Component? {
         if (!hasReplacements()) return null
+        if (!mayReplace(component.string)) return null
         var result = component
         var changed = false
 
@@ -138,6 +140,10 @@ object FloydNickHider : Module(
     @JvmStatic
     fun replaceSequence(text: FormattedCharSequence): FormattedCharSequence {
         if (!hasReplacements()) return text
+        // Most rendered labels contain no names or IDs. Scan only their characters first;
+        // allocate per-glyph styles and code-point tables only for a replacement candidate.
+        val plain = buildString { text.accept { _, _, cp -> appendCodePoint(cp); true } }
+        if (!mayReplace(plain)) return text
         val styled = StyledText.from(text) ?: return text
         var changed = false
 
@@ -174,6 +180,23 @@ object FloydNickHider : Module(
         }
 
         return if (changed) styled.toSequence() else text
+    }
+
+    private fun mayReplace(text: String): Boolean {
+        if (text.isEmpty()) return false
+        if (enabled) {
+            val self = mc.user.name
+            if (self.isNotBlank() && text.contains(self, ignoreCase = true)) return true
+            if (nameMappings.keys.any { it.isNotEmpty() && text.contains(it, ignoreCase = true) }) return true
+        }
+        if (SharedNeckHiderNames.mappings().keys.any { it.isNotEmpty() && text.contains(it, ignoreCase = true) }) return true
+        if (FloydHiders.profileIdHider && text.contains("profile", ignoreCase = true)) return true
+        if (FloydHiders.serverIdHider) {
+            if (serverIds.cachedIds().any { text.contains(it, ignoreCase = true) }) return true
+            if (text.contains('/') && text.any(Char::isDigit)) return true
+            if (FloydServerIdAccumulator.FULL_SERVER_ID_PATTERN.matcher(text).find()) return true
+        }
+        return false
     }
 
     fun currentServerIdForDisplay(): String = serverIds.currentId.hideFirstChar()
@@ -504,7 +527,7 @@ object FloydNickHider : Module(
     private val DATE_PATTERN: Pattern = Pattern.compile("\\d{2}/\\d{2}/\\d{2}")
 
     private fun replaceLiteralComponentIgnoreCase(component: Component, find: String, replace: String): ComponentReplacement {
-        if (find.isEmpty() || !component.string.lowercase(Locale.ROOT).contains(find.lowercase(Locale.ROOT))) {
+        if (find.isEmpty() || !component.string.contains(find, ignoreCase = true)) {
             return ComponentReplacement(component, false)
         }
 
@@ -574,27 +597,29 @@ object FloydNickHider : Module(
         private val codePoints: MutableList<Int>,
         private val styles: MutableList<Style>,
     ) {
-        private fun string(): String = buildString {
+        private var cachedString: String? = null
+        private fun string(): String = cachedString ?: buildString {
             for (codePoint in codePoints) appendCodePoint(codePoint)
-        }
+        }.also { cachedString = it }
 
         fun replaceIgnoreCase(find: String, replace: String, styleTransform: ((Int, Style) -> Style)? = null): Boolean {
             if (find.isEmpty()) return false
             val text = string()
-            val matcher = Pattern.compile(Pattern.quote(find), Pattern.CASE_INSENSITIVE or Pattern.UNICODE_CASE).matcher(text)
-            if (!matcher.find()) return false
+            var hit = text.indexOf(find, ignoreCase = true)
+            if (hit < 0) return false
             val charToCodePoint = charToCodePointBoundaries(text)
 
             val resultCodePoints = mutableListOf<Int>()
             val resultStyles = mutableListOf<Style>()
             var codePointIndex = 0
             do {
-                val hitStart = charToCodePoint[matcher.start()]
-                val hitEnd = charToCodePoint[matcher.end()]
+                val hitStart = charToCodePoint[hit]
+                val hitEnd = charToCodePoint[hit + find.length]
                 appendRange(codePointIndex, hitStart, resultCodePoints, resultStyles)
                 appendReplacement(replace, styles.getOrElse(hitStart) { Style.EMPTY }, resultCodePoints, resultStyles, styleTransform)
                 codePointIndex = hitEnd
-            } while (matcher.find())
+                hit = text.indexOf(find, startIndex = hit + find.length, ignoreCase = true)
+            } while (hit >= 0)
             appendRange(codePointIndex, codePoints.size, resultCodePoints, resultStyles)
             replaceWith(resultCodePoints, resultStyles)
             return true
@@ -602,6 +627,7 @@ object FloydNickHider : Module(
 
         fun replaceRegex(pattern: Pattern, replace: String): Boolean {
             val text = string()
+            if (pattern === PROFILE_ID_PATTERN && !text.contains("profile", ignoreCase = true)) return false
             val matcher = pattern.matcher(text)
             if (!matcher.find()) return false
             val charToCodePoint = charToCodePointBoundaries(text)
@@ -687,6 +713,7 @@ object FloydNickHider : Module(
         }
 
         private fun replaceWith(newCodePoints: MutableList<Int>, newStyles: MutableList<Style>) {
+            cachedString = null
             codePoints.clear()
             codePoints.addAll(newCodePoints)
             styles.clear()
@@ -695,6 +722,7 @@ object FloydNickHider : Module(
 
         private fun replaceWholeIfChanged(replaced: String): Boolean {
             if (replaced == string()) return false
+            cachedString = replaced
             val style = styles.firstOrNull() ?: Style.EMPTY
             codePoints.clear()
             styles.clear()

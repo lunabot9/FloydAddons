@@ -158,6 +158,17 @@ object WorldToScreen {
     internal fun batchViewMatrix(): Matrix4f? = modelView
     internal fun batchCameraPos(): Vec3 = cameraPos
 
+    /** World-to-clip transform relative to a nearby origin, preserving large-world precision. */
+    internal fun maskMatrix(origin: Vec3): Matrix4f? {
+        val proj = projection ?: return null
+        val view = modelView ?: return null
+        return Matrix4f(proj).mul(view).translate(
+            (origin.x - cameraPos.x).toFloat(),
+            (origin.y - cameraPos.y).toFloat(),
+            (origin.z - cameraPos.z).toFloat()
+        )
+    }
+
     /**
      * Re-aims a tracer's FAR endpoint onto the same camera-depth plane as [tracerOrigin] while keeping it
      * in the exact same screen direction as [worldPos]. The returned point lies on the ray from the camera

@@ -20,7 +20,7 @@ public class BlockSearchChunkMixin {
     @Inject(method = "setBlockState", at = @At("RETURN"), require = 0)
     private void floydaddons$indexBlockSearch(BlockPos pos, BlockState state, int flags, CallbackInfoReturnable<BlockState> cir) {
         LevelChunk self = (LevelChunk) (Object) this;
-        if (self.getLevel().isClientSide()) {
+        if (self.getLevel().isClientSide() && cir.getReturnValue() != null) {
             FloydBlockSearch.handleClientBlockChange(pos, state);
         }
     }

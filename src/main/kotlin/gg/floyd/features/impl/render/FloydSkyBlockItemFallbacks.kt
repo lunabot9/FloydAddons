@@ -15,6 +15,19 @@ object FloydSkyBlockItemFallbacks {
     private const val MAX_DIAGNOSTIC_NBT_CHARS = 512
     private val loggedUnresolvedModels = ConcurrentHashMap.newKeySet<String>()
 
+    /** Shared by rendering and bridge diagnostics so offline fixtures exercise the real policy. */
+    fun resolveModel(stack: ItemStack, current: Identifier?): Identifier? {
+        if (!FloydSkyBlockItemModelPolicy.shouldReplaceCurrentModel(current, FloydSkyBlockPackDisabler.enabled, stack.isEmpty)) return current
+        val data = stack.customData
+        val id = skyBlockId(data)
+        val base = FloydSkyBlockItemModelPolicy.resolveBaseModel(
+            current!!, id, FloydSkyBlockPackAssets.itemModels,
+            if (data.contains("quiver_arrow")) Items.ARROW.itemModel else null,
+            if (FloydSkyBlockPackAssets.liveHeadSkins.containsKey(current)) Items.PLAYER_HEAD.itemModel else stack.item.itemModel,
+        )
+        return if (id == null) base else resolveDynamic(id, stack, data, base)
+    }
+
     val ItemStack.customData: CompoundTag
         get() = getOrDefault(DataComponents.CUSTOM_DATA, net.minecraft.world.item.component.CustomData.EMPTY).copyTag()
 

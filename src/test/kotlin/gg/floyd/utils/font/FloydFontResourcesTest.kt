@@ -5,9 +5,17 @@ import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
+import net.minecraft.client.renderer.RenderPipelines
 
 class FloydFontResourcesTest {
     private val resourceRoot: Path = Path.of("src", "main", "resources")
+
+    @Test
+    fun `sign text depth comparison and bias match the current Minecraft renderer`() {
+        assertEquals(RenderPipelines.TEXT_POLYGON_OFFSET.depthStencilState,
+            MsdfPipelines.TEXT_POLYGON_OFFSET.depthStencilState)
+    }
 
     @Test
     fun `floyd ships a global minecraft default font override`() {

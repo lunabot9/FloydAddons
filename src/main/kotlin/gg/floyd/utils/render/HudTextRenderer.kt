@@ -73,7 +73,7 @@ import org.joml.Matrix4f
             storage.submitText(
                 pose, segX, 0f,
                 segment.formatted(),
-                false, displayMode, segment.color, 0, light, 0,
+                false, displayMode, light, segment.color, 0, 0,
             )
             segX += MsdfFontMetrics.unitWidth(segment.formatted(), font)
         }
@@ -98,7 +98,7 @@ import org.joml.Matrix4f
     fun flushDeferred() {
         val storage = deferredStorage
         deferredStorage = net.minecraft.client.renderer.SubmitNodeStorage()
-        mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage)
+        FloydFeatureDispatcher.get().renderAllFeatures(storage)
         PostHudOverlay.bindMainFbo()
     }
 
@@ -111,7 +111,7 @@ import org.joml.Matrix4f
     ) {
         val storage = net.minecraft.client.renderer.SubmitNodeStorage()
         submitSegments(storage, segments, x, y, scale, alignment, displayMode, light, font)
-        mc.gameRenderer.featureRenderDispatcher().renderAllFeatures(storage)
+        FloydFeatureDispatcher.get().renderAllFeatures(storage)
         PostHudOverlay.bindMainFbo()
     }
 }

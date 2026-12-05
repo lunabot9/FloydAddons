@@ -15,6 +15,15 @@ import java.nio.file.Path
  * methods that read the new modules so the mixins do not have to change.
  */
 object FloydCompatibility {
+    private var safeHudTestOverride = false
+    init {
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> safeHudTestOverride = false }
+    }
+
+    fun setSafeHudTestOverride(value: Boolean) {
+        check(FabricLoader.getInstance().isDevelopmentEnvironment && gg.floyd.FloydAddonsMod.mc.singleplayerServer != null) { "Offline development QA only" }
+        safeHudTestOverride = value
+    }
     private val safeHudLayerMods = setOf("skyhanni")
 
     @JvmStatic fun shouldSpoofClientBrand(): Boolean = FloydSpoofClientBrand.enabled
@@ -23,7 +32,7 @@ object FloydCompatibility {
     @JvmStatic fun shouldApplyTaskbarIcon(): Boolean = FloydTaskbarIconModule.enabled
     @JvmStatic fun shouldCheckUpdates(): Boolean = FloydUpdateCheckerModule.enabled
     @JvmStatic fun shouldHideLoaderEntry(): Boolean = FloydModHider.enabled
-    @JvmStatic fun shouldUseSafeHudLayer(): Boolean = shouldUseSafeHudLayer(loadedModIds())
+    @JvmStatic fun shouldUseSafeHudLayer(): Boolean = safeHudTestOverride || shouldUseSafeHudLayer(loadedModIds())
 
     fun state(): Map<String, Any?> = mapOf(
         "spoofClientBrand" to FloydSpoofClientBrand.enabled,

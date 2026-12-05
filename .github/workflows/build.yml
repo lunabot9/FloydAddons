@@ -9,12 +9,6 @@ jobs:
       matrix:
         include:
           - java: 25
-            minecraft: '26.1'
-            fabric_api: '0.145.1+26.1'
-            modmenu: '18.0.0-alpha.8'
-            iris: '1.10.9+26.1-fabric'
-            sodium: 'mc26.1.1-0.8.9-fabric'
-          - java: 25
             minecraft: '26.1.2'
             fabric_api: '0.154.2+26.1.2'
             modmenu: '18.0.0-alpha.8'
@@ -22,10 +16,16 @@ jobs:
             sodium: 'mc26.1.2-0.8.12-fabric'
           - java: 25
             minecraft: '26.2'
-            fabric_api: '0.154.2+26.2'
+            fabric_api: '0.161.0+26.2'
             modmenu: '20.0.1'
             iris: '1.11.2+26.2-fabric'
             sodium: 'mc26.2-0.9.1-fabric'
+          - java: 25
+            minecraft: '26.3'
+            fabric_api: '0.169.0+26.3'
+            modmenu: '21.0.2'
+            iris: '1.11.7+26.3-fabric'
+            sodium: 'mc26.3-0.9.3-fabric'
     steps:
       - name: checkout repository
         uses: actions/checkout@v4
@@ -91,13 +91,13 @@ jobs:
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "Release ${tag} exists — updating notes."
             gh release edit "$tag" \
-              --title "FloydAddons ${version} (MC 26.1 / 26.1.2 / 26.2)" \
+              --title "FloydAddons ${version} (MC 26.1.2 / 26.2 / 26.3)" \
               --notes-file "$notes_file" \
               --target "$GITHUB_SHA"
           else
             echo "Creating release ${tag}."
             gh release create "$tag" \
               --target "$GITHUB_SHA" \
-              --title "FloydAddons ${version} (MC 26.1 / 26.1.2 / 26.2)" \
+              --title "FloydAddons ${version} (MC 26.1.2 / 26.2 / 26.3)" \
               --notes-file "$notes_file"
           fi

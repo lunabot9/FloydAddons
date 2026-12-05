@@ -15,9 +15,17 @@ import org.spongepowered.asm.mixin.Mixin;
 public abstract class SkyBlockTooltipStyleMixin {
     @WrapMethod(method = "tooltip")
     private void replaceSkyBlockTooltipStyle(Font font, List<ClientTooltipComponent> lines, int x, int y,
-        ClientTooltipPositioner positioner, Identifier style, Operation<Void> original) {
+        ClientTooltipPositioner positioner, Identifier style,
+        //? if >=26.3 {
+        /*boolean force,
+        *///?}
+        Operation<Void> original) {
         var vanilla = FloydSkyBlockPackDisabler.INSTANCE.getEnabled() && style != null && style.getNamespace().equals("hypixel_skyblock")
             ? null : style;
-        original.call(font, lines, x, y, positioner, vanilla);
+        original.call(font, lines, x, y, positioner, vanilla
+            //? if >=26.3 {
+            /*, force
+            *///?}
+        );
     }
 }

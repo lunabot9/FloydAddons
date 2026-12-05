@@ -18,6 +18,9 @@ private data class RecordedVertex(
     var uv: Pair<Float, Float>? = null,
     var uv1: Pair<Int, Int>? = null,
     var uv2: Pair<Int, Int>? = null,
+    //? if >=26.3 {
+    var uv3: Pair<Float, Float>? = null,
+    //?}
     var normal: Triple<Float, Float, Float>? = null,
     var lineWidth: Float? = null,
 )
@@ -37,6 +40,9 @@ private class RecordingVertexConsumer : VertexConsumer {
     override fun setUv(u: Float, v: Float): VertexConsumer = apply { current.uv = u to v }
     override fun setUv1(u: Int, v: Int): VertexConsumer = apply { current.uv1 = u to v }
     override fun setUv2(u: Int, v: Int): VertexConsumer = apply { current.uv2 = u to v }
+    //? if >=26.3 {
+    override fun setUv3(u: Float, v: Float): VertexConsumer = apply { current.uv3 = u to v }
+    //?}
     override fun setNormal(x: Float, y: Float, z: Float): VertexConsumer = apply { current.normal = Triple(x, y, z) }
     override fun setLineWidth(width: Float): VertexConsumer = apply { current.lineWidth = width }
 }
@@ -51,6 +57,9 @@ internal fun SubmitNodeCollector.getBuffer(renderType: RenderType): VertexConsum
             vertex.uv?.let { out = out.setUv(it.first, it.second) }
             vertex.uv1?.let { out = out.setUv1(it.first, it.second) }
             vertex.uv2?.let { out = out.setUv2(it.first, it.second) }
+            //? if >=26.3 {
+            vertex.uv3?.let { out = out.setUv3(it.first, it.second) }
+            //?}
             vertex.normal?.let { out = out.setNormal(it.first, it.second, it.third) }
             vertex.lineWidth?.let { out.setLineWidth(it) }
         }
@@ -60,13 +69,17 @@ internal fun SubmitNodeCollector.getBuffer(renderType: RenderType): VertexConsum
 
 internal object SubmitNodeRenderScope {
     var current: SubmitNodeCollector? = null
+    fun flush() {
+        val storage = current as? net.minecraft.client.renderer.SubmitNodeStorage ?: return
+        FloydFeatureDispatcher.get().renderAllFeatures(storage)
+    }
 }
 
 internal fun SubmitNodeCollector.submitRoundedRect(
     pose: PoseStack, width: Float, height: Float, radii: FloatArray, colors: IntArray,
 ) {
     if (width <= 0f || height <= 0f) return
-    val out = getBuffer(RenderTypes.debugTriangleFan())
+    val out = getBuffer(CustomRenderType.ROUNDED_FAN_ESP)
     fun mix(a: Int, b: Int, t: Float): Int {
         val u = 1f - t
         val aa = (((a ushr 24) and 255) * u + ((b ushr 24) and 255) * t).toInt()
@@ -98,6 +111,34 @@ internal fun SubmitNodeCollector.submitRoundedRect(
         out.addVertex(matrix, x, y, 0f).setColor(colorAt(x, y))
     }
     out.addVertex(matrix, firstX, firstY, 0f).setColor(colorAt(firstX, firstY))
+}
+
+/** A hollow border leaves translucent panel interiors free of the border tint. */
+internal fun SubmitNodeCollector.submitRoundedOutline(pose: PoseStack, width: Float, height: Float, radii: FloatArray, color: Int, thickness: Float) {
+    val out = getBuffer(CustomRenderType.QUADS_ESP)
+    val matrix = pose.last()
+    val points = ArrayList<FloatArray>()
+    for (corner in 0..3) {
+        val r = radii[corner].coerceIn(0f, minOf(width, height) * .5f)
+        val innerR = (r - thickness).coerceAtLeast(0f)
+        val cx = if (corner == 0 || corner == 3) r else width - r
+        val cy = if (corner < 2) r else height - r
+        val ix = if (corner == 0 || corner == 3) thickness + innerR else width - thickness - innerR
+        val iy = if (corner < 2) thickness + innerR else height - thickness - innerR
+        val start = (PI + corner * PI * .5).toFloat()
+        for (step in 0..8) {
+            val angle = start + (PI * .5 * step / 8).toFloat()
+            val nx = cos(angle); val ny = sin(angle)
+            points += floatArrayOf(cx + nx*r, cy + ny*r, ix + nx*innerR, iy + ny*innerR)
+        }
+    }
+    for (i in points.indices) {
+        val a = points[i]; val b = points[(i+1)%points.size]
+        out.addVertex(matrix, a[0], a[1], 0f).setColor(color)
+        out.addVertex(matrix, a[2], a[3], 0f).setColor(color)
+        out.addVertex(matrix, b[2], b[3], 0f).setColor(color)
+        out.addVertex(matrix, b[0], b[1], 0f).setColor(color)
+    }
 }
 
 /** Annulus geometry keeps every shadow vertex outside the panel, including translucent fills. */

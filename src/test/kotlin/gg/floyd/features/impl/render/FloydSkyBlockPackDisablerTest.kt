@@ -26,10 +26,18 @@ class FloydSkyBlockPackDisablerTest {
     }
 
     @Test
-    fun `unknown menu model stays intact instead of becoming paper or a generic model parent`() {
+    fun `unknown paper carriers preserve SkyBlock textures while real vanilla items revert`() {
         val current = Identifier.parse("hypixel_skyblock:item/island_relevant/garden/pests/salty_nozzle")
         for (skyBlockId in listOf(null, "SALTY_NOZZLE", "FUTURE_ITEM")) {
-            assertEquals(current, FloydSkyBlockItemModelPolicy.resolveBaseModel(current, skyBlockId, emptyMap()))
+            assertEquals(current, FloydSkyBlockItemModelPolicy.resolveBaseModel(
+                current, skyBlockId, emptyMap(), vanillaItemModel = Identifier.parse("minecraft:paper"),
+            ))
+        }
+        for (base in listOf("diamond_sword", "bow", "player_head", "leather_chestplate")) {
+            val vanilla = Identifier.parse("minecraft:$base")
+            assertEquals(vanilla, FloydSkyBlockItemModelPolicy.resolveBaseModel(
+                current, "FUTURE_SKINNED_ITEM", emptyMap(), vanillaItemModel = vanilla,
+            ))
         }
     }
 
@@ -39,6 +47,7 @@ class FloydSkyBlockPackDisablerTest {
         val vanilla = Identifier.parse("minecraft:diamond_shovel")
         assertEquals(vanilla, FloydSkyBlockItemModelPolicy.resolveBaseModel(
             current, "ASPECT_OF_THE_VOID", mapOf("ASPECT_OF_THE_VOID" to vanilla),
+            vanillaItemModel = Identifier.parse("minecraft:paper"),
         ))
     }
 
@@ -46,7 +55,7 @@ class FloydSkyBlockPackDisablerTest {
     fun `quiver arrow reverts even without an item id`() {
         val current = Identifier.parse("hypixel_skyblock:item/quiver_arrow")
         val arrow = Identifier.parse("minecraft:arrow")
-        assertEquals(arrow, FloydSkyBlockItemModelPolicy.resolveBaseModel(current, null, emptyMap(), arrow))
+        assertEquals(arrow, FloydSkyBlockItemModelPolicy.resolveBaseModel(current, null, emptyMap(), arrow, Identifier.parse("minecraft:paper")))
     }
 
     @Test
@@ -265,7 +274,10 @@ class FloydSkyBlockPackDisablerTest {
                 assertNotNull(zip.getEntry("assets/hypixel_skyblock/models/item/abiphones/abiphone_basic.json"))
                 assertNotNull(zip.getEntry("assets/hypixel_skyblock/textures/item/abiphones/abiphone_basic.png"))
             }
-            assertEquals(item, FloydSkyBlockItemModelPolicy.resolveBaseModel(item, "UNKNOWN_ABIPHONE", emptyMap()))
+            val vanilla = Identifier.parse("minecraft:paper")
+            assertEquals(item, FloydSkyBlockItemModelPolicy.resolveBaseModel(
+                item, "UNKNOWN_ABIPHONE", emptyMap(), vanillaItemModel = vanilla,
+            ))
         } finally {
             Files.deleteIfExists(tmp)
         }

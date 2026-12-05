@@ -78,7 +78,10 @@ internal data class BeaconData(val pos: BlockPos, val color: Color, val isScopin
 internal data class TextData(val text: String, val pos: Vec3, val scale: Float, val depth: Boolean, val cameraRotation: org.joml.Quaternionf, val font: Font, val textWidth: Float)
 internal data class TexturedQuadData(val texture: Identifier, val bl: Vec3, val tl: Vec3, val tr: Vec3, val br: Vec3, val nx: Float, val ny: Float, val nz: Float, val color: Int, val depth: Boolean)
 
+internal data class ColoredTriangleData(val a: Vec3, val b: Vec3, val c: Vec3, val ca: Int, val cb: Int, val cc: Int)
+
 class RenderConsumer {
+    internal val coloredTriangles = ObjectArrayList<ColoredTriangleData>()
     internal val lines = ObjectArrayList<LineData>()
     internal val filledBoxes = ObjectArrayList<BoxData>()
     internal val wireBoxes = ObjectArrayList<BoxData>()
@@ -91,6 +94,7 @@ class RenderConsumer {
     internal val texturedQuads = ObjectArrayList<TexturedQuadData>()
 
     fun clear() {
+        coloredTriangles.clear()
         lines.clear()
         filledBoxes.clear()
         wireBoxes.clear()
@@ -120,7 +124,8 @@ object RenderBatchManager {
     fun state(): Map<String, Any?> = mapOf(
         "worldOverlayPassEnabled" to shouldRenderWorldOverlayPass(FloydCompatibility.shouldUseSafeHudLayer()),
         "queued" to mapOf(
-            "lines" to renderConsumer.lines.size,
+            "coloredTriangles" to renderConsumer.coloredTriangles.size,
+                    "lines" to renderConsumer.lines.size,
             "filledBoxes" to renderConsumer.filledBoxes.size,
             "wireBoxes" to renderConsumer.wireBoxes.size,
             "wireBoxBatches" to renderConsumer.wireBoxBatches.size,
@@ -140,9 +145,18 @@ object RenderBatchManager {
                 PanelBlurPIPRenderer.clear()
                 return@on
             }
-            val matrix = context.poseStack()
             //? if >=26.2 {
-            /*val bufferSource = context.submitNodeCollector()
+            /*val overlayModelView = RenderSystem.getModelViewStack()
+            overlayModelView.pushMatrix()
+            overlayModelView.identity()
+            try {
+            val matrix = PoseStack()
+            WorldToScreen.batchViewMatrix()?.let { matrix.mulPose(it) }
+            *///?} else {
+            val matrix = context.poseStack()
+            //?}
+            //? if >=26.2 {
+            /*val bufferSource = net.minecraft.client.renderer.SubmitNodeStorage()
             *///?} else {
             val bufferSource = context.bufferSource()
             //?}
@@ -165,6 +179,14 @@ object RenderBatchManager {
             matrix.renderQueuedLinesAndWireBoxes(renderConsumer.lines, renderConsumer.wireBoxes, renderConsumer.wireBoxBatches, bufferSource)
             matrix.renderQueuedTracerFans(renderConsumer.tracerFans, bufferSource)
             matrix.renderQueuedFilledBoxes(renderConsumer.filledBoxes, renderConsumer.filledBoxBatches, bufferSource)
+            if (renderConsumer.coloredTriangles.isNotEmpty()) {
+                val out = bufferSource.getBuffer(CustomRenderType.CHINA_HAT)
+                val pose = matrix.last()
+                for (tri in renderConsumer.coloredTriangles) {
+                    fun vertex(p: Vec3, color: Int) { out.addVertex(pose, p.x.toFloat(), p.y.toFloat(), p.z.toFloat()).setColor(color) }
+                    vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
+                }
+            }
             matrix.renderQueuedTexturedQuads(renderConsumer.texturedQuads, bufferSource)
             matrix.popPose()
 
@@ -179,17 +201,22 @@ object RenderBatchManager {
             val cameraRotation = mc.gameRenderer.mainCamera.rotation()
             gg.floyd.features.impl.pvp.FloydPlayerEsp.renderOverheadBillboard(matrix, camera, cameraRotation, bufferSource)
 
+            //? if >=26.2 {
+            /*SubmitNodeRenderScope.flush()
+            *///?}
+
             if (noFog != null) {
                 //? if <26.2 {
                 bufferSource.endBatch()
                 //?}
                 if (savedFog != null) RenderSystem.setShaderFog(savedFog)
             }
-            if (renderConsumer.lines.isNotEmpty() || renderConsumer.wireBoxes.isNotEmpty() ||
+            if (renderConsumer.coloredTriangles.isNotEmpty() || renderConsumer.lines.isNotEmpty() || renderConsumer.wireBoxes.isNotEmpty() ||
                 renderConsumer.wireBoxBatches.isNotEmpty() || renderConsumer.filledBoxBatches.isNotEmpty() ||
                 renderConsumer.tracerFans.isNotEmpty() || renderConsumer.filledBoxes.isNotEmpty()
             ) {
                 lastFlushedCounts = mapOf(
+                    "coloredTriangles" to renderConsumer.coloredTriangles.size,
                     "lines" to renderConsumer.lines.size,
                     "wireBoxes" to renderConsumer.wireBoxes.size,
                     "filledBoxes" to renderConsumer.filledBoxes.size,
@@ -212,7 +239,10 @@ object RenderBatchManager {
                 PostHudOverlay.render()
             }
             //? if >=26.2 {
-            /*SubmitNodeRenderScope.current = null
+            /*} finally {
+                SubmitNodeRenderScope.current = null
+                overlayModelView.popMatrix()
+            }
             *///?}
 
             // NOTE: Floyd's no-PIP HUD panels are NOT drawn here. END_MAIN fires before the first-person
@@ -496,7 +526,7 @@ private fun PoseStack.renderQueuedTexts(consumer: List<TextData>, bufferSource: 
             net.minecraft.network.chat.Component.literal(textData.text).visualOrderText,
             true,
             if (textData.depth) Font.DisplayMode.POLYGON_OFFSET else Font.DisplayMode.SEE_THROUGH,
-            -1, 0, LightTexture.FULL_BRIGHT, 0,
+            LightTexture.FULL_BRIGHT, -1, 0, 0,
         )
         *///?} else {
         textData.font.drawInBatch(

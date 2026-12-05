@@ -7,8 +7,50 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import net.minecraft.util.FormattedCharSequence
+import gg.floyd.features.impl.cosmetic.SharedNeckHiderNames
+import kotlin.test.assertSame
+import kotlin.test.assertNull
 
 class FloydNickHiderTest {
+    @Test
+    fun `profile-only hiding leaves ordinary styled text untouched`() = withNickHiderState {
+        if (FloydNickHider.enabled) FloydNickHider.toggle()
+        setHider("Server ID Hider", false)
+        setHider("Profile ID Hider", true)
+        val text = FormattedCharSequence.forward("Purse: 123,456 Coins 😀", Style.EMPTY)
+        assertSame(text, FloydNickHider.replaceSequence(text))
+        assertNull(FloydNickHider.replaceComponent(Component.literal("Purse: 123,456 Coins")))
+        val profile = FormattedCharSequence.forward("Profile ID: 12345678-1234-1234-1234-123456789abc", Style.EMPTY)
+        assertEquals("Profile ID: [hidden]", plain(FloydNickHider.replaceSequence(profile)))
+    }
+
+    @Test
+    fun `shared replacements remain sequential and refresh cached text between matches`() = withNickHiderState {
+        val previous = SharedNeckHiderNames.mappings()
+        try {
+            if (FloydNickHider.enabled) FloydNickHider.toggle()
+            SharedNeckHiderNames.setActive(true)
+            SharedNeckHiderNames.replace(linkedMapOf("FirstPlayer" to "SecondPlayer", "SecondPlayer" to "Hidden"))
+            val text = FormattedCharSequence.forward("😀 FirstPlayer and FIRSTPLAYER!", Style.EMPTY)
+            assertEquals("😀 Hidden and Hidden!", plain(FloydNickHider.replaceSequence(text)))
+        } finally {
+            SharedNeckHiderNames.replace(previous)
+            SharedNeckHiderNames.setActive(previous.isNotEmpty())
+        }
+    }
+
+    @Test
+    fun `literal replacements preserve punctuation dollar signs and Unicode case`() {
+        val text = FormattedCharSequence.forward("😀 ÅLICE.+$ / ålice.+$!", Style.EMPTY)
+        val result = FloydNickHider.replaceInSequenceForTest(text, "Ålice.+$", "Friend$\\")
+        assertEquals("😀 Friend$\\ / Friend$\\!", plain(result))
+    }
+
+    private fun plain(sequence: FormattedCharSequence) = buildString {
+        sequence.accept { _, _, cp -> appendCodePoint(cp); true }
+    }
     @Test
     fun `self nickname setter preserves Floyd empty-string guard`() {
         val previous = FloydNickHider.nickname

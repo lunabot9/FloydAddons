@@ -13,7 +13,8 @@ object ExperimentMenuPolicy {
         return if (price > limit) BottleAction.OVER_LIMIT else BottleAction.BAZAAR
     }
     val tiers = listOf("Beginner", "High", "Grand", "Supreme", "Transcendent", "Metaphysical")
-    private val locked = Regex("enchanting level too low|not unlocked|locked|unavailable|already (?:played|completed)|on cooldown", RegexOption.IGNORE_CASE)
+    private val locked = Regex("enchanting level too low|not unlocked|\\blocked\\b|unavailable|already (?:played|completed)|on cooldown", RegexOption.IGNORE_CASE)
+    fun paidOrLocked(text: String) = Regex("\\bbits\\b|renew|recharge|purchase|not enough|not unlocked|on cooldown|already (?:played|completed)|\\blocked\\b|unavailable", RegexOption.IGNORE_CASE).containsMatchIn(text)
     fun highestUnlocked(cards: List<ExperimentCard>): ExperimentCard? = cards
         .filterNot { locked.containsMatchIn(it.lore.joinToString(" ")) }
         .mapNotNull { c -> tiers.indexOfFirst { c.name.startsWith(it, true) }.takeIf { it >= 0 }?.let { it to c } }

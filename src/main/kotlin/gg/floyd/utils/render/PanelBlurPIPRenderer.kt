@@ -3,11 +3,9 @@ package gg.floyd.utils.render
 import com.mojang.blaze3d.ProjectionType
 import com.mojang.blaze3d.buffers.Std140Builder
 import com.mojang.blaze3d.buffers.Std140SizeCalculator
-//? if <26.2 {
 import com.mojang.blaze3d.opengl.GlConst
 import com.mojang.blaze3d.opengl.GlStateManager
 import com.mojang.blaze3d.opengl.GlTexture
-//?}
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
 import com.mojang.blaze3d.vertex.DefaultVertexFormat
@@ -29,9 +27,7 @@ import net.minecraft.client.renderer.CachedOrthoProjectionMatrixBuffer
 import net.minecraft.client.renderer.DynamicUniformStorage
 import net.minecraft.client.renderer.MultiBufferSource
 import org.joml.*
-//? if <26.2 {
 import org.lwjgl.opengl.GL33C
-//?}
 import java.util.*
 import kotlin.math.roundToInt
 
@@ -51,11 +47,11 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
     override fun getRenderStateClass(): Class<State> = State::class.java
 
     override fun renderContent(state: State, poseStack: PoseStack) {
-        // 26.2 uses the translucent panel fill as the safe backend-neutral fallback.
-        //? if <26.2 {
         val output = RenderSystem.outputColorTextureOverride ?: return
         val outputTexture = output.texture() as? GlTexture ?: return
+        //? if <26.2 {
         val directStateAccess = DirectStateAccessCompat.directStateAccess() ?: return
+        //?}
         val outputDepth = RenderSystem.outputDepthTextureOverride?.texture() as? GlTexture
         val previousFramebuffer = GL33C.glGetInteger(GL33C.GL_FRAMEBUFFER_BINDING)
         val previousViewport = IntArray(4).also { GL33C.glGetIntegerv(GL33C.GL_VIEWPORT, it) }
@@ -63,7 +59,16 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
         val h = (state.height * state.scale).roundToInt()
 
         try {
+            //? if >=26.2 {
+            /*if (panelFramebuffer == 0) panelFramebuffer = GL33C.glGenFramebuffers()
+            val outputFramebuffer = panelFramebuffer
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0)
+            GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, outputFramebuffer)
+            GL33C.glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL33C.GL_COLOR_ATTACHMENT0, GL33C.GL_TEXTURE_2D, outputTexture.glId(), 0)
+            GL33C.glFramebufferTexture2D(GlConst.GL_FRAMEBUFFER, GL33C.GL_DEPTH_ATTACHMENT, GL33C.GL_TEXTURE_2D, outputDepth?.glId() ?: 0, 0)
+            *///?} else {
             val outputFramebuffer = outputTexture.getFbo(directStateAccess, outputDepth)
+            //?}
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, 0)
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, outputFramebuffer)
             GL33C.glViewport(0, 0, w, h)
@@ -84,7 +89,6 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
             GlStateManager._glBindFramebuffer(GlConst.GL_FRAMEBUFFER, previousFramebuffer)
             GL33C.glViewport(previousViewport[0], previousViewport[1], previousViewport[2], previousViewport[3])
         }
-        //?}
     }
 
     override fun getTextureLabel(): String = "FloydAddons Panel Blur PIP"
@@ -116,6 +120,14 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
     }
 
     companion object {
+        private val completedDraws = java.util.concurrent.atomic.AtomicLong()
+
+        fun debugState(): Map<String, Any> = mapOf(
+            "completedDraws" to completedDraws.get(),
+            "initializationFailed" to rawInitFailed,
+            "drawFailed" to rawFailureReported,
+        )
+
         private val uniformStorage = DynamicUniformStorage<DynamicUniformStorage.DynamicUniform>(
             "FloydAddons Panel Blur UBO",
             Std140SizeCalculator()
@@ -145,10 +157,6 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
             boxKernel: Boolean,
             insetPixels: Int = 0,
         ) {
-            //? if >=26.2 {
-            /*return
-            *///?}
-            //? if <26.2 {
             if (width <= 0 || height <= 0 || blurRadius < 0.5f) return
             if (RenderSystem.outputColorTextureOverride == null) return
             val guiScale = Minecraft.getInstance().window.guiScale.toFloat()
@@ -165,7 +173,6 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
                 boxKernel,
                 insetPixels,
             )
-            //?}
         }
 
         private val inlineProjection = CachedOrthoProjectionMatrixBuffer("FloydAddons PanelBlur Inline", -1000f, 1000f, true)
@@ -181,10 +188,6 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
             radTL: Float, radTR: Float, radBR: Float, radBL: Float,
             blurRadius: Float, boxKernel: Boolean
         ) {
-            //? if >=26.2 {
-            /*return
-            *///?}
-            //? if <26.2 {
             if (w <= 0f || h <= 0f) return
             val source = PostHudOverlay.blurSourceView()?.texture() as? GlTexture ?: return
             val target = Minecraft.getInstance().mainRenderTarget
@@ -194,7 +197,6 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
                 drawRawBlur(x, y, w.roundToInt(), h.roundToInt(), radTL, radTR, radBR, radBL,
                     blurRadius, boxKernel, sourceOverride = source)
             } finally { GL33C.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]) }
-            //?}
         }
 
         fun submit(
@@ -245,7 +247,7 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
             )
         }
 
-        //? if <26.2 {
+        private var panelFramebuffer = 0
         private var rawProgram = 0
         private var rawVao = 0
         private var rawSampler = 0
@@ -358,6 +360,7 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
                 GL33C.glUniform1f(insetUniform, insetPixels.toFloat())
                 GL33C.glUniform4f(radiiUniform, radiusTopLeft, radiusTopRight, radiusBottomRight, radiusBottomLeft)
                 GL33C.glDrawArrays(GL33C.GL_TRIANGLE_STRIP, 0, 4)
+                completedDraws.incrementAndGet()
             }.onFailure { error ->
                 if (!rawFailureReported) {
                     rawFailureReported = true
@@ -513,6 +516,5 @@ class PanelBlurPIPRenderer(bufferSource: MultiBufferSource.BufferSource)
                 fragColor = vec4(color * mask, mask);
             }
         """.trimIndent()
-        //?}
     }
 }

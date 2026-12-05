@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.StringWidget
 import net.minecraft.client.gui.components.events.ContainerEventHandler
 import net.minecraft.client.gui.components.events.GuiEventListener
 import net.minecraft.client.gui.screens.ChatScreen
+import net.minecraft.client.gui.screens.DirectJoinServerScreen
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.client.gui.screens.TitleScreen
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
@@ -37,6 +38,14 @@ object FloydMenuScreenStyling {
         "com.github.noamm9."
     )
     private val pendingTextRuns = ArrayList<MenuTextRun>()
+    private var lastLabelCount = 0
+    private var lastTextPasses = 0
+
+    fun debugState(): Map<String, Any> {
+        val screen = Minecraft.getInstance().screen
+        return mapOf("customText" to (screen != null && shouldSuppressWidgetFont(screen)),
+            "labelCount" to lastLabelCount, "textPasses" to lastTextPasses)
+    }
 
     /**
      * Whether Floyd should paint its media background behind [screen] instead of the vanilla
@@ -81,6 +90,8 @@ object FloydMenuScreenStyling {
 
     @JvmStatic
     fun renderOverlay(screen: Screen, context: GuiGraphics, partialTick: Float) {
+        lastLabelCount = 0
+        lastTextPasses = 0
         if (!usesShaderWrapper(screen) && !shouldUseQueuedCustomText(screen)) {
             pendingTextRuns.clear()
             return
@@ -88,7 +99,8 @@ object FloydMenuScreenStyling {
 
         val multiplier = Minecraft.getInstance().window.guiScale.toFloat() / NVGRenderer.devicePixelRatio()
         val queuedWidgets = if (usesShaderWrapper(screen)) widgetTree(screen).toList() else emptyList()
-        if (queuedWidgets.none { (widget, clip) -> isScreenTitleWidget(screen, widget, clip) }) {
+        // Direct Connection draws its own heading after Screen's widget pass.
+        if (screen !is DirectJoinServerScreen && queuedWidgets.none { (widget, clip) -> isScreenTitleWidget(screen, widget, clip) }) {
             queueScreenTitle(screen)
         }
         queuedWidgets.forEach { (widget, clip) -> queueWidgetLabel(screen, widget, clip) }
@@ -97,23 +109,37 @@ object FloydMenuScreenStyling {
 
         val runs = ArrayList(pendingTextRuns)
         pendingTextRuns.clear()
-        for (run in runs) {
-            val slot = run.slot
-            if (slot.width <= 0 || slot.height <= 0) continue
-            NVGPIPRenderer.draw(context, slot.left, slot.top, slot.width, slot.height, multiplier, localCoordinates = true) {
-                val immediateWidth = NVGRenderer.textWidthImmediate(run.text, run.size, NVGRenderer.defaultFont)
-                NVGRenderer.textImmediate(
-                    run.text,
-                    if (run.centered) {
-                        FloydMenuTextLayout.centeredLocalX(run.anchorX, slot.left, immediateWidth)
-                    } else {
-                        run.anchorX - slot.left
-                    },
-                    run.y - slot.top,
-                    run.size,
-                    run.color,
-                    NVGRenderer.defaultFont,
-                )
+        // Composite the menu labels together rather than allocating and switching a
+        // render target for every title/button. Keep each label's original clipping.
+        val left = runs.minOf { it.slot.left }.coerceAtLeast(0)
+        val top = runs.minOf { it.slot.top }.coerceAtLeast(0)
+        val right = runs.maxOf { it.slot.left + it.slot.width }.coerceAtMost(screen.width)
+        val bottom = runs.maxOf { it.slot.top + it.slot.height }.coerceAtMost(screen.height)
+        if (right <= left || bottom <= top) return
+        lastLabelCount = runs.size
+        lastTextPasses = 1
+        NVGPIPRenderer.draw(context, left, top, right - left, bottom - top, multiplier, localCoordinates = true) {
+            for (run in runs) {
+                val slot = run.slot
+                if (slot.width <= 0 || slot.height <= 0) continue
+                NVGRenderer.pushScissor((slot.left - left).toFloat(), (slot.top - top).toFloat(), slot.width.toFloat(), slot.height.toFloat())
+                try {
+                    val immediateWidth = NVGRenderer.textWidthImmediate(run.text, run.size, NVGRenderer.defaultFont)
+                    NVGRenderer.textImmediate(
+                        run.text,
+                        if (run.centered) {
+                            FloydMenuTextLayout.centeredLocalX(run.anchorX, left, immediateWidth)
+                        } else {
+                            run.anchorX - left
+                        },
+                        run.y - top,
+                        run.size,
+                        run.color,
+                        NVGRenderer.defaultFont,
+                    )
+                } finally {
+                    NVGRenderer.popScissor()
+                }
             }
         }
     }
@@ -211,6 +237,7 @@ object FloydMenuScreenStyling {
 
     private fun usesShaderWrapper(screen: Screen): Boolean {
         if (
+            screen is DirectJoinServerScreen ||
             screen is FloydJoinMultiplayerScreen ||
             screen is JoinMultiplayerScreen ||
             screen is FloydOptionsScreen ||

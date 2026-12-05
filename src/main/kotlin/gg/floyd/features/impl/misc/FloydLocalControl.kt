@@ -476,11 +476,14 @@ object FloydLocalControl : Module(
         )
         root["render"] = mapOf(
             "batch" to RenderBatchManager.state(),
+            "rejectedPipTextures" to gg.floyd.utils.render.PipTextureBounds.rejected,
             "core" to FloydRender.state(),
             "xray" to FloydXray.state(),
             "animations" to FloydAnimations.state(),
             "hiders" to FloydHiders.state(),
             "mobEsp" to FloydMobEsp.state(),
+            "playerEsp" to gg.floyd.features.impl.pvp.FloydPlayerEsp.state(),
+            "blockSearch" to gg.floyd.features.impl.render.FloydBlockSearch.state(),
             "sparklingCritterEsp" to FloydSparklingCritterEsp.state(),
             "fellNotification" to FloydFellNotification.state(),
             "miningAbilityNotification" to gg.floyd.features.impl.render.FloydMiningAbilityNotification.state(),
@@ -493,6 +496,7 @@ object FloydLocalControl : Module(
             "customScoreboard" to FloydCustomScoreboard.state(),
             "musicOverlay" to FloydMusicOverlay.state(),
             "panelStyle" to FloydPanelStyle.state(),
+            "panelBlur" to gg.floyd.utils.render.PanelBlurPIPRenderer.debugState(),
             "customSky" to FloydCustomSky.state()
         )
         root["font"] = FloydFont.state() + gg.floyd.utils.font.FloydFonts.glyphState()
@@ -509,6 +513,7 @@ object FloydLocalControl : Module(
             "playerModel" to FloydPlayerModel.state()
         )
         root["misc"] = mapOf(
+            "menuText" to gg.floyd.features.impl.misc.FloydMenuScreenStyling.debugState(),
             "localControl" to state(),
             "discordPresence" to FloydDiscordPresence.state(),
             "compatibility" to FloydCompatibility.state(),
@@ -673,7 +678,11 @@ object FloydLocalControl : Module(
                 "use" -> tapKey(mc.options.keyUse, body)
                 "swing", "swingMainHand" -> {
                     val player = mc.player ?: throw IllegalArgumentException("not_connected")
-                    player.swing(InteractionHand.MAIN_HAND, true)
+                    player.swing(InteractionHand.MAIN_HAND,
+                        //? if >=26.3 {
+                        /*net.minecraft.world.item.component.SwingAnimation.DEFAULT,
+                        *///?}
+                        true)
                 }
                 "jump" -> tapKey(mc.options.keyJump, body)
                 "sneak" -> tapKey(mc.options.keyShift, body)
@@ -784,6 +793,9 @@ object FloydLocalControl : Module(
                     val settingName = requiredString(body, "setting")
                     val module = ModuleManager.modules[moduleName] ?: throw IllegalArgumentException("module_not_found")
                     val setting = module.settings[settingName] ?: throw IllegalArgumentException("setting_not_found")
+                    if (module === FloydMobEsp && settingName == "Hitboxes") {
+                        (module.settings["Highlight"] as SelectorSetting).value = if (body["value"]?.asBoolean == true) 1 else 2
+                    }
                     when (setting) {
                         is BooleanSetting -> setting.value = body["value"]?.takeIf { !it.isJsonNull }?.asBoolean ?: throw IllegalArgumentException("missing_value")
                         is NumberSetting<*> -> setting.setNumericValue(body["value"]?.takeIf { !it.isJsonNull }?.asDouble ?: throw IllegalArgumentException("missing_value"))
@@ -823,7 +835,11 @@ object FloydLocalControl : Module(
                 "experimentsBottleFixture" -> gg.floyd.features.impl.pvp.experiments.ExperimentFixture.bottles()
                 "experimentsFocusFixture" -> {
                     check(mc.singleplayerServer != null) { "Integrated-server QA only" }
-                    (mc.window as gg.floyd.mixin.accessors.WindowFocusAccessor).`floyd$focus`(mc.window.handle(), body["focused"]?.asBoolean ?: true)
+                    (mc.window as gg.floyd.mixin.accessors.WindowFocusAccessor).`floyd$focus`(
+                        //? if <26.3 {
+                        mc.window.handle(),
+                        //?}
+                        body["focused"]?.asBoolean ?: true)
                 }
                 "experimentsResizeFixture" -> {
                     check(mc.singleplayerServer != null) { "Integrated-server QA only" }
@@ -837,6 +853,9 @@ object FloydLocalControl : Module(
                     checkNotNull(info).setTabListDisplayName(body["text"]?.takeIf { !it.isJsonNull }?.asString?.let(net.minecraft.network.chat.Component::literal))
                 }
                 "fontWorldFixture" -> gg.floyd.utils.font.WorldFontCompatFixture.setEnabled(body["enabled"]?.asBoolean ?: true)
+                "playerEspFixture" -> gg.floyd.features.impl.pvp.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0)
+                "mobEspVisualFixture" -> gg.floyd.features.impl.render.MobEspVisualFixture.create()
+                "safeHudFixture" -> FloydCompatibility.setSafeHudTestOverride(body["enabled"]?.asBoolean ?: true)
                 "profileSky" -> gg.floyd.utils.render.SkyGpuTimer.start(number(body, "frames")?.toInt() ?: 60)
                 "reloadConfig" -> ModuleManager.loadConfigurations()
                 "reloadMod", "reloadResources" -> {
@@ -1105,6 +1124,9 @@ object FloydLocalControl : Module(
                     "id" to BuiltInRegistries.ITEM.getKey(stack.item).toString(),
                     "name" to stack.hoverName.string,
                     "itemModel" to stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL)?.toString(),
+                    "renderedItemModel" to gg.floyd.features.impl.render.FloydSkyBlockItemFallbacks.resolveModel(
+                        stack, stack.get(net.minecraft.core.component.DataComponents.ITEM_MODEL)
+                    )?.toString(),
                     "skyBlockId" to gg.floyd.features.impl.render.FloydSkyBlockItemFallbacks.skyBlockId(
                         stack.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)?.copyTag() ?: net.minecraft.nbt.CompoundTag()
                     ),

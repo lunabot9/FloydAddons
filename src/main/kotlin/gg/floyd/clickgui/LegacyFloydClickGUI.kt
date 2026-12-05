@@ -2274,7 +2274,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
 
         drawMobEspHeader(context, controlLeft, mobEspRowY(top, 0), "Toggles", alpha)
         drawMobEspFullButton(context, hits, controlLeft, top, 1, "Tracers: ${onOff(booleanSetting(FloydMobEsp, "Tracers")?.enabled ?: false)}", "Tracers", MobEspHitKind.TOGGLE, alpha)
-        drawMobEspFullButton(context, hits, controlLeft, top, 2, "Hitboxes: ${onOff(booleanSetting(FloydMobEsp, "Hitboxes")?.enabled ?: false)}", "Hitboxes", MobEspHitKind.TOGGLE, alpha)
+        drawMobEspFullButton(context, hits, controlLeft, top, 2, "Highlight: ${selectorSetting(FloydMobEsp, "Highlight")?.value?.let { listOf("Outline", "Box", "None")[it] }}", "Highlight", MobEspHitKind.TOGGLE, alpha)
         drawMobEspFullButton(context, hits, controlLeft, top, 3, "Star Mobs (*): ${onOff(booleanSetting(FloydMobEsp, "Star Mobs")?.enabled ?: false)}", "Star Mobs", MobEspHitKind.TOGGLE, alpha)
         drawMobEspHeader(context, controlLeft, mobEspRowY(top, 4), "Colors", alpha)
         drawMobEspColorRow(context, hits, controlLeft, mobEspRowY(top, 5), "Default ESP Color", "Default ESP Color", alpha)
@@ -4046,13 +4046,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                 when (entry.module) {
                     FloydXray ->
                         listOfNotNull(numberSetting(FloydXray, "Opacity"))
-                    FloydMobEsp ->
-                        listOfNotNull(
-                            booleanSetting(FloydMobEsp, "Tracers"),
-                            booleanSetting(FloydMobEsp, "Hitboxes"),
-                            booleanSetting(FloydMobEsp, "Star Mobs"),
-                            colorSetting(FloydMobEsp, "Default ESP Color")
-                        )
+                    FloydMobEsp -> popupVisibleSettings(entry.module)
                     else -> popupVisibleSettings(entry.module)
                 }
             LegacyModuleBrowserKind.RENDER_BOOLEAN ->
@@ -4718,7 +4712,9 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             toggleModuleRow(FloydPlayerEsp, "Player ESP"),
             selectorRow(FloydPlayerEsp, "Display", "Display", listOf("Overhead", "HUD List", "Both", "None")),
             colorRow(FloydPlayerEsp, "Color", "Color"),
-            toggleSettingRow(FloydPlayerEsp, "Boxes", "Boxes", RowLayout.LEFT),
+            selectorRow(FloydPlayerEsp, "Highlight", "Highlight", listOf("Outline", "Box", "None")),
+            selectorRow(FloydPlayerEsp, "Outline Look", "Outline Look", listOf("Soft", "Crisp", "Glow")),
+            numberRow(FloydPlayerEsp, "Glow Strength", "Glow Strength", RowLayout.LEFT) { oneDecimal(it) },
             toggleSettingRow(FloydPlayerEsp, "Tracers", "Tracers", RowLayout.RIGHT),
             toggleSettingRow(FloydPlayerEsp, "Show Health", "Show Health", RowLayout.LEFT),
             toggleSettingRow(FloydPlayerEsp, "Show Equipment", "Show Equipment", RowLayout.RIGHT),
@@ -4837,7 +4833,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.MOB_ESP -> listOf(
             headerRow("Toggles"),
             toggleSettingRow(FloydMobEsp, "Tracers", "Tracers"),
-            toggleSettingRow(FloydMobEsp, "Hitboxes", "Hitboxes"),
+            selectorRow(FloydMobEsp, "Highlight", "Highlight", listOf("Outline", "Box", "None")),
             toggleSettingRow(FloydMobEsp, "Star Mobs", "Star Mobs"),
             headerRow("Colors"),
             colorRow(FloydMobEsp, "Default ESP Color", "Default ESP Color", RowLayout.FULL),
@@ -5378,6 +5374,12 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hit = mobEspHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         when (hit.kind) {
             MobEspHitKind.TOGGLE -> {
+                if (hit.settingName == "Highlight") {
+                    selectorSetting(FloydMobEsp, "Highlight")?.let { it.value = (it.value + 1) % 3 }
+                    ModuleManager.saveConfigurations()
+                    return true
+                }
+
                 booleanSetting(FloydMobEsp, hit.settingName)?.let { setting ->
                     setting.enabled = !setting.enabled
                     ModuleManager.saveConfigurations()

@@ -17,6 +17,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Mixin(GameRenderer.class)
 public class GameRendererMixin {
 
+    //? if >=26.2 {
+    /*@Inject(method = "render", at = @At("RETURN"))
+    private void floydaddons$endOverlayFrame(CallbackInfo ci) {
+        gg.floyd.utils.render.FloydFeatureDispatcher.INSTANCE.endFrame();
+    }
+    *///?}
+
     @Inject(method = "bobHurt", at = @At("HEAD"), cancellable = true)
     private void floydaddons$noHurtCamera(CameraRenderState cameraRenderState, PoseStack poseStack, CallbackInfo ci) {
         if (FloydHiders.shouldSuppressHurtCamera()) {

@@ -26,6 +26,7 @@ internal class ItemSearchPanel(val x: Int, val y: Int, val width: Int, val heigh
     private var query = ""
     private var results = emptyList<SearchItem>()
     private var hoveredItem: SearchItem? = null
+    private var draggingSearch = false
     private val input = EditBox(font, x + 10, y + 28, width - 20, 10, Component.literal("Search SkyBlock items"))
     private val gridY = y + 59
 
@@ -91,11 +92,15 @@ internal class ItemSearchPanel(val x: Int, val y: Int, val width: Int, val heigh
         g.setTooltipForNextFrame(font,ItemSearchCatalog.icon(item),mx,my)
     }
     fun click(event: MouseButtonEvent, parent: Screen): Boolean {
+        draggingSearch = false
         if (!inside(event.x(), event.y())) { input.isFocused = false; return false }
         if (event.button() != 0 && event.button() != 1) return true
         if (event.y() >= y + 23 && event.y() < y + 41) {
             input.isFocused = true
-            if (event.button() == 1) input.value = "" else input.mouseClicked(event, false)
+            if (event.button() == 1) input.value = "" else {
+                input.onClick(event, false)
+                draggingSearch = true
+            }
         } else {
             input.isFocused = false
             if (event.y() >= y + height - 22) page = (page + if (event.x() < x + width / 2) -1 else 1).coerceIn(0, pages - 1)
@@ -103,10 +108,21 @@ internal class ItemSearchPanel(val x: Int, val y: Int, val width: Int, val heigh
         }
         return true
     }
+    fun drag(event: MouseButtonEvent, deltaX: Double, deltaY: Double): Boolean {
+        if (!draggingSearch || event.button() != 0) return false
+        input.mouseDragged(event, deltaX, deltaY)
+        return true
+    }
+    fun release(event: MouseButtonEvent): Boolean {
+        if (!draggingSearch || event.button() != 0) return false
+        draggingSearch = false
+        input.mouseReleased(event)
+        return true
+    }
     fun key(event: KeyEvent): Boolean {
         if (event.key == GLFW.GLFW_KEY_F && event.modifiers and GLFW.GLFW_MOD_CONTROL != 0) { input.isFocused = true; return true }
         if (!input.isFocused) return false
-        if (event.key == GLFW.GLFW_KEY_ESCAPE || event.key == GLFW.GLFW_KEY_ENTER) input.isFocused = false
+        if (event.key == GLFW.GLFW_KEY_ESCAPE || event.key == GLFW.GLFW_KEY_ENTER) { input.isFocused = false; draggingSearch = false }
         else input.keyPressed(event)
         // Consume inventory close keys while typing, including E.
         return true
@@ -122,8 +138,9 @@ internal class ItemSearchPanel(val x: Int, val y: Int, val width: Int, val heigh
         "headerVisible" to false, "backgroundColor" to "#80000000",
         "hoveredItem" to hoveredItem?.id, "tooltipLoreLines" to (hoveredItem?.lore?.size ?: 0),"nativeItemTooltips" to true,
         "themePreset" to FloydUiTheme.presetName(), "rightInset" to mc.window.guiScaledWidth - x - width,
-        "page" to page, "pages" to pages, "focused" to input.isFocused, "x" to x, "y" to y, "width" to width, "height" to height,
-        "searchX" to input.x, "searchY" to input.y, "tiles" to visible().mapIndexed { i, entry -> mapOf("id" to entry.id, "x" to tileX(i), "y" to tileY(i),
+        "page" to page, "pages" to pages, "focused" to input.isFocused, "selectedText" to input.highlighted,
+        "cursor" to input.cursorPosition, "draggingSearch" to draggingSearch, "x" to x, "y" to y, "width" to width, "height" to height,
+        "searchX" to input.x, "searchY" to input.y, "searchTextWidth" to font.width(query), "tiles" to visible().mapIndexed { i, entry -> mapOf("id" to entry.id, "x" to tileX(i), "y" to tileY(i),
             "dyeColor" to ItemSearchCatalog.icon(entry).get(DataComponents.DYED_COLOR)?.rgb(),"canOpen" to ItemAcquisition.canOpen(entry)) })
 }
 
@@ -137,6 +154,8 @@ internal class ItemSearchBrowser(private val parent: Screen?) : Screen(Component
     override fun extractBackground(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) { g.fill(0, 0, width, height, 0x55000000) }
     override fun extractRenderState(g: GuiGraphics, mouseX: Int, mouseY: Int, partialTick: Float) = panel.render(g, mouseX, mouseY)
     override fun mouseClicked(event: MouseButtonEvent, doubleClick: Boolean) = panel.click(event, this) || super.mouseClicked(event, doubleClick)
+    override fun mouseDragged(event: MouseButtonEvent, deltaX: Double, deltaY: Double) = panel.drag(event, deltaX, deltaY) || super.mouseDragged(event, deltaX, deltaY)
+    override fun mouseReleased(event: MouseButtonEvent) = panel.release(event) || super.mouseReleased(event)
     override fun keyPressed(event: KeyEvent) = panel.key(event) || super.keyPressed(event)
     override fun charTyped(event: CharacterEvent) = panel.character(event) || super.charTyped(event)
     override fun mouseScrolled(x: Double, y: Double, horizontal: Double, vertical: Double) = panel.scroll(x, y, vertical)

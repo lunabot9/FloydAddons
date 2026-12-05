@@ -3,12 +3,29 @@ package gg.floyd.features.impl.pvp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
+import kotlin.test.assertNull
 
 class FloydPlayerEspTest {
 
     // The overhead nameplate is now a world-space billboard sized purely by GPU perspective (no manual
     // screen-scale / smoothing / quantize), so the old overheadScaleFactor/quantizeScale/stickyQuantize
     // helpers are gone. Only the pure single-row layout math remains under test.
+
+    @Test fun `name panel preserves server level and falls back to tab level`() {
+        assertEquals(0, FloydPlayerEsp.nameSource("[63] Player", "[100] Player"))
+        assertEquals(1, FloydPlayerEsp.nameSource("[MVP+] Player", "[63] Player"))
+        assertEquals(0, FloydPlayerEsp.nameSource("63 Player", null))
+        assertEquals(0, FloydPlayerEsp.nameSource("Player", "[MVP+] Player"))
+    }
+
+    @Test
+    fun `camera plane projection is bounded but ordinary perspective is preserved`() {
+        assertEquals(.5f, FloydPlayerEsp.projectedOverheadScale(.5f, 150, 640))
+        assertEquals(640f * .5f / 150, FloydPlayerEsp.projectedOverheadScale(1000000f, 150, 640))
+        assertNull(FloydPlayerEsp.projectedOverheadScale(Float.NaN, 150, 640))
+        assertNull(FloydPlayerEsp.projectedOverheadScale(Float.POSITIVE_INFINITY, 150, 640))
+        assertNull(FloydPlayerEsp.projectedOverheadScale(-1f, 150, 640))
+    }
 
     @Test
     fun `overhead layout is a single row of text plus icons`() {
