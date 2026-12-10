@@ -199,7 +199,7 @@ object RenderBatchManager {
             // (identity-model) world PoseStack after the popPose above; health text queues into bufferSource
             // (flushed at the endBatch below), the SDF rect + item icons flush themselves.
             val cameraRotation = mc.gameRenderer.mainCamera.rotation()
-            gg.floyd.features.impl.pvp.FloydPlayerEsp.renderOverheadBillboard(matrix, camera, cameraRotation, bufferSource)
+            gg.floyd.features.impl.render.FloydPlayerEsp.renderOverheadBillboard(matrix, camera, cameraRotation, bufferSource)
 
             //? if >=26.2 {
             /*SubmitNodeRenderScope.flush()

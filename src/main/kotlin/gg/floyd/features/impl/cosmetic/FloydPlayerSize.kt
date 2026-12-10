@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.player
+package gg.floyd.features.impl.cosmetic
 
 import gg.floyd.FloydAddonsMod.mc
 import gg.floyd.clickgui.settings.impl.ActionSetting
@@ -7,8 +7,6 @@ import gg.floyd.clickgui.settings.impl.SelectorSetting
 import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.features.ModuleManager
-import gg.floyd.features.impl.cosmetic.FloydSelfPlayer
-import gg.floyd.features.impl.cosmetic.FloydSharedCosmetics
 import gg.floyd.utils.moduleToggle
 import net.minecraft.world.entity.player.Player
 

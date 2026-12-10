@@ -176,9 +176,7 @@ class Panel(private val category: Category) {
 
         fun createActivePanels(): List<Panel> {
             ClickGUIModule.ensurePanelPositionsFit()
-            return Category.categories.values
-                .filter { ModuleManager.modulesByCategory.containsKey(it) }
-                .map { Panel(it) }
+            return ModuleManager.activeCategories().map { Panel(it) }
         }
     }
 }

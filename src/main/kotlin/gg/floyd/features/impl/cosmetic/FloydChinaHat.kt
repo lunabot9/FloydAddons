@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.render
+package gg.floyd.features.impl.cosmetic
 
 import gg.floyd.clickgui.ClickGUI
 import gg.floyd.clickgui.settings.Setting.Companion.withDependency

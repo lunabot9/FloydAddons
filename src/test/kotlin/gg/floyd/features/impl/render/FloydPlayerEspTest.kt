@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.pvp
+package gg.floyd.features.impl.render
 
 import kotlin.test.Test
 import kotlin.test.assertEquals

@@ -1,8 +1,6 @@
-package gg.floyd.features.impl.player
+package gg.floyd.features.impl.hiders
 
 import gg.floyd.features.Module
-import gg.floyd.features.impl.hiders.FloydProfileIdHider
-import gg.floyd.features.impl.hiders.FloydServerIdHider
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue

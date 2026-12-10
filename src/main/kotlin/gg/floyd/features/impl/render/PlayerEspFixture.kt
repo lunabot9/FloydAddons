@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.pvp
+package gg.floyd.features.impl.render
 
 import com.mojang.authlib.GameProfile
 import gg.floyd.FloydAddonsMod.mc

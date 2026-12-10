@@ -26,40 +26,23 @@ import gg.floyd.features.impl.camera.FloydFreelook
 import gg.floyd.features.impl.camera.FloydF5Customizer
 import gg.floyd.features.impl.cosmetic.FloydCape
 import gg.floyd.features.impl.cosmetic.FloydConeHat
-import gg.floyd.features.impl.cosmetic.FloydPlayerModel
 import gg.floyd.features.impl.cosmetic.FloydSkin
-import gg.floyd.features.impl.hiders.FloydNoHurtCamera
-import gg.floyd.features.impl.hiders.FloydRemoveFireOverlay
-import gg.floyd.features.impl.hiders.FloydDisableHungerBar
-import gg.floyd.features.impl.hiders.FloydHidePotionEffects
 import gg.floyd.features.impl.hiders.FloydThirdPersonCrosshair
-import gg.floyd.features.impl.hiders.FloydHideEntityFire
-import gg.floyd.features.impl.hiders.FloydDisableArrows
-import gg.floyd.features.impl.hiders.FloydRemoveFallingBlocks
-import gg.floyd.features.impl.hiders.FloydRemoveExplosionParticles
-import gg.floyd.features.impl.hiders.FloydRemoveTabPing
-import gg.floyd.features.impl.hiders.FloydServerIdHider
-import gg.floyd.features.impl.hiders.FloydProfileIdHider
 import gg.floyd.features.impl.hiders.FloydNoArmor
 import gg.floyd.features.impl.misc.FloydDiscordPresence
 import gg.floyd.features.impl.misc.FloydLocalControl
-import gg.floyd.features.impl.player.FloydNickHider
-import gg.floyd.features.impl.player.FloydPlayerSize
+import gg.floyd.features.impl.hiders.FloydNickHider
+import gg.floyd.features.impl.cosmetic.FloydPlayerSize
 import gg.floyd.features.impl.pvp.FloydAutoTotem
 import gg.floyd.features.impl.pvp.FloydLoadoutSwapper
-import gg.floyd.features.impl.pvp.FloydPlayerEsp
+import gg.floyd.features.impl.render.FloydPlayerEsp
 import gg.floyd.features.impl.render.ClickGUIModule
 import gg.floyd.features.impl.render.LegacyClickGUIModule
 import gg.floyd.features.impl.render.FloydAnimations
-import gg.floyd.features.impl.render.FloydBlockSearch
-import gg.floyd.features.impl.render.FloydCustomScoreboard
-import gg.floyd.features.impl.render.FloydFloorDropEsp
 import gg.floyd.features.impl.render.FloydHud
 import gg.floyd.features.impl.render.FloydInventoryHud
-import gg.floyd.features.impl.render.FloydSackTracker
 import gg.floyd.features.impl.render.FloydTimeChanger
 import gg.floyd.features.impl.render.FloydMobEsp
-import gg.floyd.features.impl.render.FloydSparklingCritterEsp
 import gg.floyd.features.impl.render.FloydSkyBlockPackDisabler
 import gg.floyd.features.impl.misc.FloydWindowModule
 import gg.floyd.features.impl.render.FloydRender
@@ -124,14 +107,13 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private const val guiStylePickWidth = 36
     private const val guiStyleRowHeight = 18
     private const val guiStyleRowSpacing = 24
-    private const val moduleBrowserHeaderHeight = 24
-    private const val moduleBrowserRowHeight = 20
+    private const val moduleBrowserHeaderHeight = LegacyModuleBrowserLayout.HEADER_HEIGHT
+    private const val moduleBrowserRowHeight = LegacyModuleBrowserLayout.ROW_HEIGHT
     private const val moduleBrowserSearchWidth = 200
     private const val moduleBrowserSearchHeight = 22
     private const val moduleBrowserPanelMinWidth = 100
     private const val moduleBrowserPanelGap = 6
-    private const val moduleBrowserPanelTop = 30
-    private const val moduleBrowserMaxPanelContentHeight = 240
+    private const val moduleBrowserPanelTop = LegacyModuleBrowserLayout.TOP
     private const val modulePopupTitleHeight = 20
     private const val modulePopupRowHeight = 18
     private const val modulePopupSliderRowHeight = 28
@@ -219,11 +201,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private const val cosmeticPairGap = 4
     private const val cosmeticRowHeight = 20
     private const val cosmeticRowSpacing = 26
-    private const val hidersPanelWidth = 320
-    private const val hidersPanelHeight = 340
-    private const val hidersRowHeight = 20
-    private const val hidersRowSpacing = 24
-    private const val hidersFullWidth = 240
     private const val nickPanelWidth = 260
     private const val nickPanelHeight = 150
     private const val nickFullWidth = 220
@@ -240,7 +217,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private val nickPresets = listOf("George Floyd", "Floyd", "Dream", "Technoblade", "Steve", "Alex")
 
     private val background = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, Branding.LEGACY_BACKGROUND_PATH)
-    private val labels = listOf("Cosmetic", "Render", "Neck Hider", "Camera", "QoL")
+    private val labels = listOf("Cosmetic", "Render", "Nick Hider", "Camera", "PvP")
     private val labelHover = MutableList(labels.size) { 0f }
 
     private var openStartMs = 0L
@@ -325,6 +302,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private var draggingModuleBrowserCategory: Category? = null
     private var moduleBrowserDragOffsetX = 0
     private var moduleBrowserDragOffsetY = 0
+    // Viewport the panels were last fitted to; a resize refits them on the next frame.
+    private var moduleBrowserFittedViewport: Pair<Int, Int>? = null
+    // False while the panels sit where the defaults put them (nothing saved yet): they then follow
+    // the window. Once the user drags or collapses one, or a saved layout loads, they are repaired.
+    private var moduleBrowserLayoutSaved = false
     private var modulePopup: ModulePopup? = null
     private var modulePopupHitEntries = emptyList<ModulePopupHitEntry>()
     private var modulePopupExtraHitEntries = emptyList<ModulePopupExtraHitEntry>()
@@ -544,6 +526,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     fun debugState(): Map<String, Any?> = mapOf(
         "page" to currentPage.name,
         "panel" to rectState(Rect(panelX, panelY, panelWidth(), panelHeight())),
+        "screen" to rectState(Rect(0, 0, width, height)),
         "labels" to labels.zip(labelBounds).associate { (label, bounds) -> label to rectState(bounds) },
         "rows" to debugPageRows(),
         "scroll" to pageScroll,
@@ -602,6 +585,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                 mapOf("kind" to it.kind.name, "key" to it.key, "bounds" to rectState(it.bounds))
             },
             "scroll" to mobFilterScroll,
+            // The list's visible area: a row the page cuts off at its edges is exposed but clicked outside the list.
+            "viewport" to if (currentPage == Page.MOB_ESP_FILTERS) rectState(mobFilterContentArea()) else null,
             "expandedColor" to expandedMobFilterColor?.let { mapOf("key" to it.key, "isName" to it.isName) },
             "picker" to mapOf(
                 "hue" to mobFilterPickerHue,
@@ -614,13 +599,15 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             "entries" to xrayHitEntries.map {
                 mapOf("add" to it.add, "blockId" to it.blockId, "bounds" to rectState(it.bounds))
             },
-            "scroll" to xrayEditorScroll
+            "scroll" to xrayEditorScroll,
+            "viewport" to if (currentPage == Page.XRAY) rectState(xrayEditorContentArea()) else null
         ),
         "nameMappingEditor" to mapOf(
             "entries" to nameMappingHitEntries.map {
                 mapOf("kind" to it.kind.name, "realName" to it.realName, "bounds" to rectState(it.bounds))
             },
             "scroll" to nameMappingScroll,
+            "viewport" to if (currentPage == Page.NAME_MAPPINGS) rectState(nameMappingContentArea()) else null,
             "addingPlayerName" to addingMappingName,
             "addBuffer" to addingMappingBuffer
         ),
@@ -967,8 +954,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         }
 
         if (currentPage == Page.MODULE_BROWSER) {
-            points.firstOrNull { point -> handleModuleBrowserChromeClick(point.first, point.second, button) }?.let { return true }
-            points.firstOrNull { point -> handleModuleBrowserClick(point.first, point.second, button) }?.let { return true }
+            // One coordinate decides the click: the one that lands on the topmost panel (or the search box),
+            // so a header or row of a covered panel at another candidate coordinate can never take it.
+            val point = moduleBrowserClickPoint(points)
+            if (handleModuleBrowserChromeClick(point.first, point.second, button)) return true
+            if (handleModuleBrowserClick(point.first, point.second, button)) return true
         }
 
         when {
@@ -1537,8 +1527,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         if (textEditor != null || colorPicker != null) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
         if (currentPage == Page.HUB) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
         if (currentPage == Page.MODULE_BROWSER) {
-            val hoveredCategory = moduleBrowserHeaderHitEntries.firstOrNull { it.bounds.contains(mouseX, mouseY) }?.category
-                ?: moduleBrowserHitEntries.firstOrNull { it.bounds.contains(mouseX, mouseY) }?.category
+            val hoveredCategory = moduleBrowserPanelAt(mouseX, mouseY)
             hoveredCategory?.let { category ->
                 val state = moduleBrowserPanelState(category)
                 val maxScroll = moduleBrowserMaxScroll(category)
@@ -1598,10 +1587,10 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.MOB_ESP -> mobEspPanelWidth
         Page.COSMETIC -> cosmeticPanelWidth
         Page.PLAYER_SIZE -> cosmeticPanelWidth
-        Page.HIDERS -> hidersPanelWidth
+        Page.HIDERS -> HidersPageLayout.WIDTH
         Page.NICK_HIDER -> nickPanelWidth
         Page.GUI_STYLE -> guiStylePanelWidth
-        Page.PVP -> cameraPanelWidth
+        Page.PVP, Page.PLAYER_ESP -> cameraPanelWidth
     }
 
     private fun panelHeight(): Int = when (currentPage) {
@@ -1617,10 +1606,10 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.MOB_ESP -> mobEspPanelHeight
         Page.COSMETIC -> cosmeticPanelHeight
         Page.PLAYER_SIZE -> 220
-        Page.HIDERS -> hidersPanelHeight
+        Page.HIDERS -> HidersPageLayout.height
         Page.NICK_HIDER -> nickPanelHeight
         Page.GUI_STYLE -> guiStylePanelHeight
-        Page.PVP -> cameraPanelHeight
+        Page.PVP, Page.PLAYER_ESP -> cameraPanelHeight
         Page.ANIMATIONS -> animationsPanelHeight
         Page.CAMERA -> cameraPanelHeight
     }
@@ -1629,9 +1618,9 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         currentPage = when (label) {
             "Cosmetic" -> Page.COSMETIC
             "Render" -> Page.RENDER
-            "Neck Hider" -> Page.NICK_HIDER
+            "Nick Hider" -> Page.NICK_HIDER
             "Camera" -> Page.CAMERA
-            "QoL" -> Page.PVP
+            "PvP" -> Page.PVP
             else -> Page.HUB
         }
     }
@@ -2336,8 +2325,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
 
         drawCosmeticHeader(context, controlLeft, baseTop, "Cosmetics", alpha)
         drawCosmeticPair(context, hits, controlLeft, baseTop, 1, "Custom Skin: ${onOff(booleanSetting(FloydSkin, "Custom Skin")?.enabled ?: false)}", "Custom Skin", CosmeticHitKind.TOGGLE_SKIN, Page.SKIN, alpha)
-        drawCosmeticPair(context, hits, controlLeft, baseTop, 2, "Cape: ${onOff(booleanSetting(FloydCape, "Enabled")?.enabled ?: false)}", "Cape", CosmeticHitKind.TOGGLE_CAPE, Page.CAPE, alpha)
-        drawCosmeticPair(context, hits, controlLeft, baseTop, 3, "Cone Hat: ${onOff(booleanSetting(FloydConeHat, "Enabled")?.enabled ?: false)}", "Cone Hat", CosmeticHitKind.TOGGLE_CONE, Page.CONE_HAT, alpha)
+        drawCosmeticPair(context, hits, controlLeft, baseTop, 2, LegacyHubControls.cape.text, "Cape", CosmeticHitKind.TOGGLE_CAPE, Page.CAPE, alpha)
+        drawCosmeticPair(context, hits, controlLeft, baseTop, 3, LegacyHubControls.coneHat.text, "Cone Hat", CosmeticHitKind.TOGGLE_CONE, Page.CONE_HAT, alpha)
 
         drawCosmeticHeader(context, controlLeft, baseTop + cosmeticRowSpacing * 4 + 8, "Player Size", alpha)
         val target = Rect(controlLeft, baseTop + cosmeticRowSpacing * 5, cosmeticControlWidth, cosmeticRowHeight)
@@ -2527,7 +2516,17 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     }
 
     private fun mobFilterContentArea(): Rect =
-        Rect(panelX + 4, panelY + 22, panelWidth() - 8, panelHeight() - 60)
+        onScreen(Rect(panelX + 4, panelY + 22, panelWidth() - 8, panelHeight() - 60))
+
+    /**
+     * The part of [area] the screen shows. A list page's panel can be taller than a small screen; its list then draws,
+     * takes clicks and scrolls within this part, so the wheel can bring every row onto the screen.
+     */
+    private fun onScreen(area: Rect): Rect {
+        val left = max(area.left, 0)
+        val top = max(area.top, 0)
+        return Rect(left, top, max(0, min(area.right, width) - left), max(0, min(area.bottom, height) - top))
+    }
 
     private fun mobFilterContentHeight(): Int {
         var entries = 2 + 1 + FloydMobEsp.nearbyNameSuggestions().size + 1 + FloydMobEsp.nearbyTypeSuggestions().size
@@ -2613,7 +2612,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     }
 
     private fun xrayEditorContentArea(): Rect =
-        Rect(panelX + 4, panelY + 22, panelWidth() - 8, panelHeight() - 60)
+        onScreen(Rect(panelX + 4, panelY + 22, panelWidth() - 8, panelHeight() - 60))
 
     private fun xrayEditorContentHeight(): Int {
         val active = FloydXray.opaqueBlockIds()
@@ -2765,7 +2764,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     }
 
     private fun nameMappingContentArea(): Rect =
-        Rect(panelX + 8, panelY + 22, panelWidth() - 16, panelHeight() - 56)
+        onScreen(Rect(panelX + 8, panelY + 22, panelWidth() - 16, panelHeight() - 56))
 
     private fun nameMappingContentHeight(): Int {
         val activeCount = FloydNickHider.nameMappings.size
@@ -2946,49 +2945,43 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hits = mutableListOf<RenderHitEntry>()
         val controlLeft = left + (panelWidth() - renderFullWidth) / 2
 
-        renderFullButton(context, hits, controlLeft, top, 0, "Server ID Hider: ${onOff(FloydServerIdHider.enabled)}", "Server ID Hider", RenderHitKind.BOOLEAN_TOGGLE, alpha)
-        renderFullButton(context, hits, controlLeft, top, 1, "Profile ID Hider: ${onOff(FloydProfileIdHider.enabled)}", "Profile ID Hider", RenderHitKind.BOOLEAN_TOGGLE, alpha)
-
-        drawRenderHeader(context, controlLeft, renderRowY(top, 2), "X-Ray", alpha)
-        renderFullButton(context, hits, controlLeft, top, 3, "X-Ray: ${onOff(booleanSetting(FloydXray, "Enabled")?.enabled ?: false)}", "X-Ray", RenderHitKind.XRAY_TOGGLE, alpha)
+        drawRenderHeader(context, controlLeft, renderRowY(top, 0), "X-Ray", alpha)
+        renderFullButton(context, hits, controlLeft, top, 1, LegacyHubControls.renderSwitch(FloydXray).text, "X-Ray", RenderHitKind.XRAY_TOGGLE, alpha)
         val opacity = renderSliderSpecs().first { it.settingName == "Opacity" }
-        val opacityRect = Rect(controlLeft, renderRowY(top, 4), renderFullWidth, renderRowHeight)
+        val opacityRect = Rect(controlLeft, renderRowY(top, 2), renderFullWidth, renderRowHeight)
         drawRenderSlider(context, opacityRect, opacity, alpha)
         hits += RenderHitEntry(opacityRect, opacity.settingName, RenderHitKind.SLIDER)
-        val editBlocks = Rect(controlLeft, renderRowY(top, 5), renderHalfWidth, renderRowHeight)
+        val editBlocks = Rect(controlLeft, renderRowY(top, 3), renderHalfWidth, renderRowHeight)
         drawButton(context, editBlocks, "Edit Blocks", alpha)
         hits += RenderHitEntry(editBlocks, "Edit Blocks", RenderHitKind.NAV_XRAY)
-        val reloadBlocks = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 5), renderHalfWidth, renderRowHeight)
+        val reloadBlocks = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 3), renderHalfWidth, renderRowHeight)
         drawButton(context, reloadBlocks, "Reload Blocks", alpha)
         hits += RenderHitEntry(reloadBlocks, "Reload Blocks", RenderHitKind.RELOAD_XRAY)
 
-        drawRenderHeader(context, controlLeft, renderRowY(top, 6), "Mob ESP", alpha)
-        val mobToggle = Rect(controlLeft, renderRowY(top, 7), renderMainWidth, renderRowHeight)
-        drawButton(context, mobToggle, "Mob ESP: ${onOff(FloydMobEsp.enabled)}", alpha)
-        hits += RenderHitEntry(mobToggle, "Mob ESP", RenderHitKind.MODULE_TOGGLE)
-        val mobConfig = Rect(controlLeft + renderMainWidth + renderPairGap, renderRowY(top, 7), renderSecondaryWidth, renderRowHeight)
-        drawButton(context, mobConfig, "Config", alpha)
-        hits += RenderHitEntry(mobConfig, "Config", RenderHitKind.NAV_MOB_ESP)
+        drawRenderHeader(context, controlLeft, renderRowY(top, 4), "ESP", alpha)
+        renderSwitchWithConfig(context, hits, controlLeft, top, 5, FloydMobEsp, RenderHitKind.NAV_MOB_ESP, alpha)
+        renderSwitchWithConfig(context, hits, controlLeft, top, 6, FloydPlayerEsp, RenderHitKind.NAV_PLAYER_ESP, alpha)
 
-        drawRenderHeader(context, controlLeft, renderRowY(top, 8), "Other", alpha)
-        val hiders = Rect(controlLeft, renderRowY(top, 9), renderHalfWidth, renderRowHeight)
+        drawRenderHeader(context, controlLeft, renderRowY(top, 7), "Other", alpha)
+        val hiders = Rect(controlLeft, renderRowY(top, 8), renderHalfWidth, renderRowHeight)
         drawButton(context, hiders, "Hiders", alpha)
         hits += RenderHitEntry(hiders, "Hiders", RenderHitKind.NAV_HIDERS)
-        val animations = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 9), renderHalfWidth, renderRowHeight)
+        val animations = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 8), renderHalfWidth, renderRowHeight)
         drawButton(context, animations, "Attack Animation", alpha)
         hits += RenderHitEntry(animations, "Attack Animation", RenderHitKind.NAV_ANIMATIONS)
-        val timeToggle = Rect(controlLeft, renderRowY(top, 10), renderHalfWidth, renderRowHeight)
-        drawButton(context, timeToggle, "Time Changer: ${onOff(FloydTimeChanger.enabled)}", alpha)
+        val timeToggle = Rect(controlLeft, renderRowY(top, 9), renderHalfWidth, renderRowHeight)
+        drawButton(context, timeToggle, LegacyHubControls.renderSwitch(FloydTimeChanger).text, alpha)
         hits += RenderHitEntry(timeToggle, "Time Changer", RenderHitKind.BOOLEAN_TOGGLE)
         val time = renderSliderSpecs().first { it.settingName == "Time" }
-        val timeRect = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 10), renderHalfWidth, renderRowHeight)
+        val timeRect = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 9), renderHalfWidth, renderRowHeight)
         drawRenderSlider(context, timeRect, time, alpha)
         hits += RenderHitEntry(timeRect, time.settingName, RenderHitKind.SLIDER)
+        renderFullButton(context, hits, controlLeft, top, 10, LegacyHubControls.renderSwitch(FloydThirdPersonCrosshair).text, FloydThirdPersonCrosshair.name, RenderHitKind.MODULE_TOGGLE, alpha)
 
         val stalk = Rect(controlLeft, renderRowY(top, 11), renderFullWidth, renderRowHeight)
         drawButton(context, stalk, renderStalkLabel(), alpha)
         hits += RenderHitEntry(stalk, "Stalk", RenderHitKind.STALK)
-        renderFullButton(context, hits, controlLeft, top, 12, "SkyBlock Pack Disabler: ${onOff(FloydSkyBlockPackDisabler.enabled)}", "SkyBlock Pack Disabler", RenderHitKind.MODULE_TOGGLE, alpha)
+        renderFullButton(context, hits, controlLeft, top, 12, LegacyHubControls.renderSwitch(FloydSkyBlockPackDisabler).text, FloydSkyBlockPackDisabler.name, RenderHitKind.MODULE_TOGGLE, alpha)
         renderFullButton(context, hits, controlLeft, top, 13, "Clear & Reload Textures", "Clear & Reload Textures", RenderHitKind.CLEAR_SERVER_PACK, alpha)
         renderFullButton(context, hits, controlLeft, top, 14, "Borderless Window: ${onOff(booleanSetting(FloydWindowModule, "Borderless Window")?.enabled ?: false)}", "Borderless Window", RenderHitKind.BORDERLESS, alpha)
 
@@ -3013,6 +3006,16 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val rect = Rect(left, renderRowY(top, row), renderFullWidth, renderRowHeight)
         drawButton(context, rect, label, alpha)
         hits += RenderHitEntry(rect, settingName, kind)
+    }
+
+    /** A module's on/off button with a Config button beside it that opens the module's settings page. */
+    private fun renderSwitchWithConfig(context: GuiGraphics, hits: MutableList<RenderHitEntry>, left: Int, top: Int, row: Int, module: Module, configKind: RenderHitKind, alpha: Float) {
+        val toggle = Rect(left, renderRowY(top, row), renderMainWidth, renderRowHeight)
+        drawButton(context, toggle, LegacyHubControls.renderSwitch(module).text, alpha)
+        hits += RenderHitEntry(toggle, module.name, RenderHitKind.MODULE_TOGGLE)
+        val config = Rect(left + renderMainWidth + renderPairGap, renderRowY(top, row), renderSecondaryWidth, renderRowHeight)
+        drawButton(context, config, "Config", alpha)
+        hits += RenderHitEntry(config, "Config", configKind)
     }
 
     private fun drawRenderHeader(context: GuiGraphics, left: Int, y: Int, text: String, alpha: Float) {
@@ -3066,21 +3069,18 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
 
     private fun drawHidersPage(context: GuiGraphics, left: Int, top: Int, bottom: Int, alpha: Float) {
         val hits = mutableListOf<HidersHitEntry>()
-        val controlLeft = left + (panelWidth() - hidersFullWidth) / 2
 
-        hidersButtonSpecs().forEachIndexed { index, spec ->
-            val rect = Rect(controlLeft, hidersRowY(top, index), hidersFullWidth, hidersRowHeight)
-            val label = if (spec.settingName == "Target") {
-                "No Armor: ${noArmorDisplay()}"
-            } else {
-                "${spec.label}: ${onOff(hiderEnabled(spec.settingName))}"
-            }
-            drawButton(context, rect, label, alpha)
-            hits += HidersHitEntry(rect, spec.settingName, if (spec.settingName == "Target") HidersHitKind.NO_ARMOR else HidersHitKind.TOGGLE)
+        LegacyHubControls.hiders.forEachIndexed { index, switch ->
+            val rect = hidersControl(left, top, index)
+            drawButton(context, rect, switch.text, alpha)
+            hits += HidersHitEntry(rect, switch.label, HidersHitKind.TOGGLE)
         }
+        val noArmor = hidersControl(left, top, LegacyHubControls.hiders.size)
+        drawButton(context, noArmor, "No Armor: ${noArmorDisplay()}", alpha)
+        hits += HidersHitEntry(noArmor, "Target", HidersHitKind.NO_ARMOR)
 
         pageBackButton = Rect.ZERO
-        pageDoneButton = Rect(left + (panelWidth() - 100) / 2, bottom - 30, 100, hidersRowHeight)
+        pageDoneButton = Rect(left + (panelWidth() - 100) / 2, top + HidersPageLayout.doneTop, 100, HidersPageLayout.CONTROL_HEIGHT)
         drawButton(context, pageDoneButton, "Done", alpha)
         val title = "Hiders"
         context.drawString(mc.font, title, left + (panelWidth() - mc.font.width(title)) / 2, top + 6, applyAlpha(chromaColor(0f), alpha), true)
@@ -3093,20 +3093,9 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         coffeeLinkBounds = Rect.ZERO
     }
 
-    private fun hidersRowY(top: Int, row: Int): Int = top + 28 + row * hidersRowSpacing
-
-    private fun hidersButtonSpecs(): List<HidersButtonSpec> = listOf(
-        HidersButtonSpec("No Hurt Camera", "No Hurt Camera"),
-        HidersButtonSpec("Remove Fire Overlay", "Remove Fire Overlay"),
-        HidersButtonSpec("Hide Entity Fire", "Hide Entity Fire"),
-        HidersButtonSpec("Disable Arrows", "Disable Arrows"),
-        HidersButtonSpec("No Explosion Particles", "No Explosion Particles"),
-        HidersButtonSpec("Disable Hunger Bar", "Disable Hunger Bar"),
-        HidersButtonSpec("Hide Potion Effects", "Hide Potion Effects"),
-        HidersButtonSpec("3rd Person Crosshair", "3rd Person Crosshair"),
-        HidersButtonSpec("Remove Falling Blocks", "Remove Falling Blocks"),
-        HidersButtonSpec("Remove Tab Ping", "Remove Tab Ping"),
-        HidersButtonSpec("Target", "No Armor")
+    private fun hidersControl(left: Int, top: Int, index: Int): Rect = Rect(
+        left + HidersPageLayout.controlLeft(index), top + HidersPageLayout.controlTop(index),
+        HidersPageLayout.CONTROL_WIDTH, HidersPageLayout.CONTROL_HEIGHT,
     )
 
     private fun noArmorDisplay(): String {
@@ -3118,14 +3107,14 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hits = mutableListOf<NickHiderHitEntry>()
         val controlLeft = left + (panelWidth() - nickFullWidth) / 2
 
-        val title = "Neck Hider"
+        val title = "Nick Hider"
         context.drawString(mc.font, title, left + (panelWidth() - mc.font.width(title)) / 2, top + 4, applyAlpha(chromaColor(0f), alpha), true)
 
         nickInputBounds = Rect(controlLeft, top + 16, nickFullWidth, 20)
         drawNickInput(context, nickInputBounds, alpha)
 
         val toggle = Rect(controlLeft, top + 40, nickFullWidth, 20)
-        drawButton(context, toggle, "Neck Hider: ${onOff(booleanSetting(FloydNickHider, "Enabled")?.enabled ?: false)}", alpha)
+        drawButton(context, toggle, LegacyHubControls.nickHider.text, alpha)
         hits += NickHiderHitEntry(toggle, NickHiderHitKind.TOGGLE)
 
         val editNames = Rect(controlLeft, top + 68, 107, 20)
@@ -3210,7 +3199,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             val entries = moduleBrowserEntries(category)
             val panelWidth = moduleBrowserPanelWidth(category)
             val contentHeight = entries.size * moduleBrowserRowHeight
-            val visibleContentHeight = if (state.collapsed) 0 else min(contentHeight, moduleBrowserMaxPanelContentHeight)
+            val visibleContentHeight = if (state.collapsed) 0 else LegacyModuleBrowserLayout.visibleContentHeight(contentHeight, state.y, height)
             val panelHeight = moduleBrowserHeaderHeight + visibleContentHeight
             val right = state.x + panelWidth
             val bottom = state.y + panelHeight
@@ -3246,10 +3235,10 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                 }
                 context.disableScissor()
                 // BUG 8 fix: draw a scrollbar thumb when content overflows the viewport
-                if (contentHeight > moduleBrowserMaxPanelContentHeight) {
+                if (contentHeight > visibleContentHeight) {
                     val trackH = visibleContentHeight.toFloat()
                     val thumbH = (trackH * (trackH / contentHeight)).coerceAtLeast(12f)
-                    val maxScrollF = (contentHeight - moduleBrowserMaxPanelContentHeight).toFloat()
+                    val maxScrollF = (contentHeight - visibleContentHeight).toFloat()
                     val thumbY = state.y + moduleBrowserHeaderHeight + (state.scroll / maxScrollF) * (trackH - thumbH)
                     val trackX = right - 4
                     context.fill(trackX, state.y + moduleBrowserHeaderHeight, trackX + 2, bottom, applyAlpha(0xFF333333.toInt(), alpha))
@@ -4493,8 +4482,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         }
     }
 
-    private fun moduleBrowserCategories(): List<Category> =
-        listOf(Category.RENDER, Category.HIDERS, Category.COSMETIC, Category.CAMERA, Category.PVP)
+    /** The browser lists exactly the categories every other surface lists, in declaration order. */
+    private fun moduleBrowserCategories(): List<Category> = ModuleManager.activeCategories()
 
     private fun drawModuleBrowserSearch(context: GuiGraphics, alpha: Float) {
         val x = (width - moduleBrowserSearchWidth) / 2
@@ -4507,61 +4496,84 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         context.drawString(mc.font, mc.font.plainSubstrByWidth(display, moduleBrowserSearchWidth - 12), x + 6, y + (moduleBrowserSearchHeight - mc.font.lineHeight) / 2, applyAlpha(color, alpha), true)
     }
 
+    /**
+     * Fits the panels to the screen the first time the browser draws and again whenever the window
+     * is resized: defaults follow the window until the user customizes the layout, which is then
+     * repaired panel by panel ([LegacyModuleBrowserLayout.repair]).
+     */
     private fun initializeModuleBrowserPanelStates(categories: List<Category>) {
-        loadModuleBrowserPanelStates()
-        val widths = categories.associateWith(::moduleBrowserPanelWidth)
-        for ((index, category) in categories.withIndex()) {
-            val defaultX = moduleBrowserDefaultPanelX(index, widths[category] ?: moduleBrowserPanelMinWidth)
-            moduleBrowserPanelStates.getOrPut(category) {
-                ModuleBrowserPanelState(defaultX, moduleBrowserPanelTop)
-            }
+        val viewport = width to height
+        if (moduleBrowserFittedViewport == viewport && categories.all { it in moduleBrowserPanelStates }) return
+        if (moduleBrowserFittedViewport == null) loadModuleBrowserPanelStates()
+        val sizes = moduleBrowserLayoutSizes(categories)
+        val saved = if (!moduleBrowserLayoutSaved) null else moduleBrowserPlacements(categories)
+        applyModuleBrowserLayout(categories, LegacyModuleBrowserLayout.fit(saved, sizes, width, height))
+        moduleBrowserFittedViewport = viewport
+    }
+
+    private fun applyModuleBrowserLayout(categories: List<Category>, layout: Map<String, LegacyModuleBrowserLayout.Placement>) {
+        for (category in categories) {
+            val placement = layout.getValue(category.name)
+            val state = moduleBrowserPanelStates.getOrPut(category) { ModuleBrowserPanelState(placement.x, placement.y) }
+            state.x = placement.x
+            state.y = placement.y
+            state.collapsed = placement.collapsed
         }
     }
 
-    private fun moduleBrowserDefaultPanelX(index: Int, panelWidth: Int): Int =
-        (10 + index * 210).coerceIn(0, max(0, width - panelWidth))
+    private fun moduleBrowserLayoutSizes(categories: List<Category>): Map<String, LegacyModuleBrowserLayout.PanelSize> =
+        categories.associateTo(linkedMapOf()) { category ->
+            val entries = legacyFloydEntriesFor(category)
+            category.name to LegacyModuleBrowserLayout.PanelSize(moduleBrowserPanelWidth(category, entries), entries.size * moduleBrowserRowHeight)
+        }
+
+    private fun moduleBrowserPlacements(categories: List<Category>): Map<String, LegacyModuleBrowserLayout.Placement> =
+        categories.associateTo(linkedMapOf()) { category ->
+            val state = moduleBrowserPanelState(category)
+            category.name to LegacyModuleBrowserLayout.Placement(state.x, state.y, state.collapsed)
+        }
+
+    /** Collapses or expands a panel; an expanded panel is refitted so a row of it is on screen at once. */
+    private fun toggleModuleBrowserPanel(category: Category) {
+        val categories = moduleBrowserCategories()
+        val layout = LegacyModuleBrowserLayout.toggleCollapsed(
+            moduleBrowserPlacements(categories), category.name, moduleBrowserLayoutSizes(categories), width, height,
+        )
+        applyModuleBrowserLayout(categories, layout)
+        clampModuleBrowserScrolls()
+    }
 
     private fun loadModuleBrowserPanelStates() {
-        if (moduleBrowserPanelStates.isNotEmpty() || !Files.isRegularFile(legacyClickGuiPanelConfigPath)) return
+        if (!Files.isRegularFile(legacyClickGuiPanelConfigPath)) return
         runCatching {
             @Suppress("UNCHECKED_CAST")
             val data = legacyClickGuiPanelGson.fromJson<Map<String, List<Int>>>(
                 Files.readString(legacyClickGuiPanelConfigPath),
                 legacyClickGuiPanelType
             ) ?: return
-            moduleBrowserCategories().forEachIndexed { index, category ->
-                val rawEntry = data[category.name]
-                    ?: data[category.name.uppercase()]
-                    ?: if (category == Category.PVP) data["PvP"] ?: data["PVP"] else null
-                if (rawEntry == null) return@forEachIndexed
-                val raw: List<Int> = rawEntry
-                if (raw.size < 3) return@forEachIndexed
-                val panelWidth = moduleBrowserPanelWidth(category)
-                moduleBrowserPanelStates[category] = ModuleBrowserPanelState(
-                    x = raw[0].coerceIn(0, max(0, width - panelWidth)),
-                    y = raw[1].coerceIn(0, max(0, height - moduleBrowserHeaderHeight)),
-                    collapsed = raw[2] != 0,
-                    scroll = 0
-                )
+            // Each saved panel is restored on its own; one the file lacks (a newer category) is placed later.
+            for (category in moduleBrowserCategories()) {
+                val raw = (data[category.name] ?: data[category.name.uppercase()])?.takeIf { it.size >= 3 } ?: continue
+                moduleBrowserPanelStates[category] = ModuleBrowserPanelState(x = raw[0], y = raw[1], collapsed = raw[2] != 0)
+                moduleBrowserLayoutSaved = true
             }
         }.onFailure { FloydAddonsMod.logger.warn("Failed to load legacy ClickGUI panel state", it) }
     }
 
     private fun saveModuleBrowserPanelStates() {
+        moduleBrowserLayoutSaved = true
         runCatching {
             Files.createDirectories(legacyClickGuiPanelConfigPath.parent)
             val data = linkedMapOf<String, List<Int>>()
-            moduleBrowserCategories().forEachIndexed { index, category ->
-                val state = moduleBrowserPanelStates[category]
-                    ?: ModuleBrowserPanelState(moduleBrowserDefaultPanelX(index, moduleBrowserPanelWidth(category)), moduleBrowserPanelTop)
+            moduleBrowserCategories().forEach { category ->
+                val state = moduleBrowserPanelStates[category] ?: return@forEach
                 data[category.name] = listOf(state.x, state.y, if (state.collapsed) 1 else 0)
             }
             Files.writeString(legacyClickGuiPanelConfigPath, legacyClickGuiPanelGson.toJson(data), StandardCharsets.UTF_8)
         }.onFailure { FloydAddonsMod.logger.warn("Failed to save legacy ClickGUI panel state", it) }
     }
 
-    private fun moduleBrowserPanelWidth(category: Category): Int {
-        val entries = moduleBrowserEntries(category)
+    private fun moduleBrowserPanelWidth(category: Category, entries: List<LegacyModuleBrowserEntry> = moduleBrowserEntries(category)): Int {
         val maxTextWidth = (listOf(category.name) + entries.map { it.label })
             .maxOfOrNull { mc.font.width(it) } ?: mc.font.width(category.name)
         return max(moduleBrowserPanelMinWidth, maxTextWidth + 30)
@@ -4587,70 +4599,49 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             else -> module.name
         }
 
+    /**
+     * Entries come from the module registry, so a module added to or moved between categories shows
+     * up here without touching the browser. Only modules with a bespoke legacy page get a special kind.
+     */
     private fun legacyFloydEntriesFor(category: Category): List<LegacyModuleBrowserEntry> =
-        when (category) {
-            Category.RENDER -> listOf(
-                moduleEntry(FloydXray),
-                moduleEntry(FloydMobEsp),
-                moduleEntry(FloydSparklingCritterEsp),
-                moduleEntry(FloydBlockSearch),
-                moduleEntry(FloydSkyBlockPackDisabler),
-                LegacyModuleBrowserEntry(FloydProfileIdHider, "Profile ID Hider", LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN, "Profile ID Hider"),
-                LegacyModuleBrowserEntry(FloydServerIdHider, "Server ID Hider", LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN, "Server ID Hider"),
-                moduleEntry(FloydTimeChanger),
-                LegacyModuleBrowserEntry(FloydMobEsp, "Stalk Player", LegacyModuleBrowserKind.RENDER_STALK),
-                LegacyModuleBrowserEntry(FloydInventoryHud, "Inventory HUD", LegacyModuleBrowserKind.RENDER_HUD, "Inventory HUD"),
-                moduleEntry(FloydSackTracker),
-                moduleEntry(FloydCustomScoreboard),
-                LegacyModuleBrowserEntry(FloydWindowModule, "Borderless Window", LegacyModuleBrowserKind.RENDER_BORDERLESS, "Borderless Window"),
-                LegacyModuleBrowserEntry(FloydWindowModule, "Instance Name", LegacyModuleBrowserKind.RENDER_INSTANCE_NAME, "Instance Title"),
-                LegacyModuleBrowserEntry(LegacyClickGUIModule, "GUI Style", LegacyModuleBrowserKind.RENDER_GUI_STYLE),
-                LegacyModuleBrowserEntry(FloydAnimations, "Attack Animation", LegacyModuleBrowserKind.RENDER_ANIMATIONS)
-            )
-            Category.HIDERS -> listOf(
-                hiderEntry("No Hurt Camera"),
-                hiderEntry("Remove Fire Overlay"),
-                hiderEntry("Disable Hunger Bar"),
-                hiderEntry("Hide Potion Effects"),
-                hiderEntry("3rd Person Crosshair"),
-                hiderEntry("Hide Entity Fire"),
-                hiderEntry("Disable Arrows"),
-                hiderEntry("Remove Falling Blocks"),
-                hiderEntry("No Explosion Particles"),
-                hiderEntry("Remove Tab Ping"),
-                LegacyModuleBrowserEntry(FloydNoArmor, "No Armor", LegacyModuleBrowserKind.HIDER_NO_ARMOR, "Target")
-            )
-            Category.COSMETIC -> listOf(
-                LegacyModuleBrowserEntry(FloydCape, "Cape", LegacyModuleBrowserKind.PLAYER_CAPE, "Enabled"),
-                LegacyModuleBrowserEntry(FloydConeHat, "Cone Hat", LegacyModuleBrowserKind.PLAYER_CONE_HAT, "Enabled"),
-                LegacyModuleBrowserEntry(FloydNickHider, "Neck Hider", LegacyModuleBrowserKind.PLAYER_NICK_HIDER, "Enabled"),
-                LegacyModuleBrowserEntry(FloydSkin, "Custom Skin", LegacyModuleBrowserKind.PLAYER_CUSTOM_SKIN, "Custom Skin"),
-                moduleEntry(FloydPlayerModel),
-                LegacyModuleBrowserEntry(FloydPlayerSize, "Player Size", LegacyModuleBrowserKind.PLAYER_SIZE)
-            )
-            Category.CAMERA -> listOf(
-                LegacyModuleBrowserEntry(FloydFreecam, "Freecam", LegacyModuleBrowserKind.CAMERA_FREECAM),
-                LegacyModuleBrowserEntry(FloydFreelook, "Freelook", LegacyModuleBrowserKind.CAMERA_FREELOOK),
-                LegacyModuleBrowserEntry(FloydF5Customizer, "F5 Customizer", LegacyModuleBrowserKind.CAMERA_F5)
-            )
-            Category.PVP -> listOf(
-                moduleEntry(FloydLoadoutSwapper),
-                moduleEntry(FloydAutoTotem),
-                moduleEntry(FloydPlayerEsp)
-            )
-            else -> emptyList()
-        }.filter { entry -> ModuleManager.modules.containsValue(entry.module) }
+        ModuleManager.modulesByCategory[category].orEmpty()
+            .filter { it.visibleInGui || it === LegacyClickGUIModule }
+            .flatMap(::legacyEntriesFor)
+
+    private fun legacyEntriesFor(module: Module): List<LegacyModuleBrowserEntry> = when (module) {
+        FloydMobEsp -> listOf(
+            moduleEntry(module),
+            LegacyModuleBrowserEntry(module, "Stalk Player", LegacyModuleBrowserKind.RENDER_STALK)
+        )
+        FloydWindowModule -> listOf(
+            LegacyModuleBrowserEntry(module, "Borderless Window", LegacyModuleBrowserKind.RENDER_BORDERLESS, "Borderless Window"),
+            LegacyModuleBrowserEntry(module, "Instance Name", LegacyModuleBrowserKind.RENDER_INSTANCE_NAME, "Instance Title")
+        )
+        FloydInventoryHud -> listOf(LegacyModuleBrowserEntry(module, "Inventory HUD", LegacyModuleBrowserKind.RENDER_HUD, "Inventory HUD"))
+        LegacyClickGUIModule -> listOf(LegacyModuleBrowserEntry(module, "GUI Style", LegacyModuleBrowserKind.RENDER_GUI_STYLE))
+        FloydAnimations -> listOf(LegacyModuleBrowserEntry(module, "Attack Animation", LegacyModuleBrowserKind.RENDER_ANIMATIONS))
+        FloydNoArmor -> listOf(LegacyModuleBrowserEntry(module, "No Armor", LegacyModuleBrowserKind.HIDER_NO_ARMOR, "Target"))
+        FloydCape -> listOf(LegacyModuleBrowserEntry(module, "Cape", LegacyModuleBrowserKind.PLAYER_CAPE))
+        FloydConeHat -> listOf(LegacyModuleBrowserEntry(module, "Cone Hat", LegacyModuleBrowserKind.PLAYER_CONE_HAT))
+        FloydNickHider -> listOf(LegacyModuleBrowserEntry(module, "Nick Hider", LegacyModuleBrowserKind.PLAYER_NICK_HIDER))
+        FloydSkin -> listOf(LegacyModuleBrowserEntry(module, "Custom Skin", LegacyModuleBrowserKind.PLAYER_CUSTOM_SKIN, "Custom Skin"))
+        FloydPlayerSize -> listOf(LegacyModuleBrowserEntry(module, "Player Size", LegacyModuleBrowserKind.PLAYER_SIZE))
+        FloydFreecam -> listOf(LegacyModuleBrowserEntry(module, "Freecam", LegacyModuleBrowserKind.CAMERA_FREECAM))
+        FloydFreelook -> listOf(LegacyModuleBrowserEntry(module, "Freelook", LegacyModuleBrowserKind.CAMERA_FREELOOK))
+        FloydF5Customizer -> listOf(LegacyModuleBrowserEntry(module, "F5 Customizer", LegacyModuleBrowserKind.CAMERA_F5))
+        else -> if (module in browserSwitchModules) {
+            listOf(LegacyModuleBrowserEntry(module, module.name, LegacyModuleBrowserKind.HIDER_BOOLEAN, module.name))
+        } else {
+            listOf(moduleEntry(module))
+        }
+    }
 
     private fun moduleEntry(module: Module): LegacyModuleBrowserEntry =
         LegacyModuleBrowserEntry(module, legacyFloydModuleLabel(module), LegacyModuleBrowserKind.MODULE)
 
-    private fun hiderEntry(settingName: String): LegacyModuleBrowserEntry =
-        LegacyModuleBrowserEntry(hiderModule(settingName) ?: error("Unknown hider: $settingName"), settingName, LegacyModuleBrowserKind.HIDER_BOOLEAN, settingName)
-
     private fun legacyModuleBrowserSettingsPage(entry: LegacyModuleBrowserEntry): Page? =
         when (entry.kind) {
             LegacyModuleBrowserKind.HIDER_NO_ARMOR -> Page.HIDERS
-            LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN -> Page.HIDERS
             LegacyModuleBrowserKind.RENDER_BOOLEAN,
             LegacyModuleBrowserKind.RENDER_BORDERLESS,
             LegacyModuleBrowserKind.RENDER_INSTANCE_NAME -> Page.RENDER
@@ -4672,14 +4663,37 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private fun moduleBrowserPanelState(category: Category): ModuleBrowserPanelState =
         moduleBrowserPanelStates.getOrPut(category) { ModuleBrowserPanelState(6, moduleBrowserPanelTop) }
 
-    private fun moduleBrowserPanelHeight(category: Category): Int {
-        val state = moduleBrowserPanelState(category)
+    /** How far a panel scrolls: its rows minus those shown above the screen's bottom edge. */
+    private fun moduleBrowserMaxScroll(category: Category): Int {
         val contentHeight = moduleBrowserEntries(category).size * moduleBrowserRowHeight
-        return moduleBrowserHeaderHeight + if (state.collapsed) 0 else min(contentHeight, moduleBrowserMaxPanelContentHeight)
+        val state = moduleBrowserPanelState(category)
+        return max(0, contentHeight - LegacyModuleBrowserLayout.visibleContentHeight(contentHeight, state.y, height))
     }
 
-    private fun moduleBrowserMaxScroll(category: Category): Int =
-        max(0, moduleBrowserEntries(category).size * moduleBrowserRowHeight - moduleBrowserMaxPanelContentHeight)
+    /** The browser panel drawn on top at ([x], [y]): clicks and wheel turns go to it alone. */
+    private fun moduleBrowserPanelAt(x: Double, y: Double): Category? {
+        val categories = moduleBrowserCategories()
+        return LegacyModuleBrowserLayout.panelAt(moduleBrowserCategoryPlacements(categories), moduleBrowserCategorySizes(categories), height, x, y)
+    }
+
+    /** The click coordinate among [points] that lands on the topmost panel or the search box; the first one when none does. */
+    private fun moduleBrowserClickPoint(points: List<Pair<Double, Double>>): Pair<Double, Double> {
+        val categories = moduleBrowserCategories()
+        return LegacyModuleBrowserLayout.clickPoint(
+            points, moduleBrowserCategoryPlacements(categories), moduleBrowserCategorySizes(categories), height,
+        ) { moduleBrowserSearchBounds.contains(it.first, it.second) }
+    }
+
+    private fun moduleBrowserCategoryPlacements(categories: List<Category>): Map<Category, LegacyModuleBrowserLayout.Placement> =
+        categories.associateWith { category ->
+            val state = moduleBrowserPanelState(category)
+            LegacyModuleBrowserLayout.Placement(state.x, state.y, state.collapsed)
+        }
+
+    private fun moduleBrowserCategorySizes(categories: List<Category>): Map<Category, LegacyModuleBrowserLayout.PanelSize> =
+        categories.associateWith { category ->
+            LegacyModuleBrowserLayout.PanelSize(moduleBrowserPanelWidth(category), moduleBrowserEntries(category).size * moduleBrowserRowHeight)
+        }
 
     private fun clampModuleBrowserScrolls() {
         moduleBrowserPanelStates.forEach { (category, state) ->
@@ -4693,6 +4707,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         FloydXray -> Page.XRAY
         FloydAnimations -> Page.ANIMATIONS
         FloydMobEsp -> Page.MOB_ESP
+        FloydPlayerEsp -> Page.PLAYER_ESP
         FloydHud -> null
         FloydNickHider -> Page.NICK_HIDER
         FloydPlayerSize -> Page.PLAYER_SIZE
@@ -4708,111 +4723,93 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.PVP -> listOf(
             headerRow("Loadout Swapper"),
             toggleModuleRow(FloydLoadoutSwapper, "Loadout Swapper"),
-            headerRow("Player ESP"),
-            toggleModuleRow(FloydPlayerEsp, "Player ESP"),
-            selectorRow(FloydPlayerEsp, "Display", "Display", listOf("Overhead", "HUD List", "Both", "None")),
-            colorRow(FloydPlayerEsp, "Color", "Color"),
-            selectorRow(FloydPlayerEsp, "Highlight", "Highlight", listOf("Outline", "Box", "None")),
-            selectorRow(FloydPlayerEsp, "Outline Look", "Outline Look", listOf("Soft", "Crisp", "Glow")),
-            numberRow(FloydPlayerEsp, "Glow Strength", "Glow Strength", RowLayout.LEFT) { oneDecimal(it) },
-            toggleSettingRow(FloydPlayerEsp, "Tracers", "Tracers", RowLayout.RIGHT),
-            toggleSettingRow(FloydPlayerEsp, "Show Health", "Show Health", RowLayout.LEFT),
-            toggleSettingRow(FloydPlayerEsp, "Show Equipment", "Show Equipment", RowLayout.RIGHT),
-            actionSettingRow(FloydPlayerEsp, "Stalk All Players", "Stalk All Players"),
-            headerRow("Overhead"),
-            numberRow(FloydPlayerEsp, "Overhead Scale", "Scale", RowLayout.LEFT) { twoDecimal(it) },
-            numberRow(FloydPlayerEsp, "Overhead Padding", "Padding", RowLayout.RIGHT) { it.roundToInt().toString() },
-            toggleSettingRow(FloydPlayerEsp, "Overhead Fade", "Fade"),
-            colorRow(FloydPlayerEsp, "Overhead Fade Color", "Fade Color"),
             headerRow("Auto Totem"),
             toggleModuleRow(FloydAutoTotem, "Auto Totem", RowLayout.LEFT),
-            numberRow(FloydAutoTotem, "Delay", "Delay", RowLayout.RIGHT) { "${oneDecimal(it)}s" }
+            numberRow(HubSetting.AUTO_TOTEM_DELAY, "Delay", RowLayout.RIGHT) { "${oneDecimal(it)}s" }
         )
         Page.CAPE -> emptyList()
         Page.CONE_HAT -> emptyList()
         Page.XRAY -> emptyList()
+        // Mirrors the hand-laid Render page (drawRenderPage); the debug rows and scroll range read it.
         Page.RENDER -> listOf(
-            toggleModuleRow(FloydServerIdHider, "Server ID Hider"),
-            toggleModuleRow(FloydProfileIdHider, "Profile ID Hider"),
             headerRow("X-Ray"),
-            toggleSettingRow(FloydXray, "Enabled", "X-Ray"),
-            numberRow(FloydXray, "Opacity", "X-Ray Opacity") { "${(it * 100).roundToInt()}%" },
+            toggleModuleRow(FloydXray, "X-Ray"),
+            numberRow(HubSetting.XRAY_OPACITY, "X-Ray Opacity") { "${(it * 100).roundToInt()}%" },
             actionRow("Edit Blocks", RowLayout.LEFT) { currentPage = Page.XRAY },
             actionRow("Reload Blocks", RowLayout.RIGHT) {
                 ModuleManager.loadConfigurations()
                 FloydXray.rebuildChunks()
                 modMessage("Reloaded xray opaque blocks.")
             },
-            headerRow("Mob ESP"),
+            headerRow("ESP"),
             toggleModuleRow(FloydMobEsp, "Mob ESP", RowLayout.LEFT),
             navRow("Config", Page.MOB_ESP, RowLayout.RIGHT),
-            headerRow("Sparkling Critters"),
-            toggleModuleRow(FloydSparklingCritterEsp, "Sparkling Critter ESP", RowLayout.LEFT),
-            toggleSettingRow(FloydSparklingCritterEsp, "Tracers", "Critter Tracers", RowLayout.RIGHT),
-            toggleSettingRow(FloydSparklingCritterEsp, "Hitboxes", "Critter Hitboxes", RowLayout.LEFT),
-            colorRow(FloydSparklingCritterEsp, "Color", "Critter Color", RowLayout.FULL),
-            headerRow("Floor Drops"),
-            toggleModuleRow(FloydFloorDropEsp, "Floor Drop ESP", RowLayout.LEFT),
-            toggleSettingRow(FloydFloorDropEsp, "Tracers", "Drop Tracers", RowLayout.RIGHT),
-            toggleSettingRow(FloydFloorDropEsp, "Boxes", "Drop Boxes", RowLayout.LEFT),
-            colorRow(FloydFloorDropEsp, "Color", "Drop Color", RowLayout.FULL),
+            toggleModuleRow(FloydPlayerEsp, "Player ESP", RowLayout.LEFT),
+            navRow("Config", Page.PLAYER_ESP, RowLayout.RIGHT),
             headerRow("Other"),
             navRow("Hiders", Page.HIDERS, RowLayout.LEFT),
             navRow("Attack Animation", Page.ANIMATIONS, RowLayout.RIGHT),
             toggleModuleRow(FloydTimeChanger, "Time Changer", RowLayout.LEFT),
-            numberRow(FloydTimeChanger, "Time", "Time", RowLayout.RIGHT) { "${it.roundToInt()}%" },
+            numberRow(HubSetting.TIME_CHANGER_TIME, "Time", RowLayout.RIGHT) { "${it.roundToInt()}%" },
+            toggleModuleRow(FloydThirdPersonCrosshair, "3rd Person Crosshair"),
             stalkRow(),
             toggleModuleRow(FloydSkyBlockPackDisabler, "SkyBlock Pack Disabler"),
             actionRow("Clear & Reload Textures") { FloydSkyBlockPackDisabler.clearAndReloadTextures() },
-            toggleSettingRow(FloydWindowModule, "Borderless Window", "Borderless Window"),
+            toggleSettingRow(HubSetting.WINDOW_BORDERLESS, "Borderless Window"),
             actionRow({ "Window Title: ${stringSetting(FloydWindowModule, "Instance Title")?.value?.ifBlank { "(default)" } ?: "?"}" }) {
                 openWindowTitleEditor()
             }
         )
-        Page.HIDERS -> listOf(
-            toggleModuleRow(FloydNoHurtCamera, "No Hurt Camera"),
-            toggleModuleRow(FloydRemoveFireOverlay, "Remove Fire Overlay"),
-            toggleModuleRow(FloydHideEntityFire, "Hide Entity Fire"),
-            toggleModuleRow(FloydDisableArrows, "Disable Arrows"),
-            toggleModuleRow(FloydRemoveExplosionParticles, "No Explosion Particles"),
-            toggleModuleRow(FloydDisableHungerBar, "Disable Hunger Bar"),
-            toggleModuleRow(FloydHidePotionEffects, "Hide Potion Effects"),
-            toggleModuleRow(FloydThirdPersonCrosshair, "3rd Person Crosshair"),
-            toggleModuleRow(FloydRemoveFallingBlocks, "Remove Falling Blocks"),
-            toggleModuleRow(FloydRemoveTabPing, "Remove Tab Ping"),
-            selectorRow(FloydNoArmor, "Target", "No Armor", listOf("OFF", "SELF", "OTHERS", "ALL"))
+        Page.PLAYER_ESP -> listOf(
+            toggleModuleRow(FloydPlayerEsp, "Player ESP"),
+            selectorRow(HubSetting.PLAYER_ESP_DISPLAY, "Display", listOf("Overhead", "HUD List", "Both", "None")),
+            colorRow(HubSetting.PLAYER_ESP_COLOR, "Color"),
+            selectorRow(HubSetting.PLAYER_ESP_HIGHLIGHT, "Highlight", listOf("Outline", "Box", "None")),
+            selectorRow(HubSetting.PLAYER_ESP_OUTLINE_LOOK, "Outline Look", listOf("Soft", "Crisp", "Glow")),
+            numberRow(HubSetting.PLAYER_ESP_GLOW_STRENGTH, "Glow Strength", RowLayout.LEFT) { oneDecimal(it) },
+            toggleSettingRow(HubSetting.PLAYER_ESP_TRACERS, "Tracers", RowLayout.RIGHT),
+            toggleSettingRow(HubSetting.PLAYER_ESP_SHOW_HEALTH, "Show Health", RowLayout.LEFT),
+            toggleSettingRow(HubSetting.PLAYER_ESP_SHOW_EQUIPMENT, "Show Equipment", RowLayout.RIGHT),
+            toggleSettingRow(HubSetting.PLAYER_ESP_REAL_PLAYERS_ONLY, "Real Players Only"),
+            actionSettingRow(HubSetting.PLAYER_ESP_STALK_ALL, "Stalk All Players"),
+            headerRow("Overhead"),
+            numberRow(HubSetting.PLAYER_ESP_OVERHEAD_SCALE, "Scale", RowLayout.LEFT) { twoDecimal(it) },
+            toggleSettingRow(HubSetting.PLAYER_ESP_BORDER_IS_ESP_COLOR, "Border = ESP Color", RowLayout.RIGHT)
         )
+        // Mirrors the hand-laid Hiders page (drawHidersPage).
+        Page.HIDERS -> LegacyHubControls.hiders.map { toggleModuleRow(it.module, it.label) } +
+            selectorRow(HubSetting.NO_ARMOR_TARGET, "No Armor", listOf("OFF", "SELF", "OTHERS", "ALL"))
         Page.CAMERA -> listOf(
             headerRow("Freecam"),
             toggleModuleRow(FloydFreecam, "Freecam", RowLayout.LEFT),
-            numberRow(FloydFreecam, "Speed", "Speed", RowLayout.RIGHT) { oneDecimal(it) },
+            numberRow(HubSetting.FREECAM_SPEED, "Speed", RowLayout.RIGHT) { oneDecimal(it) },
             headerRow("Freelook"),
             toggleModuleRow(FloydFreelook, "Freelook", RowLayout.LEFT),
-            numberRow(FloydFreelook, "Distance", "Dist", RowLayout.RIGHT) { oneDecimal(it) },
+            numberRow(HubSetting.FREELOOK_DISTANCE, "Dist", RowLayout.RIGHT) { oneDecimal(it) },
             headerRow("F5 Customizer"),
-            toggleSettingRow(FloydF5Customizer, "Disable Front Cam", "Disable Front", RowLayout.LEFT),
-            toggleSettingRow(FloydF5Customizer, "Disable Back Cam", "Disable Back", RowLayout.RIGHT),
-            toggleSettingRow(FloydF5Customizer, "No Third-Person Clipping", "Ignore Block Collisions"),
-            toggleSettingRow(FloydF5Customizer, "Scrolling Changes Distance", "Scrolling Changes Distance"),
-            toggleSettingRow(FloydF5Customizer, "Reset F5 Scrolling", "Reset F5 Scrolling"),
-            numberRow(FloydF5Customizer, "Camera Distance", "F5 Distance") { oneDecimal(it) }
+            toggleSettingRow(HubSetting.F5_DISABLE_FRONT, "Disable Front", RowLayout.LEFT),
+            toggleSettingRow(HubSetting.F5_DISABLE_BACK, "Disable Back", RowLayout.RIGHT),
+            toggleSettingRow(HubSetting.F5_NO_CLIPPING, "Ignore Block Collisions"),
+            toggleSettingRow(HubSetting.F5_SCROLL_DISTANCE, "Scrolling Changes Distance"),
+            toggleSettingRow(HubSetting.F5_RESET_SCROLLING, "Reset F5 Scrolling"),
+            numberRow(HubSetting.F5_DISTANCE, "F5 Distance") { oneDecimal(it) }
         )
         Page.COSMETIC -> listOf(
             headerRow("Cosmetics"),
-            toggleSettingRow(FloydSkin, "Custom Skin", "Custom Skin", RowLayout.LEFT),
+            toggleSettingRow(HubSetting.SKIN_CUSTOM, "Custom Skin", RowLayout.LEFT),
             navRow("Config", Page.SKIN, RowLayout.RIGHT),
-            toggleSettingRow(FloydCape, "Enabled", "Cape", RowLayout.LEFT),
+            toggleModuleRow(FloydCape, "Cape", RowLayout.LEFT),
             navRow("Config", Page.CAPE, RowLayout.RIGHT),
-            toggleSettingRow(FloydConeHat, "Enabled", "Cone Hat", RowLayout.LEFT),
+            toggleModuleRow(FloydConeHat, "Cone Hat", RowLayout.LEFT),
             navRow("Config", Page.CONE_HAT, RowLayout.RIGHT),
             headerRow("Player Size"),
-            selectorRow(FloydPlayerSize, "Target", "Target", listOf("Self", "Real Players", "All")),
-            numberRow(FloydPlayerSize, "X", "Size X") { oneDecimal(it) },
-            numberRow(FloydPlayerSize, "Y", "Size Y") { oneDecimal(it) },
-            numberRow(FloydPlayerSize, "Z", "Size Z") { oneDecimal(it) }
+            selectorRow(HubSetting.PLAYER_SIZE_TARGET, "Target", listOf("Self", "Real Players", "All")),
+            numberRow(HubSetting.PLAYER_SIZE_X, "Size X") { oneDecimal(it) },
+            numberRow(HubSetting.PLAYER_SIZE_Y, "Size Y") { oneDecimal(it) },
+            numberRow(HubSetting.PLAYER_SIZE_Z, "Size Z") { oneDecimal(it) }
         )
         Page.NICK_HIDER -> listOf(
-            toggleSettingRow(FloydNickHider, "Enabled", "Neck Hider"),
+            toggleModuleRow(FloydNickHider, "Nick Hider"),
             actionRow("Name Mappings") { currentPage = Page.NAME_MAPPINGS },
             actionRow("Reload Names") {
                 ModuleManager.loadConfigurations()
@@ -4824,20 +4821,20 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         )
         Page.SKIN -> listOf(
             headerRow("Skin"),
-            toggleSettingRow(FloydSkin, "Custom Skin", "Custom Skin", RowLayout.LEFT),
-            actionSettingRow(FloydSkin, "Open Skin Folder", "Open Folder", RowLayout.RIGHT),
-            toggleSettingRow(FloydSkin, "Self", "Apply to me", RowLayout.LEFT),
-            toggleSettingRow(FloydSkin, "Others", "Others", RowLayout.RIGHT),
+            toggleSettingRow(HubSetting.SKIN_CUSTOM, "Custom Skin", RowLayout.LEFT),
+            actionSettingRow(HubSetting.SKIN_OPEN_FOLDER, "Open Folder", RowLayout.RIGHT),
+            toggleSettingRow(HubSetting.SKIN_SELF, "Apply to me", RowLayout.LEFT),
+            toggleSettingRow(HubSetting.SKIN_OTHERS, "Others", RowLayout.RIGHT),
             skinSelectionRow()
         )
         Page.MOB_ESP -> listOf(
             headerRow("Toggles"),
-            toggleSettingRow(FloydMobEsp, "Tracers", "Tracers"),
-            selectorRow(FloydMobEsp, "Highlight", "Highlight", listOf("Outline", "Box", "None")),
-            toggleSettingRow(FloydMobEsp, "Star Mobs", "Star Mobs"),
+            toggleSettingRow(HubSetting.MOB_ESP_TRACERS, "Tracers"),
+            selectorRow(HubSetting.MOB_ESP_HIGHLIGHT, "Highlight", listOf("Outline", "Box", "None")),
+            toggleSettingRow(HubSetting.MOB_ESP_STAR_MOBS, "Star Mobs"),
             headerRow("Colors"),
-            colorRow(FloydMobEsp, "Default ESP Color", "Default ESP Color", RowLayout.FULL),
-            colorRow(FloydMobEsp, "Tracer Color", "Stalk Tracer Color", RowLayout.FULL),
+            colorRow(HubSetting.MOB_ESP_DEFAULT_COLOR, "Default ESP Color", RowLayout.FULL),
+            colorRow(HubSetting.MOB_ESP_TRACER_COLOR, "Stalk Tracer Color", RowLayout.FULL),
             navRow("Edit Filters", Page.MOB_ESP_FILTERS)
         )
         Page.MOB_ESP_FILTERS -> listOf(
@@ -4852,29 +4849,29 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.ANIMATIONS -> listOf(
             toggleModuleRow(FloydAnimations, "Attack Animation"),
             headerRow("Position"),
-            numberRow(FloydAnimations, "Pos X", "Pos X") { it.roundToInt().toString() },
-            numberRow(FloydAnimations, "Pos Y", "Pos Y") { it.roundToInt().toString() },
-            numberRow(FloydAnimations, "Pos Z", "Pos Z") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_POS_X, "Pos X") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_POS_Y, "Pos Y") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_POS_Z, "Pos Z") { it.roundToInt().toString() },
             headerRow("Rotation"),
-            numberRow(FloydAnimations, "Rot X", "Rot X") { it.roundToInt().toString() },
-            numberRow(FloydAnimations, "Rot Y", "Rot Y") { it.roundToInt().toString() },
-            numberRow(FloydAnimations, "Rot Z", "Rot Z") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_ROT_X, "Rot X") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_ROT_Y, "Rot Y") { it.roundToInt().toString() },
+            numberRow(HubSetting.ANIMATIONS_ROT_Z, "Rot Z") { it.roundToInt().toString() },
             headerRow("Other"),
-            numberRow(FloydAnimations, "Scale", "Scale") { twoDecimal(it) },
-            numberRow(FloydAnimations, "Swing Duration", "Swing Duration") { it.roundToInt().toString() },
-            toggleSettingRow(FloydAnimations, "No Swing", "No Swing"),
-            toggleSettingRow(FloydAnimations, "Rotate-Only Swing", "Rotate-Only Swing"),
-            toggleSettingRow(FloydAnimations, "Cancel Re-Equip", "Cancel Re-Equip"),
-            toggleSettingRow(FloydAnimations, "Hide Hand", "Hide Hand"),
-            toggleSettingRow(FloydAnimations, "Classic Click", "Classic Click")
+            numberRow(HubSetting.ANIMATIONS_SCALE, "Scale") { twoDecimal(it) },
+            numberRow(HubSetting.ANIMATIONS_SWING_DURATION, "Swing Duration") { it.roundToInt().toString() },
+            toggleSettingRow(HubSetting.ANIMATIONS_NO_SWING, "No Swing"),
+            toggleSettingRow(HubSetting.ANIMATIONS_ROTATE_ONLY_SWING, "Rotate-Only Swing"),
+            toggleSettingRow(HubSetting.ANIMATIONS_CANCEL_RE_EQUIP, "Cancel Re-Equip"),
+            toggleSettingRow(HubSetting.ANIMATIONS_HIDE_HAND, "Hide Hand"),
+            toggleSettingRow(HubSetting.ANIMATIONS_CLASSIC_CLICK, "Classic Click")
         )
         Page.PLAYER_SIZE -> listOf(
             toggleModuleRow(FloydPlayerSize, "Player Size"),
             headerRow("Player Size"),
-            selectorRow(FloydPlayerSize, "Target", "Target", listOf("SELF", "REAL PLAYERS", "ALL")),
-            numberRow(FloydPlayerSize, "X", "Size X") { oneDecimal(it) },
-            numberRow(FloydPlayerSize, "Y", "Size Y") { oneDecimal(it) },
-            numberRow(FloydPlayerSize, "Z", "Size Z") { oneDecimal(it) }
+            selectorRow(HubSetting.PLAYER_SIZE_TARGET, "Target", listOf("SELF", "REAL PLAYERS", "ALL")),
+            numberRow(HubSetting.PLAYER_SIZE_X, "Size X") { oneDecimal(it) },
+            numberRow(HubSetting.PLAYER_SIZE_Y, "Size Y") { oneDecimal(it) },
+            numberRow(HubSetting.PLAYER_SIZE_Z, "Size Z") { oneDecimal(it) }
         )
         Page.NAME_MAPPINGS -> listOf(
             defaultNickRow(),
@@ -5399,8 +5396,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hit = cosmeticHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         when (hit.kind) {
             CosmeticHitKind.TOGGLE_SKIN -> toggleBoolean(FloydSkin, "Custom Skin")
-            CosmeticHitKind.TOGGLE_CAPE -> toggleBoolean(FloydCape, "Enabled")
-            CosmeticHitKind.TOGGLE_CONE -> toggleBoolean(FloydConeHat, "Enabled")
+            CosmeticHitKind.TOGGLE_CAPE -> flipSwitch(LegacyHubControls.cape)
+            CosmeticHitKind.TOGGLE_CONE -> flipSwitch(LegacyHubControls.coneHat)
             CosmeticHitKind.NAV_CONFIG -> currentPage = Page.valueOf(hit.settingName)
             CosmeticHitKind.TARGET -> {
                 selectorSetting(FloydPlayerSize, "Target")?.let { setting ->
@@ -5423,6 +5420,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             setting.enabled = !setting.enabled
             ModuleManager.saveConfigurations()
         }
+    }
+
+    private fun flipSwitch(switch: HubSwitch) {
+        switch.flip()
+        ModuleManager.saveConfigurations()
     }
 
     private fun updateCosmeticSlider(target: CosmeticSliderTarget, x: Double) {
@@ -5628,32 +5630,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hit = renderHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         renderTitleFocused = hit.kind == RenderHitKind.TITLE_FIELD
         when (hit.kind) {
-            RenderHitKind.BOOLEAN_TOGGLE -> {
-                if (hit.settingName == "Time Changer") {
-                    FloydTimeChanger.toggle()
-                    ModuleManager.saveConfigurations()
-                } else if (hit.settingName == "Server ID Hider" || hit.settingName == "Profile ID Hider") {
-                    toggleHider(hit.settingName)
-                } else {
-                    booleanSetting(FloydWindowModule, hit.settingName)?.let { setting ->
-                        setting.enabled = !setting.enabled
-                        ModuleManager.saveConfigurations()
-                    }
-                }
-            }
-            RenderHitKind.XRAY_TOGGLE -> {
-                booleanSetting(FloydXray, "Enabled")?.let { setting ->
-                    setting.enabled = !setting.enabled
-                    ModuleManager.saveConfigurations()
-                }
-            }
-            RenderHitKind.MODULE_TOGGLE -> {
-                when (hit.settingName) {
-                    "SkyBlock Pack Disabler" -> FloydSkyBlockPackDisabler.toggle()
-                    else -> FloydMobEsp.toggle()
-                }
-                ModuleManager.saveConfigurations()
-            }
+            RenderHitKind.BOOLEAN_TOGGLE, RenderHitKind.XRAY_TOGGLE, RenderHitKind.MODULE_TOGGLE ->
+                flipSwitch(LegacyHubControls.render.first { it.label == hit.settingName })
             RenderHitKind.SLIDER -> {
                 val spec = renderSliderSpecs().firstOrNull { it.settingName == hit.settingName } ?: return true
                 val target = RenderSliderTarget(spec, hit.bounds)
@@ -5667,6 +5645,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                 modMessage("Reloaded xray opaque blocks.")
             }
             RenderHitKind.NAV_MOB_ESP -> currentPage = Page.MOB_ESP
+            RenderHitKind.NAV_PLAYER_ESP -> currentPage = Page.PLAYER_ESP
             RenderHitKind.NAV_HIDERS -> currentPage = Page.HIDERS
             RenderHitKind.NAV_ANIMATIONS -> currentPage = Page.ANIMATIONS
             RenderHitKind.STALK -> {
@@ -5695,9 +5674,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private fun handleHidersEditorClick(x: Double, y: Double): Boolean {
         val hit = hidersHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         when (hit.kind) {
-            HidersHitKind.TOGGLE -> {
-                toggleHider(hit.settingName)
-            }
+            HidersHitKind.TOGGLE -> flipSwitch(LegacyHubControls.hiders.first { it.label == hit.settingName })
             HidersHitKind.NO_ARMOR -> {
                 selectorSetting(FloydNoArmor, "Target")?.let { setting ->
                     setting.value = setting.value + 1
@@ -5716,12 +5693,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hit = nickHiderHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         nickInputFocused = false
         when (hit.kind) {
-            NickHiderHitKind.TOGGLE -> {
-                booleanSetting(FloydNickHider, "Enabled")?.let { setting ->
-                    setting.enabled = !setting.enabled
-                    ModuleManager.saveConfigurations()
-                }
-            }
+            NickHiderHitKind.TOGGLE -> flipSwitch(LegacyHubControls.nickHider)
             NickHiderHitKind.EDIT_NAMES -> currentPage = Page.NAME_MAPPINGS
             NickHiderHitKind.PLAYER_SIZE -> currentPage = Page.PLAYER_SIZE
             NickHiderHitKind.RELOAD_NAMES -> {
@@ -5744,11 +5716,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             return true
         }
         if (button == 0) moduleBrowserSearchFocused = false
-        val header = moduleBrowserHeaderHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
+        val panel = moduleBrowserPanelAt(x, y) ?: return false
+        val header = moduleBrowserHeaderHitEntries.firstOrNull { it.category == panel && it.bounds.contains(x, y) } ?: return false
         val state = moduleBrowserPanelState(header.category)
         if (button == 1) {
-            state.collapsed = !state.collapsed
-            state.scroll = state.scroll.coerceIn(0, moduleBrowserMaxScroll(header.category))
+            toggleModuleBrowserPanel(header.category)
             saveModuleBrowserPanelStates()
         } else {
             draggingModuleBrowserCategory = header.category
@@ -5759,7 +5731,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     }
 
     private fun handleModuleBrowserClick(x: Double, y: Double, button: Int): Boolean {
-        val hit = moduleBrowserHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
+        val panel = moduleBrowserPanelAt(x, y) ?: return false
+        val hit = moduleBrowserHitEntries.firstOrNull { it.category == panel && it.bounds.contains(x, y) } ?: return false
         val module = hit.module
         lastModuleBrowserClickDebug = mapOf(
             "x" to x,
@@ -5778,8 +5751,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         } else if (hit.entry.kind == LegacyModuleBrowserKind.HIDER_NO_ARMOR) {
             if (modulePopupContentAvailable(hit.entry)) openModulePopup(module, hit.bounds, hit.entry)
         } else if (hit.entry.kind == LegacyModuleBrowserKind.HIDER_BOOLEAN) {
-            return true
-        } else if (hit.entry.kind == LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN) {
             return true
         } else if (hit.entry.kind.isRenderVirtual || hit.entry.kind.isPlayerVirtual) {
             if (modulePopupContentAvailable(hit.entry)) openModulePopup(module, hit.bounds, hit.entry)
@@ -5834,10 +5805,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                     ModuleManager.saveConfigurations()
                 }
             }
-            LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN -> {
-                entry.module.toggle()
-                ModuleManager.saveConfigurations()
-            }
             LegacyModuleBrowserKind.RENDER_BOOLEAN -> {
                 val setting = entry.settingName?.let { booleanSetting(FloydWindowModule, it) } ?: return
                 setting.enabled = !setting.enabled
@@ -5875,27 +5842,9 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                     ModuleManager.saveConfigurations()
                 }
             }
-            LegacyModuleBrowserKind.PLAYER_CAPE -> {
-                if (!FloydCape.enabled) FloydCape.toggle()
-                booleanSetting(FloydCape, "Enabled")?.let { setting ->
-                    setting.enabled = !setting.enabled
-                    ModuleManager.saveConfigurations()
-                }
-            }
-            LegacyModuleBrowserKind.PLAYER_CONE_HAT -> {
-                if (!FloydConeHat.enabled) FloydConeHat.toggle()
-                booleanSetting(FloydConeHat, "Enabled")?.let { setting ->
-                    setting.enabled = !setting.enabled
-                    ModuleManager.saveConfigurations()
-                }
-            }
-            LegacyModuleBrowserKind.PLAYER_NICK_HIDER -> {
-                if (!FloydNickHider.enabled) FloydNickHider.toggle()
-                booleanSetting(FloydNickHider, "Enabled")?.let { setting ->
-                    setting.enabled = !setting.enabled
-                    ModuleManager.saveConfigurations()
-                }
-            }
+            LegacyModuleBrowserKind.PLAYER_CAPE -> flipSwitch(LegacyHubControls.cape)
+            LegacyModuleBrowserKind.PLAYER_CONE_HAT -> flipSwitch(LegacyHubControls.coneHat)
+            LegacyModuleBrowserKind.PLAYER_NICK_HIDER -> flipSwitch(LegacyHubControls.nickHider)
             LegacyModuleBrowserKind.PLAYER_CUSTOM_SKIN -> {
                 if (!FloydSkin.enabled) FloydSkin.toggle()
                 booleanSetting(FloydSkin, "Custom Skin")?.let { setting ->
@@ -6363,10 +6312,10 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             ModuleManager.saveConfigurations()
         }
 
-    private fun toggleSettingRow(module: Module, settingName: String, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
-        actionRow({ "$label: ${onOff(booleanSetting(module, settingName)?.enabled ?: false)}" }, layout) {
-            val setting = booleanSetting(module, settingName) ?: return@actionRow
-            setting.enabled = !setting.enabled
+    private fun toggleSettingRow(setting: HubSetting, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
+        actionRow({ "$label: ${onOff(booleanSetting(setting.module, setting.settingName)?.enabled ?: false)}" }, layout) {
+            val target = booleanSetting(setting.module, setting.settingName) ?: return@actionRow
+            target.enabled = !target.enabled
             ModuleManager.saveConfigurations()
         }
 
@@ -6377,38 +6326,38 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             ModuleManager.saveConfigurations()
         }
 
-    private fun selectorRow(module: Module, settingName: String, label: String, labels: List<String>, layout: RowLayout = RowLayout.FULL): LegacyRow =
+    private fun selectorRow(setting: HubSetting, label: String, labels: List<String>, layout: RowLayout = RowLayout.FULL): LegacyRow =
         actionRow({
-            val setting = selectorSetting(module, settingName)
-            "$label: ${labels.getOrNull(setting?.value ?: 0) ?: "UNKNOWN"}"
+            val target = selectorSetting(setting.module, setting.settingName)
+            "$label: ${labels.getOrNull(target?.value ?: 0) ?: "UNKNOWN"}"
         }, layout) {
-            val setting = selectorSetting(module, settingName) ?: return@actionRow
-            setting.value = setting.value + 1
+            val target = selectorSetting(setting.module, setting.settingName) ?: return@actionRow
+            target.value = target.value + 1
             ModuleManager.saveConfigurations()
         }
 
-    private fun numberRow(module: Module, settingName: String, label: String, layout: RowLayout = RowLayout.FULL, format: (Double) -> String): LegacyRow =
+    private fun numberRow(setting: HubSetting, label: String, layout: RowLayout = RowLayout.FULL, format: (Double) -> String): LegacyRow =
         LegacyRow(label = {
-            val setting = numberSetting(module, settingName)
-            "$label: ${setting?.numericValue()?.let(format) ?: "?"}"
+            val target = numberSetting(setting.module, setting.settingName)
+            "$label: ${target?.numericValue()?.let(format) ?: "?"}"
         }, layout = layout) { button ->
-            val setting = numberSetting(module, settingName) ?: return@LegacyRow
-            setting.stepNumeric(if (button == 1) -1 else 1)
+            val target = numberSetting(setting.module, setting.settingName) ?: return@LegacyRow
+            target.stepNumeric(if (button == 1) -1 else 1)
             ModuleManager.saveConfigurations()
         }
 
-    private fun colorRow(module: Module, settingName: String, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
+    private fun colorRow(setting: HubSetting, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
         actionRow({
-            val setting = colorSetting(module, settingName)
-            "$label: ${setting?.value?.hex(includeAlpha = false)?.let { "#$it" } ?: "?"}"
+            val target = colorSetting(setting.module, setting.settingName)
+            "$label: ${target?.value?.hex(includeAlpha = false)?.let { "#$it" } ?: "?"}"
         }, layout) {
-            openColorEditor(module, settingName, label)
+            openColorEditor(setting.module, setting.settingName, label)
         }
 
-    private fun actionSettingRow(module: Module, settingName: String, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
+    private fun actionSettingRow(setting: HubSetting, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
         actionRow({ label }, layout) {
-            val setting = module.settings[settingName] as? ActionSetting ?: return@actionRow
-            setting.action()
+            val target = setting.module.settings[setting.settingName] as? ActionSetting ?: return@actionRow
+            target.action()
             ModuleManager.saveConfigurations()
         }
 
@@ -6418,37 +6367,15 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private fun actionRow(label: () -> String, layout: RowLayout = RowLayout.FULL, action: () -> Unit): LegacyRow = LegacyRow(label = label, layout = layout) { action() }
     private fun headerRow(label: String): LegacyRow = LegacyRow(label = { label }, kind = RowKind.HEADER) {}
 
-    // Each hider is now its own toggle module; map the legacy setting names to the owning module.
-    private val hiderModulesByName: Map<String, Module> = linkedMapOf(
-        "No Hurt Camera" to FloydNoHurtCamera,
-        "Remove Fire Overlay" to FloydRemoveFireOverlay,
-        "Disable Hunger Bar" to FloydDisableHungerBar,
-        "Hide Potion Effects" to FloydHidePotionEffects,
-        "3rd Person Crosshair" to FloydThirdPersonCrosshair,
-        "Hide Entity Fire" to FloydHideEntityFire,
-        "Disable Arrows" to FloydDisableArrows,
-        "Remove Falling Blocks" to FloydRemoveFallingBlocks,
-        "No Explosion Particles" to FloydRemoveExplosionParticles,
-        "Remove Tab Ping" to FloydRemoveTabPing,
-        "Server ID Hider" to FloydServerIdHider,
-        "Profile ID Hider" to FloydProfileIdHider,
-    )
-
-    private fun hiderModule(name: String): Module? = hiderModulesByName[name]
+    // Plain on/off modules the browser lists as bare switches: no popup and no settings page.
+    private val browserSwitchModules: Set<Module> =
+        LegacyHubControls.hiders.mapTo(hashSetOf<Module>()) { it.module } + FloydThirdPersonCrosshair
 
     // Each camera feature is now its own module; map the legacy setting names to the owning module.
     private fun cameraModule(name: String): Module = when (name) {
         "Speed" -> FloydFreecam
         "Distance" -> FloydFreelook
         else -> FloydF5Customizer
-    }
-
-    private fun hiderEnabled(name: String): Boolean = hiderModule(name)?.enabled ?: false
-    private fun toggleHider(name: String) {
-        hiderModule(name)?.let {
-            it.toggle()
-            ModuleManager.saveConfigurations()
-        }
     }
 
     private fun booleanSetting(module: Module, name: String): BooleanSetting? = module.settings[name] as? BooleanSetting
@@ -6503,7 +6430,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.COSMETIC -> "Cosmetic"
         Page.CAPE -> "Cape Config"
         Page.CONE_HAT -> "Cone Hat Config"
-        Page.NICK_HIDER -> "Neck Hider"
+        Page.NICK_HIDER -> "Nick Hider"
         Page.SKIN -> "Skin"
         Page.MOB_ESP -> "Mob ESP Config"
         Page.MOB_ESP_FILTERS -> "Mob ESP Filters"
@@ -6512,12 +6439,13 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         Page.PLAYER_SIZE -> "Player Size"
         Page.NAME_MAPPINGS -> "Name Mappings"
         Page.GUI_STYLE -> "GUI Style"
-        Page.PVP -> "QoL"
+        Page.PVP -> "PvP"
+        Page.PLAYER_ESP -> "Player ESP"
     }
 
     private fun pageParent(page: Page): Page = pageReturnOverrides[page] ?: when (page) {
         Page.MODULE_BROWSER -> Page.HUB
-        Page.HIDERS, Page.MOB_ESP, Page.ANIMATIONS, Page.XRAY -> Page.RENDER
+        Page.HIDERS, Page.MOB_ESP, Page.PLAYER_ESP, Page.ANIMATIONS, Page.XRAY -> Page.RENDER
         Page.MOB_ESP_FILTERS -> Page.MOB_ESP
         Page.SKIN, Page.CAPE, Page.CONE_HAT -> Page.COSMETIC
         Page.PLAYER_SIZE, Page.NAME_MAPPINGS -> Page.NICK_HIDER
@@ -6778,7 +6706,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         PLAYER_SIZE,
         NAME_MAPPINGS,
         GUI_STYLE,
-        PVP
+        PVP,
+        PLAYER_ESP
     }
 
     private enum class RowKind {
@@ -6834,7 +6763,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private data class RenderSliderSpec(val module: Module, val settingName: String, val label: String, val min: Double, val max: Double, val format: (Double) -> String)
     private data class RenderSliderTarget(val spec: RenderSliderSpec, val bounds: Rect)
     private data class RenderHitEntry(val bounds: Rect, val settingName: String, val kind: RenderHitKind)
-    private data class HidersButtonSpec(val settingName: String, val label: String)
     private data class HidersHitEntry(val bounds: Rect, val settingName: String, val kind: HidersHitKind)
     private data class NickHiderHitEntry(val bounds: Rect, val kind: NickHiderHitKind)
     private data class GuiStyleHitEntry(val bounds: Rect, val target: StyleTarget)
@@ -6866,7 +6794,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             LegacyModuleBrowserKind.HIDER_BOOLEAN -> module.enabled
             LegacyModuleBrowserKind.HIDER_NO_ARMOR ->
                 (FloydNoArmor.settings["Target"] as? SelectorSetting)?.value != 0
-            LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN -> module.enabled
             LegacyModuleBrowserKind.RENDER_BOOLEAN ->
                 settingName?.let { FloydWindowModule.settings[it] as? BooleanSetting }?.enabled == true
             LegacyModuleBrowserKind.RENDER_STALK -> FloydMobEsp.stalkEnabled()
@@ -6886,8 +6813,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             LegacyModuleBrowserKind.RENDER_ANIMATIONS -> FloydAnimations.enabled
             LegacyModuleBrowserKind.PLAYER_CAPE -> FloydCape.isActive()
             LegacyModuleBrowserKind.PLAYER_CONE_HAT -> FloydConeHat.isActive()
-            LegacyModuleBrowserKind.PLAYER_NICK_HIDER ->
-                booleanSetting(FloydNickHider, "Enabled")?.enabled == true
+            LegacyModuleBrowserKind.PLAYER_NICK_HIDER -> FloydNickHider.enabled
             LegacyModuleBrowserKind.PLAYER_CUSTOM_SKIN ->
                 booleanSetting(FloydSkin, "Custom Skin")?.enabled == true
             LegacyModuleBrowserKind.PLAYER_SIZE -> FloydPlayerSize.playerSizeActive()
@@ -7058,6 +6984,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         NAV_XRAY,
         RELOAD_XRAY,
         NAV_MOB_ESP,
+        NAV_PLAYER_ESP,
         NAV_HIDERS,
         NAV_ANIMATIONS,
         STALK,
@@ -7132,7 +7059,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         CAMERA_F5,
         HIDER_BOOLEAN,
         HIDER_NO_ARMOR,
-        RENDER_HIDER_BOOLEAN,
         RENDER_BOOLEAN,
         RENDER_STALK,
         RENDER_HUD,
@@ -7148,7 +7074,6 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
 
         val isRenderVirtual: Boolean
             get() = this in setOf(
-                RENDER_HIDER_BOOLEAN,
                 RENDER_BOOLEAN,
                 RENDER_STALK,
                 RENDER_HUD,

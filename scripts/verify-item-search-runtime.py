@@ -30,7 +30,7 @@ def main():
     assert initial["scaffold"]["version"] == expected_version
     assert initial["scaffold"]["minecraftVersion"] == args.target
     assert initial["connected"] and initial["server"]["singleplayer"], "Run only in the offline test world"
-    assert any(c["name"] == "Render" and any(m["name"] == "Item Search" for m in c["modules"]) for c in initial["modules"]["categories"])
+    assert any(c["name"] == "QoL" and any(m["name"] == "Item Search" for m in c["modules"]) for c in initial["modules"]["categories"])
     screenshots = []
     run_stamp = time.strftime("%Y%m%d-%H%M%S")
 
@@ -237,7 +237,7 @@ def main():
     final = request("/state")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(dict(scaffold=final["scaffold"], server=final["server"], itemSearch=final["itemSearch"], katViews=kat_views, purchaseViews=purchase_views, screenshots=screenshots), indent=2), encoding="utf-8")
-    print(f"PASS: Render registration, {all_items['matches']} items, search, paging, tooltip, recipe navigation, inventory typing, toggle; {len(screenshots)} screenshots")
+    print(f"PASS: QoL registration, {all_items['matches']} items, search, paging, tooltip, recipe navigation, inventory typing, toggle; {len(screenshots)} screenshots")
 
 
 if __name__ == "__main__":

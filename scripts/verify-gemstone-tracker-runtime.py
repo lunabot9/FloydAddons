@@ -64,7 +64,7 @@ def main():
     version = next(line.split('=', 1)[1] for line in pathlib.Path('gradle.properties').read_text().splitlines() if line.startswith('mod_version='))
     assert initial['scaffold']['version'] == version
     assert initial['scaffold']['minecraftVersion'] == args.target
-    assert any(c['name'] == 'Render' and any(m['name'] == 'Gemstone Tracker' for m in c['modules']) for c in initial['modules']['categories'])
+    assert any(c['name'] == 'HUD' and any(m['name'] == 'Gemstone Tracker' for m in c['modules']) for c in initial['modules']['categories'])
     if not initial['connected']:
         action('openWorld', world='floyd-mob-esp-test')
         wait(lambda: req('/state')['connected'])
@@ -134,7 +134,7 @@ def main():
     args.output.write_text(json.dumps(dict(scaffold=final['scaffold'], active=active,
         beforeReload=before, afterReload=after, final=state(), screenshots=shots), indent=2))
     action('setModuleEnabled', module='calculator', enabled=calculator_enabled)
-    print('PASS: Render registration, Pristine + rough valuation, no duplicate flawed/sack counting, world reload, quality conversion, idle restart, manual reset, Floyd HUD')
+    print('PASS: HUD registration, Pristine + rough valuation, no duplicate flawed/sack counting, world reload, quality conversion, idle restart, manual reset, Floyd HUD')
 
 
 if __name__ == '__main__':

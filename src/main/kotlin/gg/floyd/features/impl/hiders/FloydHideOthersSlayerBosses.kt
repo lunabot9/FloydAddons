@@ -1,10 +1,11 @@
-package gg.floyd.features.impl.render
+package gg.floyd.features.impl.hiders
 
 import gg.floyd.events.TickEvent
 import gg.floyd.events.WorldEvent
 import gg.floyd.events.core.on
 import gg.floyd.features.Category
 import gg.floyd.features.Module
+import gg.floyd.features.impl.render.SlayerBossOwnership
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand

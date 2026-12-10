@@ -41,8 +41,8 @@ import gg.floyd.features.impl.cosmetic.FloydCape
 import gg.floyd.features.impl.cosmetic.FloydConeHat
 import gg.floyd.features.impl.cosmetic.FloydPlayerModel
 import gg.floyd.features.impl.cosmetic.FloydSharedCosmetics
-import gg.floyd.features.impl.player.FloydNickHider
-import gg.floyd.features.impl.player.FloydPlayerSize
+import gg.floyd.features.impl.hiders.FloydNickHider
+import gg.floyd.features.impl.cosmetic.FloydPlayerSize
 import gg.floyd.features.impl.cosmetic.FloydSkin
 import gg.floyd.features.impl.render.ClickGUIModule
 import gg.floyd.features.impl.render.FloydAnimations
@@ -138,6 +138,53 @@ internal object FloydLocalControlJson {
         if (value.isBlank()) throw IllegalArgumentException("blank_$key")
         return value
     }
+
+    /** A text value that may be empty: `""` is a real value for a text setting (the shipped default of the cape and cone hat image). */
+    fun textValue(body: JsonObject, key: String): String =
+        body[key]?.takeIf { !it.isJsonNull }?.asString ?: throw IllegalArgumentException("missing_$key")
+
+    /**
+     * Writes the config files with [save] when the caller asked for it ("persist": true). A write that fails throws
+     * [ConfigNotSavedException], so the request fails instead of reporting the change as saved.
+     */
+    fun persistIfRequested(body: JsonObject, save: () -> Boolean) {
+        val requested = body["persist"]?.takeIf { !it.isJsonNull }?.asBoolean ?: false
+        if (requested && !save()) throw ConfigNotSavedException()
+    }
+
+    /**
+     * The status and body the bridge answers with when handling a request threw [failure]: the request's own error
+     * for a bad request or a change that was not saved, otherwise only the failure's class name (the log keeps the rest).
+     */
+    fun failureResponse(failure: Throwable): Pair<Int, Map<String, Any?>> = when (failure) {
+        is IllegalArgumentException -> 400 to mapOf("ok" to false, "error" to (failure.message ?: "bad_request"))
+        is ConfigNotSavedException -> 500 to mapOf("ok" to false, "error" to failure.message)
+        else -> 500 to mapOf("ok" to false, "error" to failure.javaClass.simpleName)
+    }
+}
+
+/** A change the caller asked to persist that did not reach the config files; the bridge answers 500 `config_not_saved`. */
+internal class ConfigNotSavedException : IllegalStateException("config_not_saved")
+
+internal object FloydLocalControlPointer {
+    private val pressEvents = setOf("click", "down", "press", "scroll", "wheel")
+
+    /**
+     * Refuses a press or wheel turn at a point off the screen (`point_off_screen`). A mouse makes those only over the
+     * window, so a screen that handled one there would report a click no user could make. The screen runs from 0 up
+     * to, but not including, its width and height: x = width or y = height is past its last pixel.
+     */
+    fun requireOnScreen(event: String, x: Double, y: Double, screenWidth: Int, screenHeight: Int) {
+        if (event in pressEvents && (x < 0.0 || y < 0.0 || x >= screenWidth || y >= screenHeight)) {
+            throw IllegalArgumentException("point_off_screen")
+        }
+    }
+
+    /** The GUI point for a point in window pixels (a screenshot's), scaled by the window's GUI scale. */
+    fun guiPoint(rawX: Double, rawY: Double, windowWidth: Int, windowHeight: Int, guiWidth: Int, guiHeight: Int): Pair<Double, Double> {
+        if (windowWidth == guiWidth && windowHeight == guiHeight) return rawX to rawY
+        return rawX * guiWidth / windowWidth to rawY * guiHeight / windowHeight
+    }
 }
 
 internal object FloydLocalControlWorlds {
@@ -164,7 +211,7 @@ object FloydLocalControl : Module(
     toggled = true,
 ) {
     private val gson = GsonBuilder().serializeNulls().setPrettyPrinting().create()
-    private val settingsPath: Path = FloydAddonsMod.configFile.toPath().resolve("control-bridge.json")
+    private val settingsPath: Path by lazy { FloydAddonsMod.configFile.toPath().resolve("control-bridge.json") }
     private const val maxBodyBytes = 8192
     private val advertisedEndpoints = listOf("/state", "/chat", "/look", "/hotbar", "/key", "/action", "/screen", "/mouse", "/type", "/replace-text", "/screenshot", "/iconcheck", "/entities", "/fontdebug", "/perf")
 
@@ -194,7 +241,10 @@ object FloydLocalControl : Module(
     @JvmStatic
     fun isRunning(): Boolean = server != null
 
-    fun state(): Map<String, Any?> {
+    fun state(): Map<String, Any?> = state(settingsPath)
+
+    /** [state] reporting [settingsPath], so tests can read it without the game directory the real path needs. */
+    internal fun state(settingsPath: Path): Map<String, Any?> {
         val loaded = bridgeSettings
         return mapOf(
             "enabled" to enabled,
@@ -294,11 +344,10 @@ object FloydLocalControl : Module(
                 "/perf" -> requireMethod(exchange, "GET") { handlePerf(exchange) }
                 else -> send(exchange, 404, mapOf("ok" to false, "error" to "not_found"))
             }
-        } catch (e: IllegalArgumentException) {
-            send(exchange, 400, mapOf("ok" to false, "error" to (e.message ?: "bad_request")))
         } catch (t: Throwable) {
-            FloydAddonsMod.logger.warn("Control bridge request failed", t)
-            send(exchange, 500, mapOf("ok" to false, "error" to t.javaClass.simpleName))
+            if (t !is IllegalArgumentException && t !is ConfigNotSavedException) FloydAddonsMod.logger.warn("Control bridge request failed", t)
+            val (status, payload) = FloydLocalControlJson.failureResponse(t)
+            send(exchange, status, payload)
         } finally {
             exchange.close()
         }
@@ -482,7 +531,7 @@ object FloydLocalControl : Module(
             "animations" to FloydAnimations.state(),
             "hiders" to FloydHiders.state(),
             "mobEsp" to FloydMobEsp.state(),
-            "playerEsp" to gg.floyd.features.impl.pvp.FloydPlayerEsp.state(),
+            "playerEsp" to gg.floyd.features.impl.render.FloydPlayerEsp.state(),
             "blockSearch" to gg.floyd.features.impl.render.FloydBlockSearch.state(),
             "sparklingCritterEsp" to FloydSparklingCritterEsp.state(),
             "fellNotification" to FloydFellNotification.state(),
@@ -523,7 +572,7 @@ object FloydLocalControl : Module(
         root["legacyGui"] = LegacyFloydClickGUI.debugState()
         root["oneConfigGui"] = FloydOneConfig.state()
         root["sackTracker"] = gg.floyd.features.impl.render.FloydSackTracker.state()
-        root["hideOthersSlayerBosses"] = gg.floyd.features.impl.render.FloydHideOthersSlayerBosses.state()
+        root["hideOthersSlayerBosses"] = gg.floyd.features.impl.hiders.FloydHideOthersSlayerBosses.state()
         root["slayerBossVisibilityFixture"] = gg.floyd.features.impl.render.SlayerBossVisibilityFixture.state()
         root["sackSupercraft"] = gg.floyd.supercraft.SackSupercraft.state()
         root["sackSupercraftPanel"] = gg.floyd.supercraft.SackSupercraftPanel.state()
@@ -805,7 +854,7 @@ object FloydLocalControl : Module(
                     when (setting) {
                         is BooleanSetting -> setting.value = body["value"]?.takeIf { !it.isJsonNull }?.asBoolean ?: throw IllegalArgumentException("missing_value")
                         is NumberSetting<*> -> setting.setNumericValue(body["value"]?.takeIf { !it.isJsonNull }?.asDouble ?: throw IllegalArgumentException("missing_value"))
-                        is StringSetting -> setting.value = requiredString(body, "value")
+                        is StringSetting -> setting.value = FloydLocalControlJson.textValue(body, "value")
                         is SelectorSetting -> setting.value = body["value"]?.takeIf { !it.isJsonNull }?.asInt ?: throw IllegalArgumentException("missing_value")
                         is ColorSetting -> {
                             val hex = requiredString(body, "value").removePrefix("#")
@@ -815,6 +864,7 @@ object FloydLocalControl : Module(
                         }
                         else -> throw IllegalArgumentException("unsupported_setting_type")
                     }
+                    FloydLocalControlJson.persistIfRequested(body, ModuleManager::saveConfigurations)
                     if (FloydOneConfig.isFloydSettingsScreen()) FloydOneConfig.refreshSettings()
                 }
                 "runSettingAction" -> {
@@ -859,7 +909,7 @@ object FloydLocalControl : Module(
                     checkNotNull(info).setTabListDisplayName(body["text"]?.takeIf { !it.isJsonNull }?.asString?.let(net.minecraft.network.chat.Component::literal))
                 }
                 "fontWorldFixture" -> gg.floyd.utils.font.WorldFontCompatFixture.setEnabled(body["enabled"]?.asBoolean ?: true)
-                "playerEspFixture" -> gg.floyd.features.impl.pvp.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0)
+                "playerEspFixture" -> gg.floyd.features.impl.render.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0)
                 "mobEspVisualFixture" -> gg.floyd.features.impl.render.MobEspVisualFixture.create(body["star"]?.asBoolean ?: false)
                 "slayerBossVisibilityFixture" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.create()
                 "slayerBossVisibilityOwner" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.changeOtherOwner(body["own"]?.asBoolean ?: false)
@@ -881,26 +931,54 @@ object FloydLocalControl : Module(
         send(exchange, 200, mapOf("ok" to true, "action" to action))
     }
 
+    /** The screens `/screen` opens. The legacy GUI verifier enters through [LEGACY_HUB] and [LEGACY_MODULE_BROWSER]. */
+    internal enum class ScreenTarget {
+        FLOYD_SETTINGS, ONECONFIG, CLICK_GUI, LEGACY_HUB, LEGACY_MODULE_BROWSER, HUD_EDITOR, CHAT, CALCULATOR,
+        PAUSE, INVENTORY, OPTIONS, MULTIPLAYER, SINGLEPLAYER, CLOSE
+    }
+
+    /** The `/screen` name accepted for each [ScreenTarget]; null for an unknown name. */
+    internal fun screenTarget(name: String): ScreenTarget? = when (name) {
+        // Same aliases as the /fa command: these open the primary settings screen, not the legacy hub.
+        "floyd", "floydaddons", "legacy", "legacygui", "oldgui" -> ScreenTarget.FLOYD_SETTINGS
+        "legacyhub" -> ScreenTarget.LEGACY_HUB
+        "legacybrowser" -> ScreenTarget.LEGACY_MODULE_BROWSER
+        "oneconfig" -> ScreenTarget.ONECONFIG
+        "v2", "clickgui", "xrayEditor", "xrayBlocks", "mobEspEditor", "mobEspFilters" -> ScreenTarget.CLICK_GUI
+        "hud", "edithud" -> ScreenTarget.HUD_EDITOR
+        "chat" -> ScreenTarget.CHAT
+        "calculator", "calc" -> ScreenTarget.CALCULATOR
+        "pause", "pausemenu", "gamemenu" -> ScreenTarget.PAUSE
+        "inventory" -> ScreenTarget.INVENTORY
+        "options", "settings" -> ScreenTarget.OPTIONS
+        "multiplayer", "servers" -> ScreenTarget.MULTIPLAYER
+        "singleplayer", "worlds" -> ScreenTarget.SINGLEPLAYER
+        "close", "none" -> ScreenTarget.CLOSE
+        else -> null
+    }
+
     private fun handleScreen(exchange: HttpExchange) {
         val screen = requiredString(readJson(exchange), "screen")
+        val target = screenTarget(screen) ?: throw IllegalArgumentException("unknown_screen")
         callClient {
-            when (screen) {
-                "floyd", "floydaddons", "legacy", "legacygui", "oldgui" -> FloydOneConfig.open()
-                "oneconfig" -> org.polyfrost.oneconfig.api.ui.v1.OneConfigUI.open()
-                "v2", "clickgui", "xrayEditor", "xrayBlocks", "mobEspEditor", "mobEspFilters" -> mc.setScreen(ClickGUI)
-                "hud", "edithud" -> mc.setScreen(HudManager)
-                "chat" -> mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("", false))
-                "calculator", "calc" -> FloydCalculator.toggleVisibility()
-                "pause", "pausemenu", "gamemenu" -> mc.setScreen(net.minecraft.client.gui.screens.PauseScreen(true))
-                "inventory" -> mc.setScreen(net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player ?: throw IllegalArgumentException("not_connected")))
-                "options", "settings" -> {
+            when (target) {
+                ScreenTarget.FLOYD_SETTINGS -> FloydOneConfig.open()
+                ScreenTarget.LEGACY_HUB -> mc.setScreen(LegacyFloydClickGUI.openHub())
+                ScreenTarget.LEGACY_MODULE_BROWSER -> mc.setScreen(LegacyFloydClickGUI.openModuleBrowser())
+                ScreenTarget.ONECONFIG -> org.polyfrost.oneconfig.api.ui.v1.OneConfigUI.open()
+                ScreenTarget.CLICK_GUI -> mc.setScreen(ClickGUI)
+                ScreenTarget.HUD_EDITOR -> mc.setScreen(HudManager)
+                ScreenTarget.CHAT -> mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("", false))
+                ScreenTarget.CALCULATOR -> FloydCalculator.toggleVisibility()
+                ScreenTarget.PAUSE -> mc.setScreen(net.minecraft.client.gui.screens.PauseScreen(true))
+                ScreenTarget.INVENTORY -> mc.setScreen(net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player ?: throw IllegalArgumentException("not_connected")))
+                ScreenTarget.OPTIONS -> {
                     val parent = mc.screen ?: net.minecraft.client.gui.screens.PauseScreen(true)
                     mc.setScreen(FloydOptionsScreen(parent))
                 }
-                "multiplayer", "servers" -> mc.setScreen(FloydJoinMultiplayerScreen(mc.screen ?: TitleScreen()))
-                "singleplayer", "worlds" -> mc.setScreen(FloydSelectWorldScreen(mc.screen ?: TitleScreen()))
-                "close", "none" -> mc.setScreen(null)
-                else -> throw IllegalArgumentException("unknown_screen")
+                ScreenTarget.MULTIPLAYER -> mc.setScreen(FloydJoinMultiplayerScreen(mc.screen ?: TitleScreen()))
+                ScreenTarget.SINGLEPLAYER -> mc.setScreen(FloydSelectWorldScreen(mc.screen ?: TitleScreen()))
+                ScreenTarget.CLOSE -> mc.setScreen(null)
             }
         }
         send(exchange, 200, mapOf("ok" to true, "screen" to screen))
@@ -919,6 +997,7 @@ object FloydLocalControl : Module(
         val dragY = number(body, "deltaY")?.toDouble() ?: 0.0
         val result = callClient {
             val currentScreen = mc.screen ?: throw IllegalArgumentException("no_screen")
+            FloydLocalControlPointer.requireOnScreen(event, x, y, mc.window.guiScaledWidth, mc.window.guiScaledHeight)
             val modifiers = if (body["shift"]?.asBoolean == true) GLFW.GLFW_MOD_SHIFT else 0
             val click = MouseButtonEvent(x, y, MouseButtonInfo(button, modifiers))
             val handled = when (event) {
@@ -976,8 +1055,7 @@ object FloydLocalControl : Module(
         }
 
         val window = mc.window
-        if (window.width == window.guiScaledWidth && window.height == window.guiScaledHeight) return rawX to rawY
-        return rawX * window.guiScaledWidth / window.width to rawY * window.guiScaledHeight / window.height
+        return FloydLocalControlPointer.guiPoint(rawX, rawY, window.width, window.height, window.guiScaledWidth, window.guiScaledHeight)
     }
 
     private fun handleType(exchange: HttpExchange) {

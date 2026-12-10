@@ -124,7 +124,7 @@ Auth, three equivalent forms: `Authorization: Bearer <token>` header,
 - `POST /look {yaw,pitch | deltaYaw,deltaPitch}` · `POST /hotbar {slot}`
 - `POST /key {key:forward|back|left|right|jump|sneak|sprint|attack|use|tab, pressed|durationMs}`
 - `POST /screen {screen:"clickgui"|"legacy"|"hud"|"pause"|"options"|"close"}` (`pause`/`options` open the vanilla in-game Game Menu / Options — the only way to drive in-game menu screens, since ESC is not a `/key` keybind)
-- `POST /mouse {event:move|click|down|up|drag|scroll, x,y,...}` — **default coord space = raw screenshot px** (auto-converted); pass `coordinateSpace:"gui"` for gui-scaled coords (= screenshot px ÷ `local:devicePixelRatio`)
+- `POST /mouse {event:move|click|down|up|drag|scroll, x,y,...}` — **default coord space = raw screenshot px** (auto-converted); pass `coordinateSpace:"gui"` for gui-scaled coords (= screenshot px ÷ `local:devicePixelRatio`); a click, press or wheel turn off the screen is refused with 400 `point_off_screen`
 - `POST /type {text, clear?, submit?}` · `POST /replace-text {...}`
 - `POST /screenshot {fileName}` — must end `.png`, no path separators/`..`; saved to `<gameDir>/screenshots/<fileName>`; response includes the absolute `path` (never compute it yourself); 5 s timeout → `screenshot_timeout`
 - `POST /action {action:...}`: `attack/use/swing/jump/sneak/sprint {durationMs}`, `connect {address}` (don't re-issue while connected — disconnect first and confirm via state polling), `disconnect`, `openWorld {world}` (existing saves only), `setSetting {module,setting,value}` (Bool/Number), `setModuleEnabled {module,enabled}`, `camera {type}`, `fullscreen {enabled}`, `closeScreen`, `reloadConfig`, `reloadResources`

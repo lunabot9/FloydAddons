@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.player
+package gg.floyd.features.impl.hiders
 
 import java.util.Locale
 import java.util.regex.Pattern

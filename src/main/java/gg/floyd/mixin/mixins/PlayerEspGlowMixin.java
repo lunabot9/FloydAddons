@@ -1,6 +1,6 @@
 package gg.floyd.mixin.mixins;
 
-import gg.floyd.features.impl.pvp.FloydPlayerEsp;
+import gg.floyd.features.impl.render.FloydPlayerEsp;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;

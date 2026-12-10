@@ -33,7 +33,7 @@ import kotlin.math.ceil
  */
 object FloydDayTrackerModule : Module(
     name = "Day Tracker",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Displays the current server day in a movable Floyd HUD.",
     toggled = false,
 ) {

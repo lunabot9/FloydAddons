@@ -18,7 +18,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import org.lwjgl.glfw.GLFW
 import java.lang.ref.WeakReference
 
-object FloydItemSearch : Module("Item Search", category = Category.RENDER,
+object FloydItemSearch : Module("Item Search", category = Category.QOL,
     description = "Search all SkyBlock items without REI. Inventory sidebar, lore tooltips and crafting recipes. /fa items opens the browser.") {
     private val inventoryPanel by BooleanSetting("Inventory Panel", true, desc = "Show the item browser at the right edge of the screen in inventories and chests. Ctrl+F focuses search.")
     private val openKey by KeybindSetting("Open Browser", GLFW.GLFW_KEY_UNKNOWN, desc = "Open the standalone SkyBlock item browser.").onPress { openBrowser() }

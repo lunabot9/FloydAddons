@@ -9,80 +9,22 @@ import gg.floyd.clickgui.settings.impl.HUDSetting
 import gg.floyd.clickgui.settings.impl.KeybindSetting
 import gg.floyd.config.FloydSidecarConfig
 import gg.floyd.config.ModuleConfig
+import gg.floyd.config.saveConfigFiles
 import gg.floyd.events.InputEvent
 import gg.floyd.events.core.on
 import gg.floyd.utils.perf.FloydPerf
 import gg.floyd.features.ModuleManager.configs
 import gg.floyd.features.impl.camera.FloydCamera
-import gg.floyd.features.impl.camera.FloydFreecam
-import gg.floyd.features.impl.camera.FloydFreelook
-import gg.floyd.features.impl.camera.FloydF5Customizer
-import gg.floyd.features.impl.cosmetic.FloydCape
-import gg.floyd.features.impl.render.FloydChinaHat
-import gg.floyd.features.impl.cosmetic.FloydConeHat
-import gg.floyd.features.impl.cosmetic.FloydPlayerModel
-import gg.floyd.features.impl.cosmetic.FloydSharedCosmetics
-import gg.floyd.features.impl.hiders.FloydNoHurtCamera
-import gg.floyd.features.impl.hiders.FloydRemoveFireOverlay
-import gg.floyd.features.impl.hiders.FloydDisableHungerBar
-import gg.floyd.features.impl.hiders.FloydHidePotionEffects
-import gg.floyd.features.impl.hiders.FloydThirdPersonCrosshair
-import gg.floyd.features.impl.hiders.FloydHideEntityFire
-import gg.floyd.features.impl.hiders.FloydDisableArrows
-import gg.floyd.features.impl.hiders.FloydRemoveFallingBlocks
-import gg.floyd.features.impl.hiders.FloydRemoveExplosionParticles
-import gg.floyd.features.impl.hiders.FloydRemoveTabPing
-import gg.floyd.features.impl.hiders.FloydServerIdHider
-import gg.floyd.features.impl.hiders.FloydProfileIdHider
-import gg.floyd.features.impl.hiders.FloydHideWatchdogMessages
-import gg.floyd.features.impl.hiders.FloydModHider
-import gg.floyd.features.impl.hiders.FloydNoArmor
-import gg.floyd.features.impl.misc.FloydFocusLossPrevention
-import gg.floyd.features.impl.misc.FloydSpoofClientBrand
-import gg.floyd.features.impl.misc.FloydCustomMainMenu
-import gg.floyd.features.impl.misc.FloydTaskbarIconModule
-import gg.floyd.features.impl.misc.FloydUpdateCheckerModule
-import gg.floyd.features.impl.misc.FloydWindowModule
 import gg.floyd.features.impl.misc.FloydDiscordPresence
 import gg.floyd.features.impl.misc.FloydCompatibility
-import gg.floyd.features.impl.misc.FloydCalculator
 import gg.floyd.features.impl.misc.FloydLocalControl
-import gg.floyd.features.impl.player.FloydNickHider
-import gg.floyd.features.impl.player.FloydPlayerSize
-import gg.floyd.features.impl.pvp.FloydAutoTotem
-import gg.floyd.features.impl.pvp.FloydAutoExperiments
-import gg.floyd.features.impl.pvp.FloydAutoClicker
-import gg.floyd.features.impl.pvp.FloydLoadoutSwapper
-import gg.floyd.features.impl.pvp.FloydPlayerEsp
-import gg.floyd.features.impl.cosmetic.FloydSkin
-import gg.floyd.features.impl.render.FloydBlockSearch
-import gg.floyd.features.impl.render.FloydItemSearch
-import gg.floyd.features.impl.render.FloydCustomScoreboard
-import gg.floyd.features.impl.render.FloydCustomSky
-import gg.floyd.features.impl.render.FloydUiTheme
+import gg.floyd.features.impl.render.FloydPlayerEsp
 import gg.floyd.features.impl.render.FloydCrosshairChanger
 import gg.floyd.features.impl.render.FloydDarkMode
-import gg.floyd.features.impl.render.FloydMiningAbilityNotification
-import gg.floyd.features.impl.render.FloydFellNotification
 import gg.floyd.features.impl.render.FloydNotifier
-import gg.floyd.features.impl.render.FloydFont
-import gg.floyd.features.impl.render.FloydFloorDropEsp
-import gg.floyd.features.impl.render.FloydHubMap
-import gg.floyd.features.impl.render.FloydTimeChanger
-import gg.floyd.features.impl.render.FloydHud
-import gg.floyd.features.impl.render.FloydInventoryHud
-import gg.floyd.features.impl.render.FloydSackTracker
-import gg.floyd.features.impl.render.FloydDayTrackerModule
 import gg.floyd.features.impl.render.FloydMobEsp
-import gg.floyd.features.impl.render.FloydMusicOverlay
-import gg.floyd.features.impl.render.FloydSkyBlockPackDisabler
-import gg.floyd.features.impl.render.FloydSkyBlockLevel7Guide
-import gg.floyd.features.impl.render.FloydSparklingCritterEsp
 import gg.floyd.features.impl.render.ClickGUIModule
 import gg.floyd.features.impl.render.LegacyClickGUIModule
-import gg.floyd.features.impl.render.FloydAnimations
-import gg.floyd.features.impl.render.FloydPanelStyle
-import gg.floyd.features.impl.render.FloydXray
 import gg.floyd.keybind.KeybindSync
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry
 import net.fabricmc.fabric.api.client.rendering.v1.hud.VanillaHudElements
@@ -121,27 +63,9 @@ object ModuleManager {
     private val HUD_LAYER: Identifier = fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "floydaddons_hud")
 
     init {
-        registerModules(config = ModuleConfig(file = File(FloydAddonsMod.configFile, "floydaddons-config.json")),
-            ClickGUIModule, LegacyClickGUIModule,
-            gg.floyd.supercraft.SackSupercraft,
-            FloydSackTracker,
-            gg.floyd.features.impl.render.FloydGemstoneTracker,
-            gg.floyd.features.impl.render.FloydHideOthersSlayerBosses,
-
-            // FloydAddons feature groups.
-            gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger, FloydChinaHat,
-            // Hiders (each feature is its own module).
-            FloydNoHurtCamera, FloydRemoveFireOverlay, FloydDisableHungerBar, FloydHidePotionEffects, FloydThirdPersonCrosshair,
-            FloydHideEntityFire, FloydDisableArrows, FloydRemoveFallingBlocks, FloydRemoveExplosionParticles, FloydRemoveTabPing,
-            FloydServerIdHider, FloydProfileIdHider, FloydHideWatchdogMessages, FloydModHider, FloydNoArmor,
-            FloydNickHider, FloydPlayerSize,
-            // Camera (each feature is its own module).
-            FloydFreecam, FloydFreelook, FloydF5Customizer,
-            FloydSkin, FloydCape, FloydConeHat, FloydPlayerModel, FloydSharedCosmetics,
-            FloydLoadoutSwapper, FloydAutoTotem, FloydAutoExperiments, FloydPlayerEsp, FloydAutoClicker,
-            FloydDiscordPresence, FloydLocalControl, FloydCalculator, FloydItemSearch,
-            // Misc compatibility (each feature is its own module).
-            FloydSpoofClientBrand, FloydCustomMainMenu, FloydTaskbarIconModule, FloydUpdateCheckerModule, FloydWindowModule, FloydFocusLossPrevention,
+        registerModules(
+            config = ModuleConfig(file = File(FloydAddonsMod.configFile, "floydaddons-config.json")),
+            *ModuleCatalog.modules.toTypedArray(),
         )
 
         // hashmap, but would need to keep track when setting values change
@@ -216,21 +140,21 @@ object ModuleManager {
     }
 
     /**
-     * Saves all [configs] to disk, from the respective modules.
+     * Saves all [configs] and the sidecar files to disk, from the respective modules. Returns whether every file was
+     * written.
      */
-    fun saveConfigurations() {
-        for (config in configs) {
-            config.save()
-        }
-        FloydSidecarConfig.saveSidecars()
-    }
+    fun saveConfigurations(): Boolean = saveConfigFiles(configs, FloydSidecarConfig::saveSidecars)
 
     /** Compatibility experiments now ship live; preserve the user's saved toggle state. */
     private fun normalizeDisabledCompatFeatures() = Unit
 
+    /** Categories with at least one module the GUIs list, in [Category] declaration order. */
+    fun activeCategories(): List<Category> = Category.active(modules.values)
+
     fun state(): Map<String, Any?> = mapOf(
         "moduleCount" to modules.size,
         "categoryCount" to Category.categories.size,
+        "activeCategories" to activeCategories().map { it.name },
         "configCount" to configs.size,
         "configs" to configs.map { it.state() },
         "categories" to Category.categories.values.map { category ->
@@ -242,6 +166,7 @@ object ModuleManager {
                     mapOf(
                         "name" to module.name,
                         "enabled" to module.enabled,
+                        "visibleInGui" to module.visibleInGui,
                         "settingCount" to module.settings.size
                     )
                 }

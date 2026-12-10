@@ -8,7 +8,7 @@ import gg.floyd.features.Module
 
 object FloydHud : Module(
     name = "HUD",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Floyd movable HUD editor entry point.",
     toggled = true,
 ) {

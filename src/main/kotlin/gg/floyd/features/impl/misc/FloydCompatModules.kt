@@ -24,14 +24,14 @@ import net.minecraft.client.gui.screens.TitleScreen
  */
 object FloydSpoofClientBrand : Module(
     name = "Spoof Client Brand",
-    category = Category.MISC,
+    category = Category.HIDERS,
     description = "Reports the vanilla client brand.",
     toggled = true,
 )
 
 object FloydCustomMainMenu : Module(
     name = "Custom Main Menu",
-    category = Category.MISC,
+    category = Category.THEME,
     description = "Replaces the vanilla title flow with Floyd's animated custom main menu.",
     toggled = true,
 ) {

@@ -40,7 +40,7 @@ import java.nio.file.Path
 @AlwaysActive
 object FloydFont : Module(
     name = "Font",
-    category = Category.RENDER,
+    category = Category.THEME,
     description = "Choose font presets or custom .ttf files. Scoreboard and inventory HUD always use the custom font.",
     toggled = false,
 ) {

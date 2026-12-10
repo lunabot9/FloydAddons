@@ -36,7 +36,7 @@ import kotlin.math.max
  */
 object FloydSkyBlockLevel7Guide : Module(
     name = "SkyBlock LVL 7 Guide",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Gives exact manual instructions and passively advances the 119-step fresh-profile SkyBlock Level 7 route.",
     toggled = false,
 ) {

@@ -9,18 +9,23 @@ import gg.floyd.FloydAddonsMod
 import gg.floyd.clickgui.settings.Saving
 import gg.floyd.features.Category
 import gg.floyd.features.Module
-import gg.floyd.features.ModuleManager
+import gg.floyd.features.ModuleCatalog
 import gg.floyd.features.impl.render.ClickGUIModule
-import gg.floyd.features.impl.player.FloydNickHider
+import gg.floyd.features.impl.hiders.FloydNickHider
 import gg.floyd.features.impl.render.FloydMobEsp
 import gg.floyd.features.impl.render.FloydXray
 import gg.floyd.utils.Color
+import org.apache.logging.log4j.LogManager
+import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.nio.file.Path
 
 object FloydSidecarConfig {
     private val gson = GsonBuilder().setPrettyPrinting().create()
+
+    // Resolved directly (not via FloydAddonsMod.logger), as ModuleConfig does, so saving stays unit-testable.
+    private val logger = LogManager.getLogger("FloydAddons")
     private var activePaths: SidecarPaths? = null
 
     private val stringMapType = object : TypeToken<Map<String, String>>() {}.type
@@ -74,29 +79,53 @@ object FloydSidecarConfig {
         )
     }
 
-    fun saveSidecars() {
-        Files.createDirectories(paths().configDir)
+    /**
+     * Writes the sidecar files. Returns whether all of them were written: a file that cannot be written is logged,
+     * and the others are still written.
+     */
+    fun saveSidecars(): Boolean {
+        val paths = paths()
+        try {
+            Files.createDirectories(paths.configDir)
+        } catch (e: IOException) {
+            logger.error("Error creating the sidecar config folder.", e)
+            return false
+        }
+        var saved = true
         val nameMappings = FloydNickHider.nameMappings
-        if (preserveFreshNameTemplate && nameMappings.isEmpty() && Files.isRegularFile(paths().namesPath)) {
+        if (preserveFreshNameTemplate && nameMappings.isEmpty() && Files.isRegularFile(paths.namesPath)) {
             preserveFreshNameTemplate = false
         } else {
-            Files.writeString(paths().namesPath, gson.toJson(nameMappings), StandardCharsets.UTF_8)
+            saved = writeSidecar(paths.namesPath, nameMappings) && saved
         }
-        Files.writeString(paths().xrayOpaquePath, gson.toJson(FloydXray.opaqueBlockIds().toList()), StandardCharsets.UTF_8)
+        saved = writeSidecar(paths.xrayOpaquePath, FloydXray.opaqueBlockIds().toList()) && saved
         val mobEspEntries = FloydMobEsp.sidecarEntries()
-        if (preserveFreshMobEspTemplate && mobEspEntries.isEmpty() && Files.isRegularFile(paths().mobEspPath)) {
+        if (preserveFreshMobEspTemplate && mobEspEntries.isEmpty() && Files.isRegularFile(paths.mobEspPath)) {
             preserveFreshMobEspTemplate = false
         } else {
-            Files.writeString(paths().mobEspPath, gson.toJson(mobEspEntries), StandardCharsets.UTF_8)
+            saved = writeSidecar(paths.mobEspPath, mobEspEntries) && saved
         }
+        return saved
+    }
+
+    private fun writeSidecar(path: Path, value: Any): Boolean = try {
+        Files.writeString(path, gson.toJson(value), StandardCharsets.UTF_8)
+        true
+    } catch (e: IOException) {
+        logger.error("Error saving sidecar config {}.", path.fileName, e)
+        false
     }
 
     private fun loadNameMappings() {
         if (!Files.isRegularFile(paths().namesPath)) {
             Files.createDirectories(paths().configDir)
-            Files.writeString(paths().namesPath, gson.toJson(nameMappingsTemplate()), StandardCharsets.UTF_8)
-            preserveFreshNameTemplate = true
-            FloydNickHider.clearNameMappings()
+            // A saved main config already restored the user's mappings (an upgrade from a build that
+            // kept them there), even when that is an empty map: the new sidecar keeps exactly those.
+            // Only a fresh install, with no main config yet, gets the example mapping.
+            val fresh = !mainConfigSaved()
+            val mappings = if (fresh) nameMappingsTemplate() else LinkedHashMap(FloydNickHider.nameMappings)
+            Files.writeString(paths().namesPath, gson.toJson(mappings), StandardCharsets.UTF_8)
+            preserveFreshNameTemplate = fresh
             return
         }
         FloydNickHider.clearNameMappings()
@@ -136,18 +165,21 @@ object FloydSidecarConfig {
         mapOf("mob" to "minecraft:ghast")
     )
 
+    private fun mainConfigSaved(): Boolean =
+        Files.isRegularFile(paths().floydMainPath) && Files.size(paths().floydMainPath) > 0L
+
     private fun loadLegacyMainConfigIfFresh() {
         if (!Files.isRegularFile(paths().legacyMainPath)) return
-        if (Files.isRegularFile(paths().floydMainPath) && Files.size(paths().floydMainPath) > 0L) return
+        if (mainConfigSaved()) return
         val data = readJson<JsonObject>(paths().legacyMainPath, JsonObject::class.java) ?: return
 
         setModuleEnabled("Animations", data.bool("animEnabled"))
         setModuleEnabled("Mob ESP", data.bool("mobEspEnabled"))
 
-        setModuleEnabled("Neck Hider", data.bool("nickHiderEnabled"))
-        set("Neck Hider", "Default Nick", data.nonEmptyStringPrimitive("nickname"))
-        set("Hiders", "Server ID Hider", data.primitive("serverIdHiderEnabled"))
-        set("Hiders", "Profile ID Hider", data.boolOrDefault("profileIdHiderEnabled", true))
+        setModuleEnabled("Nick Hider", data.bool("nickHiderEnabled"))
+        set("Nick Hider", "Default Nick", data.nonEmptyStringPrimitive("nickname"))
+        setModuleEnabled("Server ID Hider", data.bool("serverIdHiderEnabled"))
+        setModuleEnabled("Profile ID Hider", data.bool("profileIdHiderEnabled") ?: true)
 
         set("Custom Skin", "Custom Skin", data.boolOrDefault("skinCustomEnabled", true))
         set("Custom Skin", "Self", data.primitive("skinSelfEnabled"))
@@ -172,17 +204,18 @@ object FloydSidecarConfig {
 
         set("X-Ray", "Opacity", data.positivePrimitive("xrayOpacity"))
 
-        set("Hiders", "No Hurt Camera", data.primitive("hiderNoHurtCamera"))
-        set("Hiders", "Remove Fire Overlay", data.primitive("hiderRemoveFireOverlay"))
-        set("Hiders", "Disable Hunger Bar", data.primitive("hiderDisableHungerBar"))
-        set("Hiders", "Hide Potion Effects", data.primitive("hiderHidePotionEffects"))
-        set("Hiders", "3rd Person Crosshair", data.primitive("hiderThirdPersonCrosshair"))
-        set("Hiders", "Hide Entity Fire", data.primitive("hiderHideEntityFire"))
-        set("Hiders", "Disable Arrows", data.primitive("hiderDisableAttachedArrows"))
-        set("Hiders", "Remove Falling Blocks", data.primitive("hiderRemoveFallingBlocks"))
-        set("Hiders", "No Explosion Particles", data.primitive("hiderRemoveExplosionParticles"))
-        set("Hiders", "Remove Tab Ping", data.primitive("hiderRemoveTabPing"))
-        set("Hiders", "Target", data.string("hiderNoArmorMode")?.let(::noArmorMode)?.let(::JsonPrimitive))
+        // Each hider was a switch on one Hiders module when this file was written; they are modules now.
+        setModuleEnabled("No Hurt Camera", data.bool("hiderNoHurtCamera"))
+        setModuleEnabled("Remove Fire Overlay", data.bool("hiderRemoveFireOverlay"))
+        setModuleEnabled("Disable Hunger Bar", data.bool("hiderDisableHungerBar"))
+        setModuleEnabled("Hide Potion Effects", data.bool("hiderHidePotionEffects"))
+        setModuleEnabled("3rd Person Crosshair", data.bool("hiderThirdPersonCrosshair"))
+        setModuleEnabled("Hide Entity Fire", data.bool("hiderHideEntityFire"))
+        setModuleEnabled("Disable Arrows", data.bool("hiderDisableAttachedArrows"))
+        setModuleEnabled("Remove Falling Blocks", data.bool("hiderRemoveFallingBlocks"))
+        setModuleEnabled("No Explosion Particles", data.bool("hiderRemoveExplosionParticles"))
+        setModuleEnabled("Remove Tab Ping", data.bool("hiderRemoveTabPing"))
+        set("No Armor", "Target", data.string("hiderNoArmorMode")?.let(::noArmorMode)?.let(::JsonPrimitive))
 
         set("Freecam", "Speed", data.positivePrimitive("freecamSpeed"))
         set("Freelook", "Distance", data.positivePrimitive("freelookDistance"))
@@ -230,16 +263,18 @@ object FloydSidecarConfig {
     }
 
     private fun setModuleEnabled(moduleName: String, enabled: Boolean?) {
-        if (enabled == null) return
-        val module = ModuleManager.modules[moduleName.lowercase()] ?: return
-        if (module.enabled != enabled) module.toggle(notify = false)
+        val module = registeredModule(moduleName)
+        if (enabled != null && module.enabled != enabled) module.toggle(notify = false)
     }
 
     private fun set(moduleName: String, settingName: String, value: JsonElement?) {
+        val module = registeredModule(moduleName)
         if (value == null || value.isJsonNull) return
-        val module = ModuleManager.modules[moduleName.lowercase()] ?: return
         module.set(settingName, value)
     }
+
+    /** Import targets must be registered modules: a stale name would silently drop the user's value. */
+    private fun registeredModule(name: String): Module = ModuleCatalog.modules.first { it.name == name }
 
     private fun Module.set(settingName: String, value: JsonElement) {
         runCatching {
@@ -287,7 +322,6 @@ object FloydSidecarConfig {
         val legacyNames = mapOf(
             "RENDER" to Category.RENDER.name,
             "HIDERS" to Category.HIDERS.name,
-            "PLAYER" to Category.PLAYER.name,
             "CAMERA" to Category.CAMERA.name,
         )
         for ((legacyName, categoryName) in legacyNames) {

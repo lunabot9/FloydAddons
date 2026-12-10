@@ -60,7 +60,7 @@ object FloydSettingsModelPreviews {
         "mobEspPreviewColor" to gg.floyd.features.impl.render.FloydMobEsp.previewColor(),
         "espBlits" to espBlits,
         "espTextureSize" to espTextureSize,
-        "espColor" to gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor(),
+        "espColor" to gg.floyd.features.impl.render.FloydPlayerEsp.outlineColor(),
         "espColorPicker" to FloydEspColorVisualizer.state(),
         "bounds" to previews.values.map { mapOf("kind" to it.kind, "id" to it.id, "x" to it.bounds.left, "y" to it.bounds.top, "w" to it.bounds.width, "h" to it.bounds.height) })
     fun close() {
@@ -89,16 +89,16 @@ object FloydSettingsModelPreviews {
                 val texture = (this as gg.floyd.mixin.accessors.PictureInPictureTextureAccessor).`floydaddons$getTextureView`() ?: return
                 espBlits++
                 espTextureSize = "${texture.texture().getWidth(0)}x${texture.texture().getHeight(0)}"
-                val pipeline = when (gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineEffect()) {
+                val pipeline = when (gg.floyd.features.impl.render.FloydPlayerEsp.outlineEffect()) {
                     "player_outline_crisp" -> gg.floyd.utils.render.CustomRenderPipelines.ESP_PREVIEW_CRISP
-                    "player_outline_glow" -> gg.floyd.utils.render.CustomRenderPipelines.espPreviewGlow(gg.floyd.features.impl.pvp.FloydPlayerEsp.glowStrength())
+                    "player_outline_glow" -> gg.floyd.utils.render.CustomRenderPipelines.espPreviewGlow(gg.floyd.features.impl.render.FloydPlayerEsp.glowStrength())
                     else -> gg.floyd.utils.render.CustomRenderPipelines.ESP_PREVIEW_SOFT
                 }
                 gui.addBlitToCurrentLayer(net.minecraft.client.renderer.state.gui.BlitRenderState(
                     pipeline, net.minecraft.client.gui.render.TextureSetup.singleTexture(texture,
                         com.mojang.blaze3d.systems.RenderSystem.getSamplerCache().getRepeat(com.mojang.blaze3d.textures.FilterMode.LINEAR)),
                     state.pose(), state.x0(), state.y0(), state.x1(), state.y1(), 0f, 1f, 1f, 0f,
-                    (if (renderingMobEsp) gg.floyd.features.impl.render.FloydMobEsp.previewColor() else gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor()), state.scissorArea(), null
+                    (if (renderingMobEsp) gg.floyd.features.impl.render.FloydMobEsp.previewColor() else gg.floyd.features.impl.render.FloydPlayerEsp.outlineColor()), state.scissorArea(), null
                 ))
             }
         }

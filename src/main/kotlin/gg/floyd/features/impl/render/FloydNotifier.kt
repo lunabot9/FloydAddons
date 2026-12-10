@@ -16,7 +16,7 @@ import kotlin.math.roundToInt
 /** Floyd-only module toggle toasts; does not replace or change the existing chat notification option. */
 object FloydNotifier : Module(
     name = "Notifier",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Shows animated module toggle notifications in the bottom-right corner.",
     toggled = true,
 ) {

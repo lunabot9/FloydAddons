@@ -1,0 +1,127 @@
+{
+  "localControlReadyFlags": ["enabled", "shouldRun", "running", "settingsEnabled"],
+  "categories": [
+    {
+      "name": "Render",
+      "modules": [
+        {"name": "X-Ray", "visibleInGui": true},
+        {"name": "Mob ESP", "visibleInGui": true},
+        {"name": "Sparkling Critter ESP", "visibleInGui": true},
+        {"name": "Floor Drop ESP", "visibleInGui": true},
+        {"name": "Player ESP", "visibleInGui": true},
+        {"name": "Block Search", "visibleInGui": true},
+        {"name": "Custom Sky", "visibleInGui": true},
+        {"name": "Time Changer", "visibleInGui": true},
+        {"name": "Dark Mode", "visibleInGui": true},
+        {"name": "Animations", "visibleInGui": true},
+        {"name": "Crosshair Changer", "visibleInGui": true},
+        {"name": "3rd Person Crosshair", "visibleInGui": true},
+        {"name": "Custom Hub Map", "visibleInGui": true},
+        {"name": "SkyBlock Pack Disabler", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "HUD",
+      "modules": [
+        {"name": "HUD", "visibleInGui": true},
+        {"name": "Inventory HUD", "visibleInGui": true},
+        {"name": "Custom Scoreboard", "visibleInGui": true},
+        {"name": "Day Tracker", "visibleInGui": true},
+        {"name": "Music Overlay", "visibleInGui": true},
+        {"name": "Notifier", "visibleInGui": true},
+        {"name": "Fell Notification", "visibleInGui": true},
+        {"name": "Mining Ability Ready", "visibleInGui": true},
+        {"name": "Sack Tracker", "visibleInGui": true},
+        {"name": "Gemstone Tracker", "visibleInGui": true},
+        {"name": "SkyBlock LVL 7 Guide", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Theme",
+      "modules": [
+        {"name": "UI Theme", "visibleInGui": false},
+        {"name": "Panel Style", "visibleInGui": true},
+        {"name": "Font", "visibleInGui": true},
+        {"name": "Click GUI", "visibleInGui": true},
+        {"name": "Floyd GUI", "visibleInGui": false},
+        {"name": "Custom Main Menu", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Hiders",
+      "modules": [
+        {"name": "No Hurt Camera", "visibleInGui": true},
+        {"name": "Remove Fire Overlay", "visibleInGui": true},
+        {"name": "Disable Hunger Bar", "visibleInGui": true},
+        {"name": "Hide Potion Effects", "visibleInGui": true},
+        {"name": "Hide Entity Fire", "visibleInGui": true},
+        {"name": "Disable Arrows", "visibleInGui": true},
+        {"name": "Remove Falling Blocks", "visibleInGui": true},
+        {"name": "No Explosion Particles", "visibleInGui": true},
+        {"name": "Remove Tab Ping", "visibleInGui": true},
+        {"name": "No Armor", "visibleInGui": true},
+        {"name": "Hide Others Slayer Bosses", "visibleInGui": true},
+        {"name": "Server ID Hider", "visibleInGui": true},
+        {"name": "Profile ID Hider", "visibleInGui": true},
+        {"name": "Nick Hider", "visibleInGui": true},
+        {"name": "Spoof Client Brand", "visibleInGui": true},
+        {"name": "Mod Hider", "visibleInGui": true},
+        {"name": "Hide Watchdog Messages", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Cosmetic",
+      "modules": [
+        {"name": "Custom Skin", "visibleInGui": true},
+        {"name": "Custom Cape", "visibleInGui": true},
+        {"name": "Cone Hat", "visibleInGui": true},
+        {"name": "China Hat", "visibleInGui": true},
+        {"name": "Player Model", "visibleInGui": true},
+        {"name": "Player Size", "visibleInGui": true},
+        {"name": "Shared Cosmetics", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Camera",
+      "modules": [
+        {"name": "Freecam", "visibleInGui": true},
+        {"name": "Freelook", "visibleInGui": true},
+        {"name": "F5 Customizer", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "PvP",
+      "modules": [
+        {"name": "Auto Clicker", "visibleInGui": true},
+        {"name": "Auto Totem", "visibleInGui": true},
+        {"name": "Loadout Swapper", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "QoL",
+      "modules": [
+        {"name": "Auto Experiments", "visibleInGui": true},
+        {"name": "Sack Supercraft", "visibleInGui": true},
+        {"name": "Item Search", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Misc",
+      "modules": [
+        {"name": "Calculator", "visibleInGui": true},
+        {"name": "Discord Presence", "visibleInGui": true},
+        {"name": "Local Control", "visibleInGui": true},
+        {"name": "Taskbar Icon", "visibleInGui": false},
+        {"name": "Window", "visibleInGui": true},
+        {"name": "Update Checker", "visibleInGui": true},
+        {"name": "Focus Loss Prevention", "visibleInGui": true}
+      ]
+    },
+    {
+      "name": "Agent",
+      "modules": [
+        {"name": "Companion", "visibleInGui": true}
+      ]
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import gg.floyd.Branding
 import gg.floyd.clickgui.FloydOneConfig
 import gg.floyd.clickgui.settings.AlwaysActive
 import gg.floyd.clickgui.settings.impl.*
+import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.utils.Color
 import org.lwjgl.glfw.GLFW
@@ -12,6 +13,7 @@ import org.lwjgl.glfw.GLFW
 @AlwaysActive
 object LegacyClickGUIModule : Module(
     name = Branding.LEGACY_GUI_NAME,
+    category = Category.THEME,
     description = Branding.LEGACY_GUI_DESCRIPTION,
     key = GLFW.GLFW_KEY_N
 ) {
