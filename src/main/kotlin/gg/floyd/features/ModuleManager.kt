@@ -151,6 +151,7 @@ object ModuleManager {
 
         Module.toggleListener = FloydNotifier::onModuleToggled
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, HUD_LAYER, ModuleManager::render)
+        FloydDarkMode.registerHudTint()
         HudElementRegistry.addLast(fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "companion_foreground")) { graphics, _ ->
             if (mc.level != null && mc.player != null && mc.screen != HudManager && !mc.options.hideGui) {
                 graphics.nextStratum()
@@ -276,9 +277,6 @@ object ModuleManager {
     fun render(guiGraphics: GuiGraphics, tickCounter: DeltaTracker) {
         if (mc.level == null || mc.player == null || mc.screen == HudManager || mc.options.hideGui) return
 
-        FloydPerf.section("HudLayer.darkMode") {
-            FloydDarkMode.renderHudBackdrop(guiGraphics)
-        }
         FloydPerf.section("HudLayer.crosshair") {
             FloydCrosshairChanger.render(guiGraphics)
         }
