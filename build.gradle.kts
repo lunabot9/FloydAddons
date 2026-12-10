@@ -92,37 +92,40 @@ repositories {
     maven("https://api.modrinth.com/maven")
 }
 
-val oneConfigComposeApi by configurations.creating { isTransitive = false }
-val oneConfigPlatformApi by configurations.creating { isTransitive = false }
+val oneConfigApi by configurations.creating { isTransitive = false }
+val polyComposeApi by configurations.creating { isTransitive = false }
 
 dependencies {
-    // Use the upstream distribution (with its nested libraries) on every supported release line.
-    // API jars are compile-only: the distribution supplies the same classes at runtime.
-    val oneConfigRelease = when {
-        minecraftVersion.startsWith("26.1") -> "xnIw4EqI"
-        minecraftVersion == "26.2" -> "bDhbYaqU"
-        else -> "5zK4c5gX"
-    }
-    listOf("config", "config-impl", "ui", "internal", "utils", "poly-compose", "hud").forEach { api ->
-        compileOnly("org.polyfrost.oneconfig:$api:1.4.2") { isTransitive = false }
+    // OneConfig draws with PolyCompose, a separate mod since OneConfig 1.9. Nest both upstream
+    // distributions for every supported release line and compile against the exact jars they ship;
+    // the distributions supply the same classes at runtime.
+    val (oneConfigRelease, polyComposeRelease) = when {
+        minecraftVersion.startsWith("26.1") -> "Qd6LmysD" to "63MnQ87z" // OneConfig 1.11.2, PolyCompose 3.1.5
+        minecraftVersion == "26.2" -> "QcUFSVTn" to "UjZKepCk"
+        else -> "bLwmVvHA" to "m4uSNYKb"
     }
     val oneConfigDistribution = "maven.modrinth:oneconfig:$oneConfigRelease"
-    add(oneConfigPlatformApi.name, oneConfigDistribution)
+    val polyComposeDistribution = "maven.modrinth:polycompose:$polyComposeRelease"
+    add(oneConfigApi.name, oneConfigDistribution)
+    add(polyComposeApi.name, polyComposeDistribution)
+    val oneConfigModules = listOf("config", "config-impl", "ui", "ui-compat", "internal", "utils", "hud", "events",
+        "design-ui", "design-tokens").map { "META-INF/jars/$it-*.jar" }
     compileOnly(files(provider {
-        zipTree(oneConfigPlatformApi.singleFile).matching { include("META-INF/jars/*-fabric-*.jar") }.files
+        listOf(oneConfigApi.singleFile) + zipTree(oneConfigApi.singleFile).matching { include(oneConfigModules) }.files
     }))
-    runtimeOnly(oneConfigDistribution) { isTransitive = false }
-    include(oneConfigDistribution) { isTransitive = false }
-    val composeBundle = "org.polyfrost.oneconfig:compose-bundle:1.0.6+compose.1.13.0-alpha02"
-    add(oneConfigComposeApi.name, composeBundle)
-    // Compile against the exact Compose API jars already shipped in the upstream bundle.
+    // PolyCompose's own platform classes, polycompose-core and the Compose runtime it carries.
     val composeApis = files(provider {
-        zipTree(oneConfigComposeApi.singleFile).matching { include("META-INF/jars/*.jar") }.files
+        listOf(polyComposeApi.singleFile) + zipTree(polyComposeApi.singleFile).matching {
+            include("META-INF/jars/*.jar")
+            exclude("META-INF/jars/fabric-*.jar")
+        }.files
     })
     compileOnly(composeApis)
     testImplementation(composeApis)
-    runtimeOnly(composeBundle) { isTransitive = false }
-    include(composeBundle) { isTransitive = false }
+    listOf(oneConfigDistribution, polyComposeDistribution).forEach { distribution ->
+        runtimeOnly(distribution) { isTransitive = false }
+        include(distribution) { isTransitive = false }
+    }
     minecraft("com.mojang:minecraft:$minecraftVersion")
     implementation("net.fabricmc:fabric-loader:${property("loader_version")}")
     implementation("net.fabricmc:fabric-language-kotlin:${property("fabric_kotlin_version")}")

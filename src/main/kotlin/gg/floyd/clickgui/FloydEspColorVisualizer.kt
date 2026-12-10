@@ -29,7 +29,7 @@ import gg.floyd.FloydAddonsMod.mc
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
 import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Inline picker keeps the actual native player preview beside the dragged controls. */
 class FloydEspColorVisualizer(private val mob: Boolean = false) : Visualizer {
