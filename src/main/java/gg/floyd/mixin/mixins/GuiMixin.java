@@ -4,6 +4,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import gg.floyd.features.impl.hiders.FloydHiders;
 import gg.floyd.features.impl.render.FloydCrosshairChanger;
 import gg.floyd.features.impl.render.FloydCustomScoreboard;
+import gg.floyd.features.impl.render.FloydDarkMode;
 import net.minecraft.client.gui.Gui;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.world.scores.Objective;
@@ -61,6 +62,21 @@ public class GuiMixin {
     @Inject(method = "extractCrosshair", at = @At("HEAD"), cancellable = true)
     private void floydaddons$replaceVanillaCrosshair(GuiGraphicsExtractor guiGraphics, net.minecraft.client.DeltaTracker deltaTracker, CallbackInfo ci) {
         if (FloydCrosshairChanger.shouldHideVanillaCrosshair()) {
+            ci.cancel();
+        }
+    }
+
+    // Dark Mode draws these two under its tint when no screen or overlay is open; the late vanilla call must not repeat them.
+    @Inject(method = "extractSavingIndicator", at = @At("HEAD"), cancellable = true)
+    private void floydaddons$skipSavingIndicatorDrawnUnderTint(GuiGraphicsExtractor guiGraphics, net.minecraft.client.DeltaTracker deltaTracker, CallbackInfo ci) {
+        if (FloydDarkMode.skipLateSavingIndicator(guiGraphics)) {
+            ci.cancel();
+        }
+    }
+
+    @Inject(method = "extractDebugOverlay", at = @At("HEAD"), cancellable = true)
+    private void floydaddons$skipDebugOverlayDrawnUnderTint(GuiGraphicsExtractor guiGraphics, CallbackInfo ci) {
+        if (FloydDarkMode.skipLateDebugOverlay(guiGraphics)) {
             ci.cancel();
         }
     }

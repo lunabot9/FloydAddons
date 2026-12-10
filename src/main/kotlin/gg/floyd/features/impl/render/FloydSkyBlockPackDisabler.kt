@@ -85,7 +85,10 @@ internal object FloydSkyBlockItemModelPolicy {
         packDisablerEnabled: Boolean,
         stackEmpty: Boolean,
     ): Boolean =
-        packDisablerEnabled && !stackEmpty && currentModel?.namespace == "hypixel_skyblock"
+        packDisablerEnabled && !stackEmpty && currentModel?.namespace == "hypixel_skyblock" &&
+            // Custom mobs are assembled from item models carried by boots and other items.
+            // Replacing these parts with the carrier's vanilla model destroys the mob.
+            !currentModel.path.startsWith("entity/")
 
     fun resolveBaseModel(
         currentModel: Identifier,

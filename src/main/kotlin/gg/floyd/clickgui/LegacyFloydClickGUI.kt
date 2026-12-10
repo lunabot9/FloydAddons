@@ -3895,7 +3895,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             }
             is NumberSetting<*> -> {
                 val valueLabel = mc.font.plainSubstrByWidth(
-                    "$label: ${formatPopupNumber(setting.numericValue())}",
+                    "$label: ${if (setting.minutesSeconds) setting.formattedValue() else formatPopupNumber(setting.numericValue())}",
                     scaledMaxWidth(row.width - 16, modulePopupTextScale)
                 )
                 drawScaledText(context, valueLabel, row.left + 8, row.top + 4, labelColor, modulePopupTextScale)

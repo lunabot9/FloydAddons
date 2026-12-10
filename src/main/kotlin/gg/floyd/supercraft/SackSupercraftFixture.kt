@@ -31,6 +31,7 @@ object SackSupercraftFixture {
     private var rawWart=false
     private var closeAfterCraft=false
     private var ignoreMaximum=false
+    private var fineBatches=false
     private var fixtureSack="Enchanted Agronomy"
     private var commands=mutableListOf<String>()
     @Volatile private var diagnostics:Map<String,Any?> = emptyMap()
@@ -41,6 +42,7 @@ object SackSupercraftFixture {
         require(amount in 1..20000 && stockAmount in 0..10_000_000 && otherStorage in 0..10_000_000 && rawAmount in 0..10_000_000 && sugarAmount in 0..10_000_000)
         server.execute {
             active=true;reject=rejectCraft;crafts=0;invalid=0;attempts=0;intoSacks=sacks;selectedCrafts=amount;maxSelections=0;partialPackets=0;extraStock=otherStorage;rawWart=rawAmount>0;closeAfterCraft=closeOnCraft;ignoreMaximum=ignoreMax;commands=mutableListOf()
+            fineBatches=scenario.equals("GEMSTONE_FINE_BATCHES",true)
             stock=linkedMapOf("ENCHANTED_NETHER_STALK" to stockAmount,"ENCHANTED_SUGAR" to sugarAmount,"NETHER_STALK" to rawAmount)
             fixtureSack=if(rawWart)"Agronomy" else "Enchanted Agronomy"
             when(scenario.uppercase()) {
@@ -48,8 +50,12 @@ object SackSupercraftFixture {
                 "MUSHROOM"->{ fixtureSack="Enchanted Agronomy";stock=linkedMapOf("ENCHANTED_RED_MUSHROOM" to 321) }
                 "GEMSTONES"->{ fixtureSack="Gemstone";stock=linkedMapOf("ROUGH_RUBY_GEM" to 6401,"FLAWED_RUBY_GEM" to 80,"FINE_RUBY_GEM" to 80) }
                 "GEMSTONE_WEIGHTED"->{ fixtureSack="Gemstone";stock=linkedMapOf("ROUGH_RUBY_GEM" to 2210,"FLAWED_RUBY_GEM" to 196,"FINE_RUBY_GEM" to 7) }
+                "GEMSTONE_FINE_BATCHES"->{ fixtureSack="Gemstone";stock=linkedMapOf("ROUGH_RUBY_GEM" to 25600,"FLAWED_RUBY_GEM" to 80,"FINE_RUBY_GEM" to 0) }
                 "NO_UPGRADES"->{ fixtureSack="Bronze Trophy Frog";stock=linkedMapOf() }
                 "COMBAT_CHILI"->{ fixtureSack="Combat";stock=linkedMapOf("CHILI_PEPPER" to 973) }
+                "NEW_FISHING_DROPS"->{ fixtureSack="Fishing";stock=linkedMapOf("INK_SPLAT" to 321,"GLISTENING_SCALE" to 42,"HYDRA_HEART" to 7) }
+                "NEW_ENCHANTED_FISHING"->{ fixtureSack="Enchanted Fishing";stock=linkedMapOf("ENCHANTED_PUFFERFISH" to 321,"ENCHANTED_CLOWNFISH" to 321,"ENCHANTED_INK_SACK" to 321) }
+                "COPPER"->{ fixtureSack="Enchanted Mining";stock=linkedMapOf("ENCHANTED_COPPER_INGOT" to 321,"ENCHANTED_COPPER_BLOCK" to 7) }
             }
             publish();openSack()
         }
@@ -61,7 +67,11 @@ object SackSupercraftFixture {
             commands+=value;publish()
             when {
                 value=="sacks"->openList()
-                value.startsWith("recipe ")->openRecipe(value.removePrefix("recipe "))
+                value.startsWith("recipe ")-> {
+                    if(fineBatches)java.util.concurrent.CompletableFuture.delayedExecutor(900,java.util.concurrent.TimeUnit.MILLISECONDS).execute {
+                        server.execute { if(active)openRecipe(value.removePrefix("recipe ")) }
+                    } else openRecipe(value.removePrefix("recipe "))
+                }
             }
         }
     }
@@ -104,9 +114,12 @@ object SackSupercraftFixture {
         else->Items.PAPER
     }
     private fun openRecipe(name:String) {
+        if(fineBatches)selectedCrafts=1
         val mappings=mapOf("STUFFED_CHILI_PEPPER" to "CHILI_PEPPER","MUTANT_NETHER_STALK" to "ENCHANTED_NETHER_STALK","ENCHANTED_NETHER_STALK" to "NETHER_STALK","ENCHANTED_SUGAR_CANE" to "ENCHANTED_SUGAR","ENCHANTED_SUGAR" to "SUGAR_CANE","ENCHANTED_WHEAT" to "WHEAT","ENCHANTED_SUNFLOWER" to "DOUBLE_PLANT","ENCHANTED_HUGE_MUSHROOM_2" to "ENCHANTED_RED_MUSHROOM","FLAWED_RUBY_GEM" to "ROUGH_RUBY_GEM","FINE_RUBY_GEM" to "FLAWED_RUBY_GEM","FLAWLESS_RUBY_GEM" to "FINE_RUBY_GEM")
-        val output=mappings.keys.singleOrNull { SackSupercraft.displayName(it)==name } ?: run { invalid++;publish();return }
-        val input=mappings.getValue(output);val inputName=SackSupercraft.displayName(input)
+        val fishing=mapOf("ENCHANTED_COOKED_PUFFERFISH" to "ENCHANTED_PUFFERFISH","ENCHANTED_COOKED_TROPICAL_FISH" to "ENCHANTED_CLOWNFISH","ENCHANTED_INK_PUDDLE" to "ENCHANTED_INK_SACK")
+        val allMappings=mappings+fishing+mapOf("ENCHANTED_COPPER_INGOT" to "COPPER_INGOT","ENCHANTED_COPPER_BLOCK" to "ENCHANTED_COPPER_INGOT")
+        val output=allMappings.keys.singleOrNull { SackSupercraft.displayName(it)==name } ?: run { invalid++;publish();return }
+        val input=allMappings.getValue(output);val inputName=SackSupercraft.displayName(input)
         val cost=if(output.endsWith("_GEM"))80L else 160L
         fun external()=if(input=="ENCHANTED_NETHER_STALK")extraStock else 0L
         val contents=SimpleContainer(54)
@@ -118,6 +131,7 @@ object SackSupercraftFixture {
         menu(name,contents) { slot,button,clickType,who,current ->
             if(slot==32 && button==0 && clickType==ContainerInput.QUICK_MOVE) {
                 if(!ignoreMaximum)selectedCrafts=minOf(((stock[input] ?: 0)+external())/cost,20000)
+                if(fineBatches && output=="FINE_RUBY_GEM")selectedCrafts=minOf(selectedCrafts,2)
                 maxSelections++;contents.setItem(32,pickaxe());publish();return@menu
             }
             if(slot!=32 || button!=0 || clickType!=ContainerInput.PICKUP) { invalid++;publish();return@menu }

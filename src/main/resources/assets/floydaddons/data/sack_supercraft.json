@@ -241,9 +241,13 @@
         "CLAY_BALL",
         "DIVER_FRAGMENT",
         "FROGCOIN",
+        "GLISTENING_SCALE",
         "GLOWING_MUSHROOM",
         "HALF_EATEN_MUSHROOM",
+        "HYDRA_HEART",
         "INK_SACK",
+        "INK_SPLAT",
+        "LEECH_SUCKER",
         "WATER_LILY",
         "LOTUS",
         "NURSE_SHARK_TOOTH",
@@ -255,10 +259,12 @@
         "RAW_FISH-1",
         "RUSTY_COIN",
         "SHARK_FIN",
+        "SOGGY_SKULL",
         "SPONGE",
         "TIGER_SHARK_TOOTH",
         "TORN_CLOTH",
         "RAW_FISH-2",
+        "WALKER_SCUTE",
         "WORM_MEMBRANE",
         "REVERSE_REFORGE_STONE_CORE"
       ]
@@ -267,10 +273,13 @@
       "item": "LARGE_ENCHANTED_FISHING_SACK",
       "contents": [
         "CONDENSED_WATER_LILY",
-        "ENCHANTED_CLAY_BALL",
         "ENCHANTED_CLAY_BLOCK",
+        "ENCHANTED_CLAY_BALL",
         "ENCHANTED_COOKED_FISH",
+        "ENCHANTED_COOKED_PUFFERFISH",
         "ENCHANTED_COOKED_SALMON",
+        "ENCHANTED_COOKED_TROPICAL_FISH",
+        "ENCHANTED_INK_PUDDLE",
         "ENCHANTED_INK_SACK",
         "ENCHANTED_WATER_LILY",
         "ENCHANTED_PRISMARINE_CRYSTALS",
@@ -541,7 +550,8 @@
         "TUNGSTEN",
         "UMBER",
         "VOLTA",
-        "BIOFUEL"
+        "BIOFUEL",
+        "COPPER_INGOT"
       ]
     },
     "Enchanted Mining": {
@@ -586,7 +596,9 @@
         "ENCHANTED_SULPHUR_CUBE",
         "ENCHANTED_TITANIUM",
         "ENCHANTED_TUNGSTEN",
-        "ENCHANTED_UMBER"
+        "ENCHANTED_UMBER",
+        "ENCHANTED_COPPER_INGOT",
+        "ENCHANTED_COPPER_BLOCK"
       ]
     },
     "Mutations": {
@@ -695,6 +707,7 @@
         "HEMOBOMB",
         "HEMOGLASS",
         "HEMOVIBE",
+        "INFERNO_FRAGMENT",
         "MAGMA_CREAM_DISTILLATE",
         "MOLTEN_POWDER",
         "NETHER_STALK_DISTILLATE",
@@ -704,15 +717,19 @@
         "RAW_SOULFLOW",
         "REVENANT_CATALYST",
         "REVENANT_FLESH",
+        "REVENANT_FRAGMENT",
         "REVENANT_VISCERA",
         "SOULFLOW",
         "SPIDER_CATALYST",
+        "SVEN_FRAGMENT",
         "TARANTULA_CATALYST",
+        "TARANTULA_FRAGMENT",
         "TARANTULA_SILK",
         "TARANTULA_WEB",
         "TOXIC_ARROW_POISON",
         "TWILIGHT_ARROW_POISON",
         "UNDEAD_CATALYST",
+        "VOIDGLOOM_FRAGMENT",
         "WOLF_TOOTH"
       ]
     },
@@ -858,8 +875,10 @@
     "Bait": {
       "item": "LARGE_BAIT_SACK",
       "contents": [
+        "MINNOW_BAIT",
         "BLESSED_BAIT",
         "CARROT_BAIT",
+        "COMMON_BAIT",
         "CORRUPTED_BAIT",
         "DARK_BAIT",
         "FISH_BAIT",
@@ -870,11 +889,13 @@
         "HOTSPOT_BAIT",
         "ICE_BAIT",
         "LIGHT_BAIT",
-        "MINNOW_BAIT",
+        "MYTHIC_BAIT",
+        "RARE_BAIT",
         "SHARK_BAIT",
         "SPIKED_BAIT",
         "SPOOKY_BAIT",
         "TREASURE_BAIT",
+        "UNCOMMON_BAIT",
         "WHALE_BAIT",
         "WOODEN_BAIT",
         "WORM_BAIT",
@@ -886,6 +907,24 @@
         "OBFUSCATED_FISH_2_SILVER",
         "OBFUSCATED_FISH_2_GOLD",
         "OBFUSCATED_FISH_2_DIAMOND"
+      ]
+    },
+    "Vinyl": {
+      "item": "VINYL_SACK",
+      "contents": [
+        "VINYL_BUZZIN_BEATS",
+        "VINYL_CICADA_SYMPHONY",
+        "VINYL_CRICKET_CHOIR",
+        "VINYL_DYNAMITES",
+        "VINYL_EARTHWORM_ENSEMBLE",
+        "VINYL_FIREFLY",
+        "VINYL_IMAGINE_DRAGONFLIES",
+        "VINYL_BEETLE",
+        "VINYL_PRAY_FOR_ME",
+        "VINYL_PRETTY_FLY",
+        "VINYL_RODENT_REVOLUTION",
+        "VINYL_SLOW_AND_GROOVY",
+        "VINYL_WINGS_OF_HARMONY"
       ]
     }
   },
@@ -978,7 +1017,7 @@
     "CRYSTALIZED_MOONLIGHT": "Crystalized Moonlight",
     "CRYSTAL_FRAGMENT": "Crystal Fragment",
     "CUP_OF_BLOOD": "Cup of Blood",
-    "DARK_BAIT": "Dark Bait",
+    "DARK_BAIT": "Epic Bait",
     "DARK_CANDY": "Dark Candy",
     "DEAD_PLANT": "Dead Plant",
     "DEEPFRIES": "Deepfries",
@@ -1020,7 +1059,7 @@
     "ENCHANTED_CARROT": "Enchanted Carrot",
     "ENCHANTED_CHARCOAL": "Enchanted Charcoal",
     "ENCHANTED_CLAY_BALL": "Enchanted Clay Ball",
-    "ENCHANTED_CLAY_BLOCK": "Enchanted Clay Block",
+    "ENCHANTED_CLAY_BLOCK": "Enchanted Clay",
     "ENCHANTED_CLOWNFISH": "Enchanted Tropical Fish",
     "ENCHANTED_COAL": "Enchanted Coal",
     "ENCHANTED_COAL_BLOCK": "Enchanted Coal Block",
@@ -1134,7 +1173,7 @@
     "ENCHANTED_WOOL": "Enchanted Wool",
     "ENDER_PEARL": "Ender Pearl",
     "ENDER_STONE": "End Stone",
-    "ENDSTONE_ROSE": "End Stone Rose",
+    "ENDSTONE_ROSE": "Wilted Rose",
     "ETHEREAL_VINE": "Ethereal Vine",
     "EXPLODING_FROG_BRONZE": "Exploding Frog BRONZE",
     "EXPLODING_FROG_SILVER": "Exploding Frog SILVER",
@@ -1145,35 +1184,35 @@
     "FESTERING_FLY": "Festering Fly",
     "FIGSTONE": "Figstone",
     "FIG_LOG": "Fig Log",
-    "FINE_AMBER_GEM": "\ue015 Fine Amber Gemstone",
-    "FINE_AMETHYST_GEM": "\ue008 Fine Amethyst Gemstone",
-    "FINE_AQUAMARINE_GEM": "\ue00c Fine Aquamarine Gemstone",
-    "FINE_CITRINE_GEM": "\ue054 Fine Citrine Gemstone",
+    "FINE_AMBER_GEM": "Fine Amber Gemstone",
+    "FINE_AMETHYST_GEM": "Fine Amethyst Gemstone",
+    "FINE_AQUAMARINE_GEM": "Fine Aquamarine Gemstone",
+    "FINE_CITRINE_GEM": "Fine Citrine Gemstone",
     "FINE_FLOUR": "Fine Flour",
-    "FINE_JADE_GEM": "\ue053 Fine Jade Gemstone",
-    "FINE_JASPER_GEM": "\ue00d Fine Jasper Gemstone",
-    "FINE_ONYX_GEM": "\ue007 Fine Onyx Gemstone",
-    "FINE_OPAL_GEM": "\ue027 Fine Opal Gemstone",
-    "FINE_PERIDOT_GEM": "\ue051 Fine Peridot Gemstone",
-    "FINE_RUBY_GEM": "\ue010 Fine Ruby Gemstone",
-    "FINE_SAPPHIRE_GEM": "\ue003 Fine Sapphire Gemstone",
-    "FINE_TOPAZ_GEM": "\ue01c Fine Topaz Gemstone",
+    "FINE_JADE_GEM": "Fine Jade Gemstone",
+    "FINE_JASPER_GEM": "Fine Jasper Gemstone",
+    "FINE_ONYX_GEM": "Fine Onyx Gemstone",
+    "FINE_OPAL_GEM": "Fine Opal Gemstone",
+    "FINE_PERIDOT_GEM": "Fine Peridot Gemstone",
+    "FINE_RUBY_GEM": "Fine Ruby Gemstone",
+    "FINE_SAPPHIRE_GEM": "Fine Sapphire Gemstone",
+    "FINE_TOPAZ_GEM": "Fine Topaz Gemstone",
     "FISHY_TREAT": "Fishy Treat",
     "FISH_BAIT": "Fish Bait",
     "FLAMES": "Flames",
     "FLAMING_HEART": "Flaming Heart",
-    "FLAWED_AMBER_GEM": "\ue015 Flawed Amber Gemstone",
-    "FLAWED_AMETHYST_GEM": "\ue008 Flawed Amethyst Gemstone",
-    "FLAWED_AQUAMARINE_GEM": "\ue00c Flawed Aquamarine Gemstone",
-    "FLAWED_CITRINE_GEM": "\ue054 Flawed Citrine Gemstone",
-    "FLAWED_JADE_GEM": "\ue053 Flawed Jade Gemstone",
-    "FLAWED_JASPER_GEM": "\ue00d Flawed Jasper Gemstone",
-    "FLAWED_ONYX_GEM": "\ue007 Flawed Onyx Gemstone",
-    "FLAWED_OPAL_GEM": "\ue027 Flawed Opal Gemstone",
-    "FLAWED_PERIDOT_GEM": "\ue051 Flawed Peridot Gemstone",
-    "FLAWED_RUBY_GEM": "\ue010 Flawed Ruby Gemstone",
-    "FLAWED_SAPPHIRE_GEM": "\ue003 Flawed Sapphire Gemstone",
-    "FLAWED_TOPAZ_GEM": "\ue01c Flawed Topaz Gemstone",
+    "FLAWED_AMBER_GEM": "Flawed Amber Gemstone",
+    "FLAWED_AMETHYST_GEM": "Flawed Amethyst Gemstone",
+    "FLAWED_AQUAMARINE_GEM": "Flawed Aquamarine Gemstone",
+    "FLAWED_CITRINE_GEM": "Flawed Citrine Gemstone",
+    "FLAWED_JADE_GEM": "Flawed Jade Gemstone",
+    "FLAWED_JASPER_GEM": "Flawed Jasper Gemstone",
+    "FLAWED_ONYX_GEM": "Flawed Onyx Gemstone",
+    "FLAWED_OPAL_GEM": "Flawed Opal Gemstone",
+    "FLAWED_PERIDOT_GEM": "Flawed Peridot Gemstone",
+    "FLAWED_RUBY_GEM": "Flawed Ruby Gemstone",
+    "FLAWED_SAPPHIRE_GEM": "Flawed Sapphire Gemstone",
+    "FLAWED_TOPAZ_GEM": "Flawed Topaz Gemstone",
     "FLESHTRAP": "Fleshtrap",
     "FLEXBONE": "Flexbone",
     "FLINT": "Flint",
@@ -1269,7 +1308,7 @@
     "LEAP_FROG_SILVER": "Leap Frog SILVER",
     "LEATHER": "Leather",
     "LEATHER_CLOTH": "Leather Cloth",
-    "LIGHT_BAIT": "Light Bait",
+    "LIGHT_BAIT": "Legendary Bait",
     "LIVID_FRAGMENT": "Livid Fragment",
     "LOG": "Oak Log",
     "LOG-1": "Spruce Log",
@@ -1301,7 +1340,7 @@
     "MELON_JUICE": "Melon Juice",
     "MILLENIA_OLD_BLAZE_ASHES": "Millennia-Old Blaze Ashes",
     "MIMIC_FRAGMENT": "Mimic Fragment",
-    "MINNOW_BAIT": "Minnow Bait",
+    "MINNOW_BAIT": "Basic Bait",
     "MIRIA_COUPON": "Miria's Coupon",
     "MIRIA_PRIZE": "Miria's Prize",
     "MITE_GEL": "Mite Gel",
@@ -1397,18 +1436,18 @@
     "ROBOTRON_REFLECTOR": "Robotron Reflector",
     "ROTTED_LEAF": "Rotted Leaf",
     "ROTTEN_FLESH": "Rotten Flesh",
-    "ROUGH_AMBER_GEM": "\ue015 Rough Amber Gemstone",
-    "ROUGH_AMETHYST_GEM": "\ue008 Rough Amethyst Gemstone",
-    "ROUGH_AQUAMARINE_GEM": "\ue00c Rough Aquamarine Gemstone",
-    "ROUGH_CITRINE_GEM": "\ue054 Rough Citrine Gemstone",
-    "ROUGH_JADE_GEM": "\ue053 Rough Jade Gemstone",
-    "ROUGH_JASPER_GEM": "\ue00d Rough Jasper Gemstone",
-    "ROUGH_ONYX_GEM": "\ue007 Rough Onyx Gemstone",
-    "ROUGH_OPAL_GEM": "\ue027 Rough Opal Gemstone",
-    "ROUGH_PERIDOT_GEM": "\ue051 Rough Peridot Gemstone",
-    "ROUGH_RUBY_GEM": "\ue010 Rough Ruby Gemstone",
-    "ROUGH_SAPPHIRE_GEM": "\ue003 Rough Sapphire Gemstone",
-    "ROUGH_TOPAZ_GEM": "\ue01c Rough Topaz Gemstone",
+    "ROUGH_AMBER_GEM": "Rough Amber Gemstone",
+    "ROUGH_AMETHYST_GEM": "Rough Amethyst Gemstone",
+    "ROUGH_AQUAMARINE_GEM": "Rough Aquamarine Gemstone",
+    "ROUGH_CITRINE_GEM": "Rough Citrine Gemstone",
+    "ROUGH_JADE_GEM": "Rough Jade Gemstone",
+    "ROUGH_JASPER_GEM": "Rough Jasper Gemstone",
+    "ROUGH_ONYX_GEM": "Rough Onyx Gemstone",
+    "ROUGH_OPAL_GEM": "Rough Opal Gemstone",
+    "ROUGH_PERIDOT_GEM": "Rough Peridot Gemstone",
+    "ROUGH_RUBY_GEM": "Rough Ruby Gemstone",
+    "ROUGH_SAPPHIRE_GEM": "Rough Sapphire Gemstone",
+    "ROUGH_TOPAZ_GEM": "Rough Topaz Gemstone",
     "RUBY_VEILSHROOM": "Ruby Veilshroom",
     "RUFFLED_FEATHER": "Ruffled Feather",
     "RUSTY_COIN": "Rusty Coin",
@@ -1558,18 +1597,52 @@
     "YOUNG_FRAGMENT": "Young Dragon Fragment",
     "Z": "Z",
     "ZOMBUD": "Zombud",
-    "FLAWLESS_JADE_GEM": "\ue053 Flawless Jade Gemstone",
-    "FLAWLESS_AMBER_GEM": "\ue015 Flawless Amber Gemstone",
-    "FLAWLESS_TOPAZ_GEM": "\ue01c Flawless Topaz Gemstone",
-    "FLAWLESS_SAPPHIRE_GEM": "\ue003 Flawless Sapphire Gemstone",
-    "FLAWLESS_AMETHYST_GEM": "\ue008 Flawless Amethyst Gemstone",
-    "FLAWLESS_JASPER_GEM": "\ue00d Flawless Jasper Gemstone",
-    "FLAWLESS_RUBY_GEM": "\ue010 Flawless Ruby Gemstone",
-    "FLAWLESS_OPAL_GEM": "\ue027 Flawless Opal Gemstone",
-    "FLAWLESS_ONYX_GEM": "\ue007 Flawless Onyx Gemstone",
-    "FLAWLESS_AQUAMARINE_GEM": "\ue00c Flawless Aquamarine Gemstone",
-    "FLAWLESS_CITRINE_GEM": "\ue054 Flawless Citrine Gemstone",
-    "FLAWLESS_PERIDOT_GEM": "\ue051 Flawless Peridot Gemstone"
+    "FLAWLESS_JADE_GEM": "Flawless Jade Gemstone",
+    "FLAWLESS_AMBER_GEM": "Flawless Amber Gemstone",
+    "FLAWLESS_TOPAZ_GEM": "Flawless Topaz Gemstone",
+    "FLAWLESS_SAPPHIRE_GEM": "Flawless Sapphire Gemstone",
+    "FLAWLESS_AMETHYST_GEM": "Flawless Amethyst Gemstone",
+    "FLAWLESS_JASPER_GEM": "Flawless Jasper Gemstone",
+    "FLAWLESS_RUBY_GEM": "Flawless Ruby Gemstone",
+    "FLAWLESS_OPAL_GEM": "Flawless Opal Gemstone",
+    "FLAWLESS_ONYX_GEM": "Flawless Onyx Gemstone",
+    "FLAWLESS_AQUAMARINE_GEM": "Flawless Aquamarine Gemstone",
+    "FLAWLESS_CITRINE_GEM": "Flawless Citrine Gemstone",
+    "FLAWLESS_PERIDOT_GEM": "Flawless Peridot Gemstone",
+    "COMMON_BAIT": "Common Bait",
+    "ENCHANTED_COOKED_PUFFERFISH": "Enchanted Cooked Pufferfish",
+    "ENCHANTED_COOKED_TROPICAL_FISH": "Enchanted Cooked Tropical Fish",
+    "ENCHANTED_INK_PUDDLE": "Enchanted Ink Puddle",
+    "GLISTENING_SCALE": "Glistening Scale",
+    "HYDRA_HEART": "Hydra Heart",
+    "INFERNO_FRAGMENT": "Inferno Fragment",
+    "INK_SPLAT": "Ink Splat",
+    "LEECH_SUCKER": "Leech Sucker",
+    "MYTHIC_BAIT": "Mythic Bait",
+    "RARE_BAIT": "Rare Bait",
+    "REVENANT_FRAGMENT": "Revenant Fragment",
+    "SOGGY_SKULL": "Soggy Skull",
+    "SVEN_FRAGMENT": "Sven Fragment",
+    "TARANTULA_FRAGMENT": "Tarantula Fragment",
+    "UNCOMMON_BAIT": "Uncommon Bait",
+    "VINYL_BEETLE": "Not Just a Pest Vinyl",
+    "VINYL_BUZZIN_BEATS": "Buzzin' Beats Vinyl",
+    "VINYL_CICADA_SYMPHONY": "Cicada Symphony Vinyl",
+    "VINYL_CRICKET_CHOIR": "Cricket Choir Vinyl",
+    "VINYL_DYNAMITES": "DynaMITES Vinyl",
+    "VINYL_EARTHWORM_ENSEMBLE": "Earthworm Ensemble Vinyl",
+    "VINYL_FIREFLY": "Firefly in the Hole Vinyl",
+    "VINYL_IMAGINE_DRAGONFLIES": "Imagine Dragonflies Vinyl",
+    "VINYL_PRAY_FOR_ME": "Pray For Me Vinyl",
+    "VINYL_PRETTY_FLY": "Pretty Fly Vinyl",
+    "VINYL_RODENT_REVOLUTION": "Rodent Revolution Vinyl",
+    "VINYL_SLOW_AND_GROOVY": "Slow and Groovy Vinyl",
+    "VINYL_WINGS_OF_HARMONY": "Wings of Harmony Vinyl",
+    "VOIDGLOOM_FRAGMENT": "Voidgloom Fragment",
+    "WALKER_SCUTE": "Walker Scute",
+    "COPPER_INGOT": "Copper Ingot",
+    "ENCHANTED_COPPER_INGOT": "Enchanted Copper Ingot",
+    "ENCHANTED_COPPER_BLOCK": "Enchanted Copper Block"
   },
   "recipes": [
     {
@@ -1577,6 +1650,22 @@
       "count": 1,
       "ingredients": {
         "ENCHANTED_ENDER_PEARL": 80
+      }
+    },
+    {
+      "output": "BLAZE_POWDER",
+      "count": 1,
+      "ingredients": {
+        "BLAZE_ROD": 1
+      }
+    },
+    {
+      "output": "BLESSED_BAIT",
+      "count": 1,
+      "ingredients": {
+        "GOLD_INGOT": 9,
+        "RAW_FISH": 1,
+        "PRISMARINE_CRYSTALS": 1
       }
     },
     {
@@ -1638,7 +1727,7 @@
     },
     {
       "output": "CORRUPTED_BAIT",
-      "count": 1,
+      "count": 16,
       "ingredients": {
         "CORRUPTED_FRAGMENT": 1,
         "MAGMA_FISH": 1
@@ -1862,6 +1951,13 @@
       }
     },
     {
+      "output": "ENCHANTED_COOKED_PUFFERFISH",
+      "count": 1,
+      "ingredients": {
+        "ENCHANTED_PUFFERFISH": 160
+      }
+    },
+    {
       "output": "ENCHANTED_COOKED_RABBIT",
       "count": 1,
       "ingredients": {
@@ -1876,10 +1972,31 @@
       }
     },
     {
+      "output": "ENCHANTED_COOKED_TROPICAL_FISH",
+      "count": 1,
+      "ingredients": {
+        "ENCHANTED_CLOWNFISH": 160
+      }
+    },
+    {
       "output": "ENCHANTED_COOKIE",
       "count": 1,
       "ingredients": {
         "ENCHANTED_COCOA": 160
+      }
+    },
+    {
+      "output": "ENCHANTED_COPPER_BLOCK",
+      "count": 1,
+      "ingredients": {
+        "ENCHANTED_COPPER_INGOT": 160
+      }
+    },
+    {
+      "output": "ENCHANTED_COPPER_INGOT",
+      "count": 1,
+      "ingredients": {
+        "COPPER_INGOT": 160
       }
     },
     {
@@ -2088,9 +2205,23 @@
     },
     {
       "output": "ENCHANTED_ICE",
+      "count": 9,
+      "ingredients": {
+        "PACKED_ICE": 160
+      }
+    },
+    {
+      "output": "ENCHANTED_ICE",
       "count": 1,
       "ingredients": {
         "ICE": 160
+      }
+    },
+    {
+      "output": "ENCHANTED_INK_PUDDLE",
+      "count": 1,
+      "ingredients": {
+        "ENCHANTED_INK_SACK": 160
       }
     },
     {
@@ -2468,7 +2599,7 @@
       "output": "ENCHANTED_SPONGE",
       "count": 1,
       "ingredients": {
-        "SPONGE": 40
+        "SPONGE": 160
       }
     },
     {
@@ -2566,7 +2697,7 @@
       "output": "ENCHANTED_WET_SPONGE",
       "count": 1,
       "ingredients": {
-        "ENCHANTED_SPONGE": 40
+        "ENCHANTED_SPONGE": 160
       }
     },
     {
@@ -2774,6 +2905,90 @@
       }
     },
     {
+      "output": "FLAWLESS_AMBER_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_AMBER_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_AMETHYST_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_AMETHYST_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_AQUAMARINE_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_AQUAMARINE_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_CITRINE_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_CITRINE_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_JADE_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_JADE_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_JASPER_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_JASPER_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_ONYX_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_ONYX_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_OPAL_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_OPAL_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_PERIDOT_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_PERIDOT_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_RUBY_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_RUBY_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_SAPPHIRE_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_SAPPHIRE_GEM": 80
+      }
+    },
+    {
+      "output": "FLAWLESS_TOPAZ_GEM",
+      "count": 1,
+      "ingredients": {
+        "FINE_TOPAZ_GEM": 80
+      }
+    },
+    {
       "output": "GOLDEN_TOOTH",
       "count": 1,
       "ingredients": {
@@ -2811,7 +3026,7 @@
     },
     {
       "output": "HOTSPOT_BAIT",
-      "count": 1,
+      "count": 32,
       "ingredients": {
         "ENCHANTED_PUFFERFISH": 1,
         "SCORCHED_CRAB_STICK": 1
@@ -2819,7 +3034,7 @@
     },
     {
       "output": "HOT_BAIT",
-      "count": 1,
+      "count": 16,
       "ingredients": {
         "BLAZE_ASHES": 1,
         "MAGMA_FISH": 1
@@ -2957,7 +3172,7 @@
     },
     {
       "output": "SHARK_BAIT",
-      "count": 1,
+      "count": 16,
       "ingredients": {
         "SHARK_FIN": 2
       }
@@ -3008,9 +3223,18 @@
     },
     {
       "output": "SULPHURIC_COAL",
-      "count": 1,
+      "count": 12,
       "ingredients": {
-        "ENCHANTED_COAL": 16,
+        "CHILI_PEPPER": 4,
+        "ENCHANTED_COAL": 12,
+        "ENCHANTED_SULPHUR": 1
+      }
+    },
+    {
+      "output": "SULPHURIC_COAL",
+      "count": 4,
+      "ingredients": {
+        "ENCHANTED_COAL": 12,
         "ENCHANTED_SULPHUR": 1
       }
     },
@@ -3063,6 +3287,13 @@
       }
     },
     {
+      "output": "WHEAT",
+      "count": 1,
+      "ingredients": {
+        "HAY_BLOCK": 1
+      }
+    },
+    {
       "output": "WHIPPED_MAGMA_CREAM",
       "count": 1,
       "ingredients": {
@@ -3071,94 +3302,10 @@
     },
     {
       "output": "WORM_BAIT",
-      "count": 1,
+      "count": 16,
       "ingredients": {
         "WORM_MEMBRANE": 1,
         "CLAY_BALL": 1
-      }
-    },
-    {
-      "output": "FLAWLESS_JADE_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_JADE_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_AMBER_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_AMBER_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_TOPAZ_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_TOPAZ_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_SAPPHIRE_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_SAPPHIRE_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_AMETHYST_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_AMETHYST_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_JASPER_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_JASPER_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_RUBY_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_RUBY_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_OPAL_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_OPAL_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_ONYX_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_ONYX_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_AQUAMARINE_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_AQUAMARINE_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_CITRINE_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_CITRINE_GEM": 80
-      }
-    },
-    {
-      "output": "FLAWLESS_PERIDOT_GEM",
-      "count": 1,
-      "ingredients": {
-        "FINE_PERIDOT_GEM": 80
       }
     }
   ],
@@ -3170,7 +3317,7 @@
     },
     "AGARIMOO_TONGUE": {
       "item": "minecraft:mutton",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:mutton"
     },
     "AGATHA_COUPON": {
@@ -3184,7 +3331,7 @@
       "model": "minecraft:goat_horn"
     },
     "ALLIGATOR_SKIN": {
-      "item": "minecraft:dye",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/fishing/misc/alligator_skin"
     },
@@ -3243,7 +3390,7 @@
     },
     "BIOFUEL": {
       "item": "minecraft:dye",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/biofuel"
     },
     "BLASTBERRY": {
@@ -3308,13 +3455,13 @@
       "model": "hypixel_skyblock:item/fishing/misc/blue_ring"
     },
     "BLUE_SHARK_TOOTH": {
-      "item": "minecraft:ghast_tear",
-      "glint": true,
+      "item": "minecraft:paper",
+      "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/marina/blue_shark_tooth"
     },
     "BOB_OMB": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/bob_omb"
     },
     "BONE": {
@@ -3324,7 +3471,7 @@
     },
     "BONZO_FRAGMENT": {
       "item": "minecraft:red_mushroom",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:red_mushroom"
     },
     "BOTROOT": {
@@ -3559,7 +3706,7 @@
     },
     "CORLEONITE": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/corleonite"
     },
     "CORNUCOPIA": {
@@ -3612,7 +3759,7 @@
     },
     "CRYSTAL_FRAGMENT": {
       "item": "minecraft:quartz",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/crystal_fragment"
     },
     "CUP_OF_BLOOD": {
@@ -3623,13 +3770,12 @@
     "DARK_BAIT": {
       "item": "minecraft:paper",
       "glint": false,
-      "model": "hypixel_skyblock:item/fishing/bait/dark_bait"
+      "model": "hypixel_skyblock:item/fishing/bait/epic_bait"
     },
     "DARK_CANDY": {
-      "item": "minecraft:skull",
+      "item": "minecraft:paper",
       "glint": false,
-      "model": "minecraft:player_head",
-      "texture": "ewogICJ0aW1lc3RhbXAiIDogMTYzNTEyMjkwMDI5NSwKICAicHJvZmlsZUlkIiA6ICI4ODBiZWMwYTE0MmM0YzRlYTJlZjliMTFiMTBkNWNiNyIsCiAgInByb2ZpbGVOYW1lIiA6ICJmZ2FiIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzdjODY2ZTQyMzk1NTE0MjhmOWM4MTRkOWRjMTFlNzAwMmUwNDNiODdmNTkwZjFmZGNiNGZmNmJiNDk3YjhlMTgiCiAgICB9CiAgfQp9"
+      "model": "hypixel_skyblock:item/great_spook/dark_candy"
     },
     "DEAD_PLANT": {
       "item": "minecraft:deadbush",
@@ -3648,7 +3794,7 @@
     },
     "DERELICT_ASHE": {
       "item": "minecraft:gunpowder",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/blaze/tokens/derelict_ashe"
     },
     "DESIGNER_COFFEE_BEANS": {
@@ -3742,9 +3888,9 @@
       "texture": "ewogICJ0aW1lc3RhbXAiIDogMTc1OTc2NTQ2MDQ0NSwKICAicHJvZmlsZUlkIiA6ICI1MzgyNzM1OGIzOTc0ZmJiOTg0OTY5MWM5Yzg3NTA1YiIsCiAgInByb2ZpbGVOYW1lIiA6ICJPdmVyQmlnYm95MTIzIiwKICAic2lnbmF0dXJlUmVxdWlyZWQiIDogdHJ1ZSwKICAidGV4dHVyZXMiIDogewogICAgIlNLSU4iIDogewogICAgICAidXJsIiA6ICJodHRwOi8vdGV4dHVyZXMubWluZWNyYWZ0Lm5ldC90ZXh0dXJlLzg2OTgzMzFmMTgzYTU4NmFlNzI1OGQ2YjNjODNjY2QzNjIwYmIyNDExZDgwMzEyM2JkNjcwNjQ0NGMxZWZkZjMiLAogICAgICAibWV0YWRhdGEiIDogewogICAgICAgICJtb2RlbCIgOiAic2xpbSIKICAgICAgfQogICAgfQogIH0KfQ=="
     },
     "ECTOPLASM": {
-      "item": "minecraft:prismarine_crystals",
-      "glint": true,
-      "model": "minecraft:prismarine_crystals"
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/great_spook/ectoplasm"
     },
     "EGG": {
       "item": "minecraft:egg",
@@ -3797,9 +3943,9 @@
       "model": "minecraft:bone"
     },
     "ENCHANTED_BONE_BLOCK": {
-      "item": "minecraft:quartz_block",
+      "item": "minecraft:paper",
       "glint": true,
-      "model": "minecraft:chiseled_quartz_block"
+      "model": "minecraft:bone_block"
     },
     "ENCHANTED_BREAD": {
       "item": "minecraft:bread",
@@ -4284,7 +4430,7 @@
       "model": "minecraft:wheat_seeds"
     },
     "ENCHANTED_SHARK_FIN": {
-      "item": "minecraft:prismarine_shard",
+      "item": "minecraft:paper",
       "glint": true,
       "model": "hypixel_skyblock:item/community_center/mayor/marina/shark_fin"
     },
@@ -4410,7 +4556,7 @@
     },
     "ENDSTONE_ROSE": {
       "item": "minecraft:red_flower",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:poppy"
     },
     "ETHEREAL_VINE": {
@@ -4544,7 +4690,7 @@
     },
     "FLAMES": {
       "item": "minecraft:blaze_powder",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/flames"
     },
     "FLAMING_HEART": {
@@ -4619,7 +4765,7 @@
       "texture": "ewogICJ0aW1lc3RhbXAiIDogMTc2MTkxMjI1Njc0OCwKICAicHJvZmlsZUlkIiA6ICJjNWVmOGQ1NDIwOWY0OTdlYWYzYzA1NjA3MjZhYTMwNSIsCiAgInByb2ZpbGVOYW1lIiA6ICJNaXNoX0RheCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9jN2Y0NWY2Y2IyZTRiYmY0NWM1NTM3YzRkYzMwNTVhMzIzMDIxZDYyZGI3ZDkxY2M2MGJlYjAyOTU2NDAxZmI5IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0"
     },
     "FLEXBONE": {
-      "item": "minecraft:bone",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/island_relevant/foraging_2/flexbone"
     },
@@ -4644,7 +4790,7 @@
       "model": "hypixel_skyblock:item/fishing/trophy/lava/flyfish_silver"
     },
     "FRIED_FEATHER": {
-      "item": "minecraft:feather",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/fishing/misc/fried_feather"
     },
@@ -4693,7 +4839,7 @@
     },
     "GIANT_FRAGMENT_BIGFOOT": {
       "item": "minecraft:lead",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/bigfoots_bola"
     },
     "GIANT_FRAGMENT_BOULDER": {
@@ -4713,7 +4859,7 @@
     },
     "GLACIAL_FRAGMENT": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/island_relevant/winter/glacial_fragment"
     },
     "GLACIATED_BRAINS": {
@@ -4745,7 +4891,7 @@
       "texture": "ewogICJ0aW1lc3RhbXAiIDogMTc1OTc2NTQ2MTk4MiwKICAicHJvZmlsZUlkIiA6ICJhODMwMTUxNzNlOGQ0MWEyOGY0ZDk1ZDM2Njc4MGJmNCIsCiAgInByb2ZpbGVOYW1lIiA6ICJTdGFybGl0R2FtZXMiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvN2Y2OTNlNDJiYTNiNzYzMjkyZTdkZTI2ZmQyYjBhMDhmY2VlM2JlYzJlMDE3MDc1ZGM2NmRmYzRhOTMyYWE2NCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
     },
     "GLOSSY_GEMSTONE": {
-      "item": "minecraft:dye",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/cole/glossy_gemstone"
     },
@@ -4822,7 +4968,7 @@
     },
     "GOLDEN_TOOTH": {
       "item": "minecraft:gold_nugget",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/wolf/golden_tooth"
     },
     "GOLD_INGOT": {
@@ -4841,10 +4987,9 @@
       "model": "minecraft:gravel"
     },
     "GREEN_CANDY": {
-      "item": "minecraft:skull",
+      "item": "minecraft:paper",
       "glint": false,
-      "model": "minecraft:player_head",
-      "texture": "ewogICJ0aW1lc3RhbXAiIDogMTcyMDA0MzA4ODM1NSwKICAicHJvZmlsZUlkIiA6ICIyMWNjMzkxZmNkMjc0NzY5OTg5Y2M3M2VjYWRiNTE3YiIsCiAgInByb2ZpbGVOYW1lIiA6ICJHT1NUTFk5NyIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9lMzFjMGJkNzZhNjU1ZDVkOGZlYTViMDZkYWFmMWZiOGQ4MDYwYmYwODIzZWJiYzZlYjZmOTljOGVlNWEzNWFhIgogICAgfQogIH0KfQ=="
+      "model": "hypixel_skyblock:item/great_spook/green_candy"
     },
     "GREEN_GIFT": {
       "item": "minecraft:skull",
@@ -5038,12 +5183,12 @@
     },
     "JUNGLE_KEY": {
       "item": "minecraft:tripwire_hook",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/jungle_key"
     },
     "KADA_LEAD": {
       "item": "minecraft:lead",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/kada_lead"
     },
     "KARATE_FISH_BRONZE": {
@@ -5058,7 +5203,7 @@
     },
     "KISMET_FEATHER": {
       "item": "minecraft:feather",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/community_center/bits_shop/kismet_feather"
     },
     "KUUDRA_TEETH": {
@@ -5098,17 +5243,17 @@
     },
     "LEATHER_CLOTH": {
       "item": "minecraft:leather",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/leather_cloth"
     },
     "LIGHT_BAIT": {
       "item": "minecraft:paper",
       "glint": false,
-      "model": "hypixel_skyblock:item/fishing/bait/light_bait"
+      "model": "hypixel_skyblock:item/fishing/bait/legendary_bait"
     },
     "LIVID_FRAGMENT": {
       "item": "minecraft:netherbrick",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:nether_brick"
     },
     "LOG": {
@@ -5164,12 +5309,12 @@
     },
     "LUMINO_FIBER": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/lumino_fiber"
     },
     "LUMP_OF_MAGMA": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/lump_of_magma"
     },
     "LUSHLILAC": {
@@ -5301,12 +5446,12 @@
     },
     "MOLTEN_POWDER": {
       "item": "minecraft:blaze_powder",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/blaze/tokens/molten_powder"
     },
     "MOOGMA_PELT": {
-      "item": "minecraft:leather",
-      "glint": true,
+      "item": "minecraft:paper",
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/moogma_pelt"
     },
     "MOONFLOWER": {
@@ -5369,22 +5514,22 @@
     },
     "NULL_ATOM": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/enderman/crafts/null_atom"
     },
     "NULL_OVOID": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/enderman/null_ovoid"
     },
     "NULL_SPHERE": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/enderman/null_sphere"
     },
     "NURSE_SHARK_TOOTH": {
-      "item": "minecraft:ghast_tear",
-      "glint": true,
+      "item": "minecraft:paper",
+      "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/marina/nurse_shark_tooth"
     },
     "OBFUSCATED_FISH_1_BRONZE": {
@@ -5563,19 +5708,18 @@
       "model": "minecraft:carved_pumpkin"
     },
     "PUMPKIN_GUTS": {
-      "item": "minecraft:pumpkin_seeds",
-      "glint": true,
-      "model": "minecraft:pumpkin_seeds"
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/great_spook/pumpkin_guts"
     },
     "PURPLE_CANDY": {
-      "item": "minecraft:skull",
+      "item": "minecraft:paper",
       "glint": false,
-      "model": "minecraft:player_head",
-      "texture": "ewogICJ0aW1lc3RhbXAiIDogMTYwMzQxNDc0NTAyNSwKICAicHJvZmlsZUlkIiA6ICIyYzEwNjRmY2Q5MTc0MjgyODRlM2JmN2ZhYTdlM2UxYSIsCiAgInByb2ZpbGVOYW1lIiA6ICJOYWVtZSIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS85MTYxMWQ4NzRlODc0ZTMyMmExMTk5YjNiN2I5ZTkzNGJiYjBkYmVkNTg3ZWU4ZmNkNmNjYzFiMDdlMjgxNjUxIgogICAgfQogIH0KfQ=="
+      "model": "hypixel_skyblock:item/great_spook/purple_candy"
     },
     "PYROCLASTIC_SCALE": {
-      "item": "minecraft:prismarine_shard",
-      "glint": true,
+      "item": "minecraft:paper",
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/pyroclastic_scale"
     },
     "QUARTZ": {
@@ -5705,7 +5849,7 @@
       "model": "minecraft:oxeye_daisy"
     },
     "REFINED_MINERAL": {
-      "item": "minecraft:dye",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/cole/refined_mineral"
     },
@@ -5721,18 +5865,18 @@
     },
     "REVENANT_FLESH": {
       "item": "minecraft:rotten_flesh",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/zombie/revenant_flesh"
     },
     "REVENANT_VISCERA": {
       "item": "minecraft:cooked_porkchop",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/zombie/revenant_viscera"
     },
     "REVERSE_REFORGE_STONE_CORE": {
-      "item": "minecraft:clay_ball",
+      "item": "minecraft:paper",
       "glint": false,
-      "model": "minecraft:popped_chorus_fruit"
+      "model": "hypixel_skyblock:item/fishing/lotus_atoll/eroc_enots_egrofer"
     },
     "RITUAL_RESIDUE": {
       "item": "minecraft:paper",
@@ -5878,7 +6022,7 @@
     },
     "SCARF_FRAGMENT": {
       "item": "minecraft:red_flower",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:poppy"
     },
     "SCORCHED_CRAB_STICK": {
@@ -5929,7 +6073,7 @@
       "model": "hypixel_skyblock:item/community_center/mayor/marina/shark_bait"
     },
     "SHARK_FIN": {
-      "item": "minecraft:prismarine_shard",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/marina/shark_fin"
     },
@@ -5947,7 +6091,7 @@
     },
     "SILVER_FANG": {
       "item": "minecraft:ghast_tear",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/silver_fang"
     },
     "SINGED_POWDER": {
@@ -6015,7 +6159,7 @@
     },
     "SORROW": {
       "item": "minecraft:ghast_tear",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/sorrow"
     },
     "SOULFLOW": {
@@ -6045,7 +6189,7 @@
     },
     "SPELL_POWDER": {
       "item": "minecraft:glowstone_dust",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/spell_powder"
     },
     "SPELL_SOOT": {
@@ -6077,7 +6221,7 @@
     },
     "SPIRIT_LEAP": {
       "item": "minecraft:ender_pearl",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/island_relevant/dungeons/spirit_leap"
     },
     "SPONGE": {
@@ -6091,10 +6235,9 @@
       "model": "hypixel_skyblock:item/fishing/bait/spooky_bait"
     },
     "SPOOKY_SHARD": {
-      "item": "minecraft:skull",
+      "item": "minecraft:paper",
       "glint": false,
-      "model": "minecraft:player_head",
-      "texture": "ewogICJ0aW1lc3RhbXAiIDogMTY5ODMzMzYxODQyNCwKICAicHJvZmlsZUlkIiA6ICI0YzhjNTIxZjMxZDI0ZDc1OThlNTI4YjRlODExOGMwNiIsCiAgInByb2ZpbGVOYW1lIiA6ICJTZXR5YXdhbiIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS9kODg0ZWQxOTUwYmI4YjE5OGFkYTgxOTE2ODQ0MDBiZDY2NDBlMDM3MTA0ODFjODEyMmI3ODBiOWVkMWJkOThjIgogICAgfQogIH0KfQ=="
+      "model": "hypixel_skyblock:item/great_spook/spooky_fragment"
     },
     "SQUASH": {
       "item": "minecraft:skull",
@@ -6145,7 +6288,7 @@
       "texture": "ewogICJ0aW1lc3RhbXAiIDogMTc2Mjc3NTk4ODM0MiwKICAicHJvZmlsZUlkIiA6ICI3NjFjOTZhOTgzNzc0ODUwODc4ZjgwYWY4MzIyMzgxZSIsCiAgInByb2ZpbGVOYW1lIiA6ICJzcGlmZnRvcGlhOCIsCiAgInNpZ25hdHVyZVJlcXVpcmVkIiA6IHRydWUsCiAgInRleHR1cmVzIiA6IHsKICAgICJTS0lOIiA6IHsKICAgICAgInVybCIgOiAiaHR0cDovL3RleHR1cmVzLm1pbmVjcmFmdC5uZXQvdGV4dHVyZS80YzJiNzk3ZTcxNzJhMDUxNjllMzEzNzM5OTA4NTE1ODY0ZDZiMzcyZjlhNWVjYzc3MmY4MWQ5YzRlNDAyYTU0IiwKICAgICAgIm1ldGFkYXRhIiA6IHsKICAgICAgICAibW9kZWwiIDogInNsaW0iCiAgICAgIH0KICAgIH0KICB9Cn0="
     },
     "STRETCHING_STICKS": {
-      "item": "minecraft:stick",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/island_relevant/foraging_2/stretching_sticks"
     },
@@ -6208,7 +6351,7 @@
     },
     "SUPERBOOM_TNT": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/superboom_tnt"
     },
     "SUPERIOR_FRAGMENT": {
@@ -6223,7 +6366,7 @@
     },
     "SUPER_EGG": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:turtle_egg"
     },
     "SUSPICIOUS_SCRAP": {
@@ -6243,12 +6386,12 @@
     },
     "TARANTULA_SILK": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/spider/tarantula_silk"
     },
     "TARANTULA_WEB": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/spider/tarantula_web"
     },
     "TENDER_WOOD": {
@@ -6269,7 +6412,7 @@
     },
     "THORN_FRAGMENT": {
       "item": "minecraft:ghast_tear",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:ghast_tear"
     },
     "THUNDERLING": {
@@ -6284,8 +6427,8 @@
       "model": "hypixel_skyblock:item/uncategorized/thunder_fragment"
     },
     "TIGER_SHARK_TOOTH": {
-      "item": "minecraft:ghast_tear",
-      "glint": true,
+      "item": "minecraft:paper",
+      "glint": false,
       "model": "hypixel_skyblock:item/community_center/mayor/marina/tiger_shark_tooth"
     },
     "TIMESTALK": {
@@ -6301,7 +6444,7 @@
     },
     "TOKEN_OF_THE_CENTURY": {
       "item": "minecraft:skull",
-      "glint": true,
+      "glint": false,
       "model": "minecraft:player_head",
       "texture": "ewogICJ0aW1lc3RhbXAiIDogMTczNTM3OTQyMzEyNiwKICAicHJvZmlsZUlkIiA6ICI1ODc5MjNlNDkxMzM0ZDMzYWE4ZjQ3ZWJkZTljOTc3MiIsCiAgInByb2ZpbGVOYW1lIiA6ICJFbGV2ZW5mb3VyMTAiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvMjA4OGYyZWI4NjI4YzRjOWE5MTM1MDYzNjc2NmRlYTIyY2Q2ZmRlODI0MGM2NGI0M2EyY2NmZmJiYjM2OTI4ZCIsCiAgICAgICJtZXRhZGF0YSIgOiB7CiAgICAgICAgIm1vZGVsIiA6ICJzbGltIgogICAgICB9CiAgICB9CiAgfQp9"
     },
@@ -6342,7 +6485,7 @@
     },
     "TUNGSTEN_KEY": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/glacite/tungsten/tungsten_key"
     },
     "TURTLELLINI": {
@@ -6363,7 +6506,7 @@
     },
     "UMBER_KEY": {
       "item": "minecraft:deadbush",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/glacite/umber/umber_key"
     },
     "UNDEAD_CATALYST": {
@@ -6394,7 +6537,7 @@
     },
     "VEILSHROOM_BUNCH": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/island_relevant/foraging_3/resources/veilshroom_bunch"
     },
     "VINESAP": {
@@ -6522,7 +6665,7 @@
     },
     "WITHER_CATALYST": {
       "item": "minecraft:paper",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/wither_catalyst"
     },
     "WITHER_SOUL": {
@@ -6532,7 +6675,7 @@
     },
     "WOLF_TOOTH": {
       "item": "minecraft:ghast_tear",
-      "glint": true,
+      "glint": false,
       "model": "hypixel_skyblock:item/slayer/wolf/wolf_tooth"
     },
     "WOODEN_BAIT": {
@@ -6551,7 +6694,7 @@
       "model": "hypixel_skyblock:item/uncategorized/worm_bait"
     },
     "WORM_MEMBRANE": {
-      "item": "minecraft:rotten_flesh",
+      "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/uncategorized/worm_membrane"
     },
@@ -6650,6 +6793,177 @@
       "item": "minecraft:paper",
       "glint": false,
       "model": "hypixel_skyblock:item/collections/gemstone/peridot/flawless_peridot_gem"
+    },
+    "COMMON_BAIT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/bait/common_bait"
+    },
+    "ENCHANTED_COOKED_PUFFERFISH": {
+      "item": "minecraft:paper",
+      "glint": true,
+      "model": "hypixel_skyblock:item/fishing/misc/enchanted_cooked_pufferfish"
+    },
+    "ENCHANTED_COOKED_TROPICAL_FISH": {
+      "item": "minecraft:paper",
+      "glint": true,
+      "model": "hypixel_skyblock:item/fishing/misc/enchanted_cooked_tropical_fish"
+    },
+    "ENCHANTED_INK_PUDDLE": {
+      "item": "minecraft:paper",
+      "glint": true,
+      "model": "hypixel_skyblock:item/fishing/misc/enchanted_ink_puddle"
+    },
+    "GLISTENING_SCALE": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/glistening_scale"
+    },
+    "HYDRA_HEART": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/hydra_heart"
+    },
+    "INFERNO_FRAGMENT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/slayer/wolf/inferno_fragment"
+    },
+    "INK_SPLAT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/ink_splat"
+    },
+    "LEECH_SUCKER": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/leech_sucker"
+    },
+    "MYTHIC_BAIT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/bait/mythic_bait"
+    },
+    "RARE_BAIT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/bait/rare_bait"
+    },
+    "REVENANT_FRAGMENT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/slayer/wolf/revenant_fragment"
+    },
+    "SOGGY_SKULL": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/soggy_skull"
+    },
+    "SVEN_FRAGMENT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/slayer/wolf/sven_fragment"
+    },
+    "TARANTULA_FRAGMENT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/slayer/wolf/tarantula_fragment"
+    },
+    "UNCOMMON_BAIT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/bait/uncommon_bait"
+    },
+    "VINYL_BEETLE": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_mellohi"
+    },
+    "VINYL_BUZZIN_BEATS": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_ward"
+    },
+    "VINYL_CICADA_SYMPHONY": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_blocks"
+    },
+    "VINYL_CRICKET_CHOIR": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_chirp"
+    },
+    "VINYL_DYNAMITES": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_strad"
+    },
+    "VINYL_EARTHWORM_ENSEMBLE": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_mall"
+    },
+    "VINYL_FIREFLY": {
+      "item": "minecraft:record_blocks",
+      "glint": false,
+      "model": "minecraft:music_disc_pigstep"
+    },
+    "VINYL_IMAGINE_DRAGONFLIES": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_relic"
+    },
+    "VINYL_PRAY_FOR_ME": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_creator"
+    },
+    "VINYL_PRETTY_FLY": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_stal"
+    },
+    "VINYL_RODENT_REVOLUTION": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_13"
+    },
+    "VINYL_SLOW_AND_GROOVY": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_far"
+    },
+    "VINYL_WINGS_OF_HARMONY": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:music_disc_wait"
+    },
+    "VOIDGLOOM_FRAGMENT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/slayer/wolf/voidgloom_fragment"
+    },
+    "WALKER_SCUTE": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "hypixel_skyblock:item/fishing/misc/slippery_scale"
+    },
+    "COPPER_INGOT": {
+      "item": "minecraft:paper",
+      "glint": false,
+      "model": "minecraft:copper_ingot"
+    },
+    "ENCHANTED_COPPER_INGOT": {
+      "item": "minecraft:paper",
+      "glint": true,
+      "model": "minecraft:copper_ingot"
+    },
+    "ENCHANTED_COPPER_BLOCK": {
+      "item": "minecraft:paper",
+      "glint": true,
+      "model": "minecraft:copper_block"
     }
-  }
+  },
+  "revision": "4f427812ece6bc0fa47a837f50790cbc79fd7b9d"
 }

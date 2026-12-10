@@ -58,6 +58,17 @@ object FloydCalculator : Module(
         on<ScreenEvent.MouseRelease> {
             if (screen is ChatScreen && stopDragging()) cancel()
         }
+        on<ScreenEvent.MouseScroll> {
+            if (screen is ChatScreen) {
+                val panelX = calculatorHud.visibleX(FloydCalculatorScreen.PANEL_WIDTH * calculatorHud.scale)
+                val panelY = calculatorHud.visibleY(FloydCalculatorScreen.PANEL_HEIGHT * calculatorHud.scale)
+                if (FloydCalculatorScreen.scrollHistoryAt(
+                    (HudManager.renderSpaceMouseX() - panelX) / calculatorHud.scale,
+                    (HudManager.renderSpaceMouseY() - panelY) / calculatorHud.scale,
+                    vertical,
+                )) cancel()
+            }
+        }
     }
 
     @JvmStatic

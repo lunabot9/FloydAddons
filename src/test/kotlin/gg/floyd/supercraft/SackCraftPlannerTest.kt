@@ -4,6 +4,27 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class SackCraftPlannerTest {
+    @Test fun `new sack materials are named and enchanted fishing compresses into new tiers`() {
+        val data=javaClass.getResourceAsStream("/assets/floydaddons/data/sack_supercraft.json")!!.reader().use(com.google.gson.JsonParser::parseReader).asJsonObject
+        val sacks=data.getAsJsonObject("sacks")
+        val names=data.getAsJsonObject("names")
+        for ((_,sack) in sacks.entrySet()) for (id in sack.asJsonObject.getAsJsonArray("contents")) {
+            assertTrue(names.has(id.asString),"Missing sack item name: $id")
+        }
+        assertTrue(sacks["Fishing"].asJsonObject["contents"].asJsonArray.any { it.asString=="INK_SPLAT" })
+        assertTrue(sacks["Mining"].asJsonObject["contents"].asJsonArray.any { it.asString=="COPPER_INGOT" })
+        for (id in listOf("ENCHANTED_COPPER_INGOT","ENCHANTED_COPPER_BLOCK")) {
+            assertTrue(sacks["Enchanted Mining"].asJsonObject["contents"].asJsonArray.any { it.asString==id })
+        }
+        assertEquals("Mining",SackCraftPlanner.sackName("Beginner Mining Sack",sacks.keySet()))
+        val recipes=data.getAsJsonArray("recipes").map { e->val r=e.asJsonObject;SackRecipe(r["output"].asString,r["count"].asLong,r["ingredients"].asJsonObject.entrySet().associate { it.key to it.value.asLong }) }
+        for ((input,output) in mapOf("ENCHANTED_PUFFERFISH" to "ENCHANTED_COOKED_PUFFERFISH","ENCHANTED_CLOWNFISH" to "ENCHANTED_COOKED_TROPICAL_FISH","ENCHANTED_INK_SACK" to "ENCHANTED_INK_PUDDLE","COPPER_INGOT" to "ENCHANTED_COPPER_INGOT","ENCHANTED_COPPER_INGOT" to "ENCHANTED_COPPER_BLOCK")) {
+            val targets=SackCraftPlanner.familyRecipes(recipes).filter { it.output==output }
+            val plan=SackCraftPlanner.plan(mapOf(input to 321L),targets,emptySet())
+            assertEquals(mapOf(input to 1L,output to 2L),plan.remaining)
+            assertTrue(SackCraftPlanner.plan(mapOf(input to 321L),targets,setOf(output)).steps.isEmpty())
+        }
+    }
     @Test fun `missing or abbreviated gemstone tier counts never fall back to weighted total`() {
         assertTrue(SackCraftPlanner.sackStock("ROUGH_RUBY_GEM","Stored: 62,690/18.3M",true).isEmpty())
         assertTrue(SackCraftPlanner.sackStock("ROUGH_RUBY_GEM","Rough: 1.2k\nFlawed: 80\nFine: 7\nStored: 62,690/18.3M",true).isEmpty())

@@ -222,7 +222,7 @@ object FloydMobEsp : Module(
     @JvmStatic fun replacesNameTag(entity: Entity): Boolean {
         if (!enabled || (display != 0 && display != 2) || (!showHealth && !showEquipment)) return false
         val mob = if (entity is ArmorStand) armorStandToMob[entity.id]?.let { mc.level?.getEntity(it) } else entity
-        return mob is LivingEntity && mc.player?.let {
+        return mob is LivingEntity && !isStarTarget(mob) && mc.player?.let {
             mob.distanceToSqr(it) <= 64.0 * 64.0 && shouldRenderDirectEntity(mob, it)
         } == true
     }
@@ -234,12 +234,13 @@ object FloydMobEsp : Module(
     private fun matchingMobs(): List<LivingEntity> {
         val player = mc.player ?: return emptyList()
         return mc.level?.entitiesForRendering()?.filterIsInstance<LivingEntity>()?.filter {
-            !it.isRemoved && !it.isSpectator && it.distanceToSqr(player) <= 64.0 * 64.0 && shouldRenderDirectEntity(it, player)
+            !it.isRemoved && !it.isSpectator && !isStarTarget(it) && it.distanceToSqr(player) <= 64.0 * 64.0 && shouldRenderDirectEntity(it, player)
         }?.sortedByDescending { it.distanceToSqr(player) } ?: emptyList()
     }
 
     fun renderOverhead(graphics: GuiGraphics) {
         overheadPlayers = 0; overheadItems = 0; overheadNames.clear()
+        if (mc.screen != null || mc.options.hideGui) return
         if (!enabled || (display != 0 && display != 2) || (!showHealth && !showEquipment)) return
         for (mob in matchingMobs()) {
             val anchor = mob.renderPos.add(0.0, mob.bbHeight + .6, 0.0)
@@ -276,6 +277,7 @@ object FloydMobEsp : Module(
     }
 
     private fun shouldRenderDirectEntity(entity: Entity, player: Player): Boolean {
+        if (FloydHideOthersSlayerBosses.shouldHide(entity)) return false
         if (entity === player || entity is ArmorStand || isRealPlayer(entity)) return false
         return resolvedMobIds.contains(entity.id) || matchesNameFilter(entity) || matchesTypeFilter(entity)
     }
@@ -285,6 +287,7 @@ object FloydMobEsp : Module(
         tracerTargetsByColor: MutableMap<Int, MutableList<net.minecraft.world.phys.Vec3>>?
     ) {
         for (label in level.entitiesForRendering().filterIsInstance<ArmorStand>()) {
+            if (FloydHideOthersSlayerBosses.shouldHide(label)) continue
             val isStar = starMobs && (
                 isStarMobLabelText(label.name.string) || isStarMobLabelText(label.displayName.string)
                 )
@@ -422,6 +425,10 @@ object FloydMobEsp : Module(
                 isStarMobLabelText(entity.displayName.string) ||
                 entity.customName?.string?.let(::isStarMobLabelText) == true
             )
+
+    /** Star-mob ESP only adds geometry; it never adds name, health or equipment panels. */
+    fun isStarTarget(entity: Entity): Boolean = starMobs &&
+        (isStarMobLabel(entity) || resolvedMobNames[entity.id]?.let(::isStarMobLabelText) == true)
 
     private fun pairArmorStandLabel(label: ArmorStand, mob: LivingEntity) {
         armorStandToMob[label.id] = mob.id
@@ -661,6 +668,7 @@ object FloydMobEsp : Module(
             "showEquipment" to showEquipment,
             "overhead" to mapOf("count" to overheadPlayers, "items" to overheadItems, "names" to overheadNames.toList()),
             "outlineCount" to (level?.entitiesForRendering()?.count { shouldOutline(it) } ?: 0),
+            "starTargetCount" to (level?.entitiesForRendering()?.count { it !is ArmorStand && isStarTarget(it) } ?: 0),
             "hitboxes" to hitboxes,
             "starMobs" to starMobs,
             "nameFilters" to nameFilterIds().toList(),

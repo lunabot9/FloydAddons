@@ -125,6 +125,8 @@ object ModuleManager {
             ClickGUIModule, LegacyClickGUIModule,
             gg.floyd.supercraft.SackSupercraft,
             FloydSackTracker,
+            gg.floyd.features.impl.render.FloydGemstoneTracker,
+            gg.floyd.features.impl.render.FloydHideOthersSlayerBosses,
 
             // FloydAddons feature groups.
             gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger, FloydChinaHat,
@@ -151,6 +153,7 @@ object ModuleManager {
 
         Module.toggleListener = FloydNotifier::onModuleToggled
         HudElementRegistry.attachElementBefore(VanillaHudElements.SLEEP, HUD_LAYER, ModuleManager::render)
+        FloydDarkMode.registerHudTint()
         HudElementRegistry.addLast(fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "companion_foreground")) { graphics, _ ->
             if (mc.level != null && mc.player != null && mc.screen != HudManager && !mc.options.hideGui) {
                 graphics.nextStratum()
@@ -276,22 +279,26 @@ object ModuleManager {
     fun render(guiGraphics: GuiGraphics, tickCounter: DeltaTracker) {
         if (mc.level == null || mc.player == null || mc.screen == HudManager || mc.options.hideGui) return
 
-        FloydPerf.section("HudLayer.darkMode") {
-            FloydDarkMode.renderHudBackdrop(guiGraphics)
-        }
         FloydPerf.section("HudLayer.crosshair") {
             FloydCrosshairChanger.render(guiGraphics)
         }
         FloydNotifier.render(guiGraphics)
 
-        // The overhead ESP nameplates now render from the world-end post-HUD pass (PostHudOverlay), like
-        // the other Floyd panels, so they stay visible with any screen open and composite under GUIs.
+        // Submit projected world labels before HUD panels so calculator/inventory/scoreboard UI covers
+        // them too, including when no Minecraft screen is open.
         val safeHudLayer = FloydCompatibility.shouldUseSafeHudLayer()
         val savedProjectionMatrix = if (safeHudLayer) com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrixBuffer() else null
         val savedProjectionType = if (safeHudLayer) com.mojang.blaze3d.systems.RenderSystem.getProjectionType() else null
         val savedFog = if (safeHudLayer) com.mojang.blaze3d.systems.RenderSystem.getShaderFog() else null
 
         try {
+            FloydMobEsp.renderOverhead(guiGraphics)
+            if (safeHudLayer) {
+                FloydPerf.section("HudLayer.playerEspOverhead") {
+                    FloydPlayerEsp.renderOverheadOnHudLayer(guiGraphics)
+                }
+            }
+            guiGraphics.nextStratum()
             guiGraphics.pose().pushMatrix()
             try {
                 val sf = mc.window.guiScale
@@ -303,14 +310,6 @@ object ModuleManager {
                 }
             } finally {
                 guiGraphics.pose().popMatrix()
-            }
-            FloydMobEsp.renderOverhead(guiGraphics)
-            // Projected ESP coordinates are GUI units. Pixel-based HUD widgets above use an
-            // inverse GUI scale, so submit the nameplates after restoring the normal GUI pose.
-            if (safeHudLayer) {
-                FloydPerf.section("HudLayer.playerEspOverhead") {
-                    FloydPlayerEsp.renderOverheadOnHudLayer(guiGraphics)
-                }
             }
         } finally {
             if (safeHudLayer) {

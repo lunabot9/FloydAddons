@@ -297,6 +297,8 @@ object FloydOneConfig {
                 addMetadata("min", setting.minimum.toFloat())
                 addMetadata("max", setting.maximum.toFloat())
                 addMetadata("step", setting.step.toFloat())
+                if (setting.minutesSeconds) addMetadata("formatter",
+                    org.polyfrost.oneconfig.api.config.v1.ValueFormatter { setting.formattedValue(it) })
             }
         is SelectorSetting -> property(id, title, setting.description, setting.default,
             { setting.value }, { setting.value = it }, Visualizer.DropdownVisualizer::class.java).apply {

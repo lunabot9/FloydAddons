@@ -60,6 +60,8 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     private var deadline=0L
     private var nextAt=0L
     private var menu:ChestMenu?=null
+    private var previousRecipeMenu:net.minecraft.world.inventory.AbstractContainerMenu?=null
+    private var awaitingRecipeMenu=false
     private var items=emptyList<ItemStack>()
     private var revision=0L
     private var sentRevision=0L
@@ -201,7 +203,7 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
             phase=Phase.SACK_LIST;status="Opening Sack of Sacks";deadline=now()+12000;send("sacks")
         }
     }
-    fun stop(reason:String="Stopped") { phase=Phase.IDLE;status=reason;pendingOutput=0;steps=emptyList();remaining=0;navigationClicks=0;pausedAt=0;maxSelected=false;maxButton=-1 }
+    fun stop(reason:String="Stopped") { phase=Phase.IDLE;status=reason;pendingOutput=0;steps=emptyList();remaining=0;navigationClicks=0;pausedAt=0;maxSelected=false;maxButton=-1;awaitingRecipeMenu=false;previousRecipeMenu=null }
     internal fun allowed():Boolean {
         if(mc.singleplayerServer!=null)return true
         val host=mc.currentServer?.ip?.substringBefore(':')?.lowercase() ?: return false
@@ -284,6 +286,10 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     private fun openRecipe() {
         val step=steps.getOrNull(stepIndex) ?: run { stop("Finished: $confirmedCrafts confirmed crafts");modMessage(status);return }
         phase=Phase.RECIPE;navigationClicks=0;maxSelected=false;maxButton=-1;deadline=now()+12000;nextAt=now()+delay.toLong()
+        // A repeated/capped recipe has the same output and controls as the old screen.
+        // Its presence is not acknowledgement of the newly requested recipe.
+        previousRecipeMenu=(mc.screen as? AbstractContainerScreen<*>)?.menu
+        awaitingRecipeMenu=true
         status="Opening ${catalog.names[step.recipe.output]} recipe"
         send("recipe "+catalog.names.getValue(step.recipe.output))
     }
@@ -303,6 +309,10 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
             steps=plan.steps;stepIndex=0;remaining=steps[0].crafts;openRecipe();return
         }
         val screen=mc.screen as? AbstractContainerScreen<*> ?: return
+        if(awaitingRecipeMenu) {
+            if(screen.menu===previousRecipeMenu)return
+            awaitingRecipeMenu=false;previousRecipeMenu=null
+        }
         if(!attach(screen.menu.containerId))return
         val title=clean(screen.title.string)
         if(phase==Phase.SACK_LIST) {
@@ -394,5 +404,5 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     }
     override fun onDisable() { stop("Disabled");super.onDisable() }
     fun state()=mapOf("phase" to phase.name,"status" to status,"sack" to selected,"step" to stepIndex,"steps" to steps.size,"remainingCrafts" to remaining,
-        "confirmedCrafts" to confirmedCrafts,"awaitingOutput" to pendingOutput,"intoSacks" to intoSacks,"revision" to revision,"exceptions" to protected().toList(),"availableSacks" to names(),"seenSacks" to observedSacks.toList(),"listRequests" to listRequests,"transactions" to transactions,"ledger" to ledger.toMap())
+        "confirmedCrafts" to confirmedCrafts,"awaitingOutput" to pendingOutput,"awaitingRecipeMenu" to awaitingRecipeMenu,"intoSacks" to intoSacks,"revision" to revision,"exceptions" to protected().toList(),"availableSacks" to names(),"seenSacks" to observedSacks.toList(),"listRequests" to listRequests,"transactions" to transactions,"ledger" to ledger.toMap())
 }

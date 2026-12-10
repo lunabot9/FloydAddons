@@ -41,6 +41,7 @@ object FloydPanelStyle : Module(
         MUSIC_OVERLAY("Music Overlay"),
         SKYBLOCK_LEVEL_7_GUIDE("SkyBlock LVL 7 Guide"),
         ESP_OVERHEAD("ESP Overhead"),
+        GEMSTONE_TRACKER("Gemstone Tracker"),
     }
 
     private val blurTypes = listOf("Gaussian", "Box")

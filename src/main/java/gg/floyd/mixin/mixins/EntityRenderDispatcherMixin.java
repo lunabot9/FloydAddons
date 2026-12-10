@@ -12,6 +12,17 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(EntityRenderDispatcher.class)
 public abstract class EntityRenderDispatcherMixin {
+    @Inject(method = "shouldRender", at = @At("HEAD"), cancellable = true)
+    private <E extends Entity> void floydaddons$hideOthersSlayerBosses(
+        E entity, net.minecraft.client.renderer.culling.Frustum frustum,
+        double cameraX, double cameraY, double cameraZ,
+        //? if >=26.3 {
+        /*float partialTick,
+        *///?}
+        CallbackInfoReturnable<Boolean> cir
+    ) {
+        if (gg.floyd.features.impl.render.FloydHideOthersSlayerBosses.hideForRendering(entity)) cir.setReturnValue(false);
+    }
     @Inject(method = "extractEntity", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void floydaddons$useVanillaMobPlayerModel(
         E entity,

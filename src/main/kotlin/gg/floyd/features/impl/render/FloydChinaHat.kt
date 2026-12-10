@@ -19,7 +19,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Oringo-style local cosmetic, using the modern deferred world geometry pass. */
-object FloydChinaHat : Module("China Hat", category = Category.RENDER,
+object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
     description = "Translucent rotating hat with rainbow, gradient, single, and theme colors.") {
     private val radius by NumberSetting("Radius", .7f, .5f, 1f, .01f, desc = "Hat brim radius.")
     private val height by NumberSetting("Height", .3f, .1f, .7f, .01f, desc = "Height above the brim.")

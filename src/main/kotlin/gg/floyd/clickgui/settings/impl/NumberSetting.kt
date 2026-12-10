@@ -30,7 +30,8 @@ class NumberSetting<E>(
     max: Number,
     increment: Number = 1,
     desc: String,
-    private val unit: String = ""
+    private val unit: String = "",
+    val minutesSeconds: Boolean = false,
 ) : RenderableSetting<E>(name, desc), Saving where E : Number, E : Comparable<E> {
 
     private val incrementDouble = increment.toDouble()
@@ -166,9 +167,17 @@ class NumberSetting<E>(
     private fun roundToIncrement(x: Number): Double =
         round((x.toDouble() / incrementDouble)) * incrementDouble
 
-    private fun getDisplay(): String =
-        if (valueDouble - floor(valueDouble) == 0.0)
-            "${(valueInt * 100.0).roundToInt() / 100}${unit}"
+    fun formattedValue(number: Number = value): String {
+        if (minutesSeconds) {
+            val seconds = number.toInt().coerceAtLeast(0)
+            return "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+        }
+        val numeric = number.toDouble()
+        return if (numeric - floor(numeric) == 0.0)
+            "${(numeric * 100.0).roundToInt() / 100}${unit}"
         else
-            "${(valueDouble * 100.0).roundToInt() / 100.0}${unit}"
+            "${(numeric * 100.0).roundToInt() / 100.0}${unit}"
+    }
+
+    private fun getDisplay(): String = formattedValue()
 }

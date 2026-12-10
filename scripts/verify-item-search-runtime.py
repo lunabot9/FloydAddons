@@ -60,7 +60,8 @@ def main():
     mouse(all_items["x"] + 15, all_items["y"] + 70, event="scroll", amount=-1)
     shot("page-two")
     assert panel()["page"] == 1
-    for skin in ["PET_SKIN_SCATHA_MECHA", "PET_SKIN_REINDEER_ELEMENTAL", "ICE_KNIGHT_PERSONALITY"]:
+    for skin in ["PET_SKIN_SCATHA_MECHA", "PET_SKIN_REINDEER_ELEMENTAL", "ICE_KNIGHT_PERSONALITY",
+                 "CLOVER_CROWN", "COPPER_PICKAXE", "STARRED_POOCH_SWORD", "FISH_AFFINITY_RELIC", "AUTOSTEP_TALISMAN"]:
         result = query("@" + skin, skin.lower())
         assert result["matches"] == 1 and result["tiles"][0]["id"] == skin
         tile = result["tiles"][0]
@@ -108,7 +109,7 @@ def main():
     for pet, input_pet, coins, seconds, materials in [
         ("ARMADILLO;1", "ARMADILLO;0", "10000", "10800", []),
         ("SHEEP;4", "SHEEP;3", "50000", "1800", ["ENCHANTED_MUTTON", "ENCHANTED_WOOL"]),
-        ("SCATHA;3", "SCATHA;2", "125000000", "604800", ["ENCHANTED_HARD_STONE"]),
+        ("SCATHA;3", "SCATHA;2", "250000", "86400", ["GEMSTONE_MIXTURE"]),
     ]:
         request("/chat", {"message": "/fa items"})
         shot("kat-open")
@@ -125,7 +126,7 @@ def main():
         assert layout["petPreviewMinLevel"] == 1 and layout["petPreviewMaxLevel"] == 100 and "[Lvl 1-Lvl 100]" in layout["petName"]
         assert not any("{" in line for line in layout["petLore"])
         if pet == "SCATHA;3":
-            assert layout["coinLabel"] == "125m" and layout["coinHover"] == "125,000,000"
+            assert layout["coinLabel"] == "250k" and layout["coinHover"] == "250,000"
             assert any("+1.25-125" in line for line in layout["petLore"])
             assert any("+1-100" in line for line in layout["petLore"])
             angle = 2 * math.pi * (len(layout["ingredients"]) - 1) / len(layout["ingredients"])
@@ -220,7 +221,7 @@ def main():
     assert p["hoveredItem"] == "HYPERION" and p["tooltipLoreLines"] > 0
     assert p["rightInset"] == 8 and p["y"] == 8 and p["cornerRadius"] == 8
     assert not p["headerVisible"] and p["backgroundColor"] == "#80000000"
-    p = query("@LAPIS_ARMOR_HELMET", "mob-search")
+    p = query("@LAPIS_CRYSTAL", "mob-search")
     tile = p["tiles"][0]
     mouse(tile["x"] + 8, tile["y"] + 8)
     shot("mob-drops")

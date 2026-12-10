@@ -19,6 +19,17 @@ import kotlin.test.assertTrue
 
 class FloydSkyBlockPackDisablerTest {
     @Test
+    fun `custom mob parts keep their models instead of reverting to carrier boots`() {
+        for (part in listOf("gold_golem/body", "gold_golem/head", "iron_golem/arm_left", "golemheart_5/cell_1")) {
+            assertFalse(FloydSkyBlockItemModelPolicy.shouldReplaceCurrentModel(
+                Identifier.parse("hypixel_skyblock:entity/$part"), true, false,
+            ))
+        }
+        assertTrue(FloydSkyBlockItemModelPolicy.shouldReplaceCurrentModel(
+            Identifier.parse("hypixel_skyblock:item/armor/some_boots"), true, false,
+        ))
+    }
+    @Test
     fun `matches official SkyBlock packs and leaves other games alone`() {
         assertTrue(FloydSkyBlockPackPolicy.isOfficialSkyBlockPack("https://resourcepacks.hypixel.net/SkyBlock/test/84.zip"))
         assertFalse(FloydSkyBlockPackPolicy.isOfficialSkyBlockPack("https://assets.hypixel.net/bedwars/pack.zip"))

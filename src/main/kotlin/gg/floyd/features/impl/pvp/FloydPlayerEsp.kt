@@ -154,6 +154,7 @@ object FloydPlayerEsp : Module(
     @JvmStatic
     fun replacesNameTag(entity: net.minecraft.world.entity.Entity): Boolean =
         enabled && (display == 0 || display == 2) && (showHealth || showEquipment) &&
+            !gg.floyd.features.impl.render.FloydMobEsp.isStarTarget(entity) &&
             entity is AbstractClientPlayer && entity !== mc.player && !entity.isSpectator &&
             (!realPlayersOnly || RealPlayerFilter.isRealPlayer(entity)) &&
             mc.player?.let { entity.distanceToSqr(it) <= 64.0 * 64.0 } == true
@@ -197,13 +198,13 @@ object FloydPlayerEsp : Module(
      * no screen projection, pxPerBlock, smoothing, quantize or easing anywhere — only the fixed world S.
      */
     fun renderOverheadBillboard(pose: PoseStack, camera: Vec3, cameraRotation: Quaternionf, bufferSource: MultiBufferSource.BufferSource) {
-        if (!enabled) return
         if (FloydCompatibility.shouldUseSafeHudLayer()) return
+        beginOverhead(if (mc.screen != null) "hidden by screen" else "world")
+        if (mc.screen != null || mc.options.hideGui) return
+        if (!enabled) return
         if (display != 0 && display != 2) return
         if (!showHealth && !showEquipment) return
         val self = mc.player ?: return
-
-        beginOverhead("world")
 
         // Equipment icons are real item models drawn through the vanilla item path, which depth-tests
         // against the world — so they'd vanish behind any block between you and the player, while the
@@ -222,6 +223,7 @@ object FloydPlayerEsp : Module(
 
         // Farthest-first so a nearer plate composits on top of a farther one when they overlap.
         for (player in otherPlayers().sortedByDescending { it.distanceToSqr(self) }) {
+            if (gg.floyd.features.impl.render.FloydMobEsp.isStarTarget(player)) continue
             if (player.distanceToSqr(self) > 64.0 * 64.0) continue
             val anchor = player.renderPos.add(0.0, player.bbHeight + OVERHEAD_ANCHOR_OFFSET, 0.0)
             drawOverheadBillboard(pose, player, anchor, camera, cameraRotation, bufferSource)
@@ -235,14 +237,15 @@ object FloydPlayerEsp : Module(
      * draw it on the normal HUD layer instead of the shared END_MAIN world-overlay pass.
      */
     fun renderOverheadOnHudLayer(graphics: GuiGraphics) {
-        if (!enabled) return
         if (!FloydCompatibility.shouldUseSafeHudLayer()) return
+        beginOverhead(if (mc.screen != null) "hidden by screen" else "deferred HUD")
+        if (mc.screen != null || mc.options.hideGui) return
+        if (!enabled) return
         if (display != 0 && display != 2) return
         if (!showHealth && !showEquipment) return
         val self = mc.player ?: return
-        beginOverhead("deferred HUD")
-
         for (player in otherPlayers().sortedByDescending { it.distanceToSqr(self) }) {
+            if (gg.floyd.features.impl.render.FloydMobEsp.isStarTarget(player)) continue
             if (player.distanceToSqr(self) > 64.0 * 64.0) continue
             val anchor = player.renderPos.add(0.0, player.bbHeight + OVERHEAD_ANCHOR_OFFSET, 0.0)
             val screen = WorldToScreen.project(anchor) ?: continue

@@ -23,6 +23,8 @@ object FloydCalculatorScreen {
         private const val TEXT_MUTED = 0xFFAAAAAA.toInt()
         private const val HISTORY_DRAWER_HEIGHT = 300f
         private const val HISTORY_ENTRY_HEIGHT = 54f
+        private const val HISTORY_LIST_HEIGHT = HISTORY_ENTRY_HEIGHT * 4
+        private var historyScroll = 0f
 
         private var historyOpen = false
         private var historyProgress = 0f
@@ -84,6 +86,7 @@ object FloydCalculatorScreen {
         internal fun pressAt(mouseX: Float, mouseY: Float): Boolean {
             if (historyButtonBounds().contains(mouseX, mouseY)) {
                 historyOpen = !historyOpen
+                if (historyOpen) historyScroll = 0f
                 lastHistoryAnimationNanos = System.nanoTime()
                 return true
             }
@@ -94,11 +97,13 @@ object FloydCalculatorScreen {
                 val clearBounds = Bounds(PANEL_WIDTH - inset - 58f, drawerTop + 12f, 58f, 28f)
                 if (clearBounds.contains(mouseX, mouseY) && FloydCalculator.engine.history.isNotEmpty()) {
                     FloydCalculator.engine.clearHistory()
+                    historyScroll = 0f
                     return true
                 }
-                FloydCalculator.engine.history.take(4).forEachIndexed { index, entry ->
-                    val entryBounds = Bounds(inset, drawerTop + 52f + index * HISTORY_ENTRY_HEIGHT, PANEL_WIDTH - inset * 2f, HISTORY_ENTRY_HEIGHT - 4f)
-                    if (entryBounds.contains(mouseX, mouseY)) {
+                clampHistoryScroll()
+                FloydCalculator.engine.history.forEachIndexed { index, entry ->
+                    val entryBounds = historyEntryBounds(drawerTop, index)
+                    if (historyListBounds(drawerTop).contains(mouseX, mouseY) && entryBounds.contains(mouseX, mouseY)) {
                         FloydCalculator.engine.recallHistory(entry)
                         historyOpen = false
                         lastHistoryAnimationNanos = System.nanoTime()
@@ -111,6 +116,21 @@ object FloydCalculatorScreen {
             val button = calculatorButtons().firstOrNull { it.bounds.contains(mouseX, mouseY) } ?: return false
             press(button.key)
             return true
+        }
+
+        internal fun scrollHistoryAt(mouseX: Float, mouseY: Float, amount: Double): Boolean {
+            if (!historyOpen || historyProgress < .5f || !historyListBounds(historyDrawerTop()).contains(mouseX, mouseY) || !amount.isFinite()) return false
+            historyScroll = (historyScroll - amount.toFloat() * HISTORY_ENTRY_HEIGHT).coerceIn(0f, maxHistoryScroll())
+            return true
+        }
+
+        private fun maxHistoryScroll() = (FloydCalculator.engine.history.size * HISTORY_ENTRY_HEIGHT - HISTORY_LIST_HEIGHT).coerceAtLeast(0f)
+        private fun clampHistoryScroll() { historyScroll = historyScroll.coerceIn(0f, maxHistoryScroll()) }
+        private fun historyListBounds(top: Float) = Bounds(panelInset(), top + 52f, PANEL_WIDTH - panelInset() * 2f, HISTORY_LIST_HEIGHT)
+        private fun historyEntryBounds(top: Float, index: Int): Bounds {
+            val list = historyListBounds(top)
+            return Bounds(list.x, list.y + index * HISTORY_ENTRY_HEIGHT - historyScroll,
+                list.width - if (maxHistoryScroll() > 0f) 10f else 0f, HISTORY_ENTRY_HEIGHT - 4f)
         }
 
         private fun drawCalculator(mouseX: Float, mouseY: Float) {
@@ -232,15 +252,26 @@ object FloydCalculatorScreen {
             if (history.isEmpty()) {
                 NVGRenderer.textCentered("There's no history yet", inset, drawerTop + 115f, PANEL_WIDTH - inset * 2f, 30f, 15f, TEXT_MUTED, font)
             } else {
-                history.take(4).forEachIndexed { index, entry ->
-                    val bounds = Bounds(inset, drawerTop + 52f + index * HISTORY_ENTRY_HEIGHT, PANEL_WIDTH - inset * 2f, HISTORY_ENTRY_HEIGHT - 4f)
-                    if (bounds.contains(mouseX, mouseY)) {
+                clampHistoryScroll()
+                val list = historyListBounds(drawerTop)
+                NVGRenderer.pushScissor(list.x, list.y, list.width, list.height)
+                history.forEachIndexed { index, entry ->
+                    val bounds = historyEntryBounds(drawerTop, index)
+                    if (bounds.y + bounds.height <= list.y || bounds.y >= list.y + list.height) return@forEachIndexed
+                    if (list.contains(mouseX, mouseY) && bounds.contains(mouseX, mouseY)) {
                         NVGRenderer.rect(bounds.x, bounds.y, bounds.width, bounds.height, FUNCTION_BUTTON_COLOR, 7f)
                     }
                     NVGRenderer.text(entry.expression, bounds.x + 8f, bounds.y + 6f, 12f, TEXT_MUTED, font)
                     val resultWidth = NVGRenderer.textWidth(entry.result, 20f, font)
                     NVGRenderer.text(entry.result, bounds.x + bounds.width - resultWidth - 8f, bounds.y + 25f, 20f, TEXT_PRIMARY, font)
                 }
+                if (maxHistoryScroll() > 0f) {
+                    val thumbHeight = (list.height * list.height / (history.size * HISTORY_ENTRY_HEIGHT)).coerceAtLeast(20f)
+                    val thumbY = list.y + historyScroll / maxHistoryScroll() * (list.height - thumbHeight)
+                    NVGRenderer.rect(list.x + list.width - 4f, list.y, 3f, list.height, withAlpha(TEXT_MUTED, 50), 1.5f)
+                    NVGRenderer.rect(list.x + list.width - 4f, thumbY, 3f, thumbHeight, accent, 1.5f)
+                }
+                NVGRenderer.popScissor()
             }
             NVGRenderer.popScissor()
         }
@@ -260,6 +291,25 @@ object FloydCalculatorScreen {
         }
 
         private fun historyDrawerTop(): Float = PANEL_HEIGHT - HISTORY_DRAWER_HEIGHT * smoothStep(historyProgress)
+
+        internal fun state(): Map<String, Any?> {
+            clampHistoryScroll()
+            val hud = FloydCalculator.calculatorHud
+            val list = historyListBounds(historyDrawerTop())
+            val button = historyButtonBounds()
+            return mapOf("historyOpen" to historyOpen, "historyProgress" to historyProgress,
+                "scrollOffset" to historyScroll, "maxScroll" to maxHistoryScroll(),
+                "x" to hud.visibleX(PANEL_WIDTH * hud.scale), "y" to hud.visibleY(PANEL_HEIGHT * hud.scale), "scale" to hud.scale,
+                "historyButtonX" to button.x, "historyButtonY" to button.y,
+                "historyListX" to list.x, "historyListY" to list.y, "historyListHeight" to list.height,
+                "display" to FloydCalculator.engine.display,
+                "visibleEntries" to if (!historyOpen) emptyList() else FloydCalculator.engine.history.mapIndexedNotNull { index, entry ->
+                    val bounds = historyEntryBounds(historyDrawerTop(), index)
+                    if (bounds.y + bounds.height <= list.y || bounds.y >= list.y + list.height) null
+                    else mapOf("index" to index, "expression" to entry.expression, "result" to entry.result,
+                        "x" to bounds.x, "y" to bounds.y, "height" to bounds.height)
+                })
+        }
 
         private fun smoothStep(value: Float): Float {
             val t = value.coerceIn(0f, 1f)

@@ -16,7 +16,7 @@ import net.minecraft.world.item.Items
 /** Offline-only proof of filtered silhouettes, per-filter colors, health, and six equipment slots. */
 object MobEspVisualFixture {
     private val ids = mutableListOf<Int>()
-    fun create() {
+    fun create(star: Boolean = false) {
         check(FabricLoader.getInstance().isDevelopmentEnvironment && mc.singleplayerServer != null) { "Offline development QA only" }
         val level = checkNotNull(mc.level)
         val player = checkNotNull(mc.player)
@@ -32,12 +32,19 @@ object MobEspVisualFixture {
         zombie.setItemSlot(EquipmentSlot.MAINHAND, ItemStack(Items.DIAMOND_SWORD))
         zombie.setItemSlot(EquipmentSlot.OFFHAND, ItemStack(Items.SHIELD))
         level.addEntity(zombie); ids.add(zombie.id)
+        if (star) {
+            val label = checkNotNull(ClientPreviewEntities.create(BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.withDefaultNamespace("armor_stand")).orElseThrow(), level) as? net.minecraft.world.entity.decoration.ArmorStand)
+            label.setPos(zombie.x, zombie.y + 2.2, zombie.z)
+            label.customName = Component.literal("✯ Star Zombie")
+            label.isInvisible = true
+            level.addEntity(label); ids.add(label.id)
+        }
         val cow = checkNotNull(ClientPreviewEntities.create(BuiltInRegistries.ENTITY_TYPE.getOptional(Identifier.withDefaultNamespace("cow")).orElseThrow(), level) as? LivingEntity)
         cow.setPos(player.x + 2, player.y, player.z - 7)
         cow.customName = Component.literal("Test Cow").withStyle(ChatFormatting.GREEN)
         level.addEntity(cow); ids.add(cow.id)
         FloydMobEsp.clearFilters()
-        FloydMobEsp.addTypeFilter("minecraft:zombie")
+        if (!star) FloydMobEsp.addTypeFilter("minecraft:zombie")
         FloydMobEsp.addTypeFilter("minecraft:cow")
         FloydMobEsp.setTypeFilterColor("minecraft:cow", "55FF55", false)
     }

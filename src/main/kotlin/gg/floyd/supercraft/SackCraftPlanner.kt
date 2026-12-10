@@ -28,7 +28,7 @@ object SackCraftPlanner {
     }.trim()
     fun key(value:String)=value.replace(Regex("§."),"").trim().uppercase().replace(Regex("[^A-Z0-9]+"),"_").trim('_')
     fun sackName(value:String,names:Set<String>):String? {
-        var normalized=key(value).replace(Regex("^(?:SMALL|MEDIUM|LARGE)_"),"").removeSuffix("_SACKS").removeSuffix("_SACK")
+        var normalized=key(value).replace(Regex("^(?:BEGINNER|SMALL|MEDIUM|LARGE)_"),"").removeSuffix("_SACKS").removeSuffix("_SACK")
         normalized=when(normalized) { "GEMSTONES"->"GEMSTONE";"DWARVEN_MINES"->"DWARVEN";else->normalized }
         return names.singleOrNull { key(it)==normalized }
     }

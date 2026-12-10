@@ -492,6 +492,7 @@ object FloydLocalControl : Module(
             "autoExperiments" to gg.floyd.features.impl.pvp.FloydAutoExperiments.state(),
             "hud" to FloydHud.state(),
             "inventoryHud" to FloydInventoryHud.state(),
+            "gemstoneTracker" to gg.floyd.features.impl.render.FloydGemstoneTracker.state(),
             "skyBlockLevel7Guide" to FloydSkyBlockLevel7Guide.state(),
             "customScoreboard" to FloydCustomScoreboard.state(),
             "musicOverlay" to FloydMusicOverlay.state(),
@@ -522,7 +523,12 @@ object FloydLocalControl : Module(
         root["legacyGui"] = LegacyFloydClickGUI.debugState()
         root["oneConfigGui"] = FloydOneConfig.state()
         root["sackTracker"] = gg.floyd.features.impl.render.FloydSackTracker.state()
-        root["calculator"] = mapOf("history" to FloydCalculator.engine.history)
+        root["hideOthersSlayerBosses"] = gg.floyd.features.impl.render.FloydHideOthersSlayerBosses.state()
+        root["slayerBossVisibilityFixture"] = gg.floyd.features.impl.render.SlayerBossVisibilityFixture.state()
+        root["sackSupercraft"] = gg.floyd.supercraft.SackSupercraft.state()
+        root["sackSupercraftPanel"] = gg.floyd.supercraft.SackSupercraftPanel.state()
+        root["sackSupercraftFixture"] = gg.floyd.supercraft.SackSupercraftFixture.state()
+        root["calculator"] = mapOf("history" to FloydCalculator.engine.history, "ui" to FloydCalculatorScreen.state())
         // ClickGUI deferred-text replay counts (P4): per-layer mc.font runs baked into the NVG PIP
         // last frame; deferralActive=false means FLOYD_NVG_TEXT=1 legacy, null = NVG not yet inited.
         root["nvgText"] = NvgTextReplay.debugState()
@@ -854,7 +860,10 @@ object FloydLocalControl : Module(
                 }
                 "fontWorldFixture" -> gg.floyd.utils.font.WorldFontCompatFixture.setEnabled(body["enabled"]?.asBoolean ?: true)
                 "playerEspFixture" -> gg.floyd.features.impl.pvp.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0)
-                "mobEspVisualFixture" -> gg.floyd.features.impl.render.MobEspVisualFixture.create()
+                "mobEspVisualFixture" -> gg.floyd.features.impl.render.MobEspVisualFixture.create(body["star"]?.asBoolean ?: false)
+                "slayerBossVisibilityFixture" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.create()
+                "slayerBossVisibilityOwner" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.changeOtherOwner(body["own"]?.asBoolean ?: false)
+                "slayerBossVisibilityClear" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.clear()
                 "safeHudFixture" -> FloydCompatibility.setSafeHudTestOverride(body["enabled"]?.asBoolean ?: true)
                 "profileSky" -> gg.floyd.utils.render.SkyGpuTimer.start(number(body, "frames")?.toInt() ?: 60)
                 "reloadConfig" -> ModuleManager.loadConfigurations()
