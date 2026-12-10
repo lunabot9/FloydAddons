@@ -23,5 +23,5 @@
 ## Compatibility and downloads
 
 - Includes the main-branch OneConfig 1.11 / PolyCompose 3.1.5 compatibility update.
-- Supports Minecraft **26.1.2**, **26.2**, and **26.3**. Download the matching runtime JAR; **Fabric API** and **Fabric Language Kotlin** are required.
+- Supports Minecraft **26.1.2**, **26.2**, and **26.3**. Download the matching runtime JAR; **Fabric API** and **Fabric Language Kotlin 1.14.4+kotlin.2.5.0 or newer** are required.
 - Public runtime JARs and SHA-256 checksums are attached to this GitHub release.
