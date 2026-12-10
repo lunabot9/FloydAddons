@@ -15,8 +15,18 @@ import re
 import struct
 import zipfile
 
-PACKAGES = ("androidx", "org.jetbrains.compose", "org.polyfrost.oneconfig")
+# OneConfig 1.9+ draws with PolyCompose (org.polyfrost.compose) and, since 1.11, design-ui.
+PACKAGES = ("androidx", "org.jetbrains.compose", "org.polyfrost.oneconfig", "org.polyfrost.compose", "org.polyfrost.design")
 PREFIX = "gg.floyd.internal.uilibs."
+# OneConfig and PolyCompose also use their mod IDs as resource namespaces. The namespaces are
+# renamed with the IDs, so bytecode identifiers, asset paths and resource locations in the
+# assets agree, and a standalone copy's assets cannot replace Floyd's.
+ASSET_PATH = re.compile(rb"(?<![\w.-])assets/([a-z0-9_.-]+)/")
+RESOURCE_LOCATION = re.compile(rb"(?<![\w.:/-])([a-z0-9_.-]+):(?=[\w./-])")
+# PolyCompose refuses to start when stock Skia/Skiko class resources are visible, because they
+# would collide with its own Compose. Floyd's Compose is private, so only a stock runtime in the
+# private namespace can collide; another mod's public Skiko cannot. Skiko keeps its JNI names.
+SKIKO_PROBE = re.compile(rb"org/jetbrains/ski(?:a|ko)/[\w/$]+\.class")
 
 
 def private_id(value):
@@ -25,8 +35,8 @@ def private_id(value):
 
 
 def owned_id(value):
-    return value in {"oneconfig", "oneconfigv1", "compose-multiplatform"} or value.startswith(
-        ("androidx_", "org_jetbrains_compose_", "org_jetbrains_androidx_", "org_polyfrost_oneconfig_")
+    return value in {"oneconfig", "oneconfigv1", "compose-multiplatform", "polycompose", "org_polyfrost_core"} or value.startswith(
+        ("androidx_", "org_jetbrains_compose_", "org_jetbrains_androidx_", "org_polyfrost_oneconfig_", "org_polyfrost_design_")
     )
 
 
@@ -38,7 +48,35 @@ def relocate(data):
             # Already-private entries must remain stable on a repeated invocation.
             prefix = PREFIX.replace(".", separator).encode()
             data = re.sub(rb"(?<!" + re.escape(prefix) + rb")" + re.escape(old), lambda _: new, data)
-    return re.sub(rb"(?<!floyd_ui_)oneconfigv1", b"floyd_ui_oneconfigv1", data)
+    data = re.sub(rb"(?<!floyd_ui_)oneconfigv1", b"floyd_ui_oneconfigv1", data)
+    data = ASSET_PATH.sub(lambda match: b"assets/" + namespace(match[1]) + b"/", data)
+    # Mixin configs are looked up by resource name, so PolyCompose's must not collide with a standalone copy.
+    return re.sub(rb"mixins\.(?=polycompose)", b"mixins.floyd_ui_", data)
+
+
+def namespace(value):
+    text = value.decode()
+    return private_id(text).encode() if owned_id(text) else value
+
+
+def owned_namespace(name):
+    """Return the owned resource namespace of a text asset entry, if any."""
+    match = re.match(r"assets/([a-z0-9_.-]+)/.+\.(?:json|txt|fsh|vsh|glsl)$", name)
+    return match[1] if match and owned_id(match[1]) else None
+
+
+def rewrite_asset(owner, name, content):
+    """Point resource locations (post effects, shader imports, sounds) at the private namespaces."""
+    content = RESOURCE_LOCATION.sub(lambda match: namespace(match[1]) + b":", relocate(content))
+    if "/lang/" in name and name.endswith(".json"):
+        # Keys derived from an identifier (key.category.<namespace>.<path>) follow the renamed
+        # namespace; keys spelled out in bytecode keep their names, so both stay translated.
+        entries = json.loads(content)
+        inner = re.compile(r"(?<=\.)" + re.escape(owner) + r"(?=\.)")
+        derived = {inner.sub(private_id(owner), key): value for key, value in entries.items() if inner.search(key)}
+        if derived:
+            content = (json.dumps({**entries, **derived}, ensure_ascii=False, indent=2) + "\n").encode()
+    return content
 
 
 def rewrite_class(data):
@@ -66,6 +104,8 @@ def rewrite_class(data):
             text = value.decode("ascii", errors="ignore")
             if value == text.encode() and owned_id(text):
                 value = private_id(text).encode()
+            elif SKIKO_PROBE.fullmatch(value):
+                value = PREFIX.replace(".", "/").encode() + value
             output.extend(struct.pack(">H", len(value)))
             output.extend(value)
             pos += 2 + length
@@ -119,6 +159,8 @@ def rewrite_archive(data, root=True):
                 content = rewrite_class(content)
             elif name == "fabric.mod.json":
                 content = (json.dumps(metadata(json.loads(content)), indent=2) + "\n").encode()
+            elif owner := owned_namespace(name):
+                content = rewrite_asset(owner, name, content)
             elif name.endswith((".json", ".accesswidener", ".classtweaker", ".properties", ".xml")) or name.startswith("META-INF/services/"):
                 content = relocate(content)
             name = relocate(name.encode()).decode()
@@ -163,6 +205,8 @@ def verify_archive(data):
                     if name.startswith(tuple(p.replace(".", "/") + "/" for p in PACKAGES)):
                         raise ValueError(f"Unisolated UI class: {name}")
                     private_classes += name.startswith(PREFIX.replace(".", "/"))
+                elif name.startswith("assets/") and owned_id(name.split("/")[1]):
+                    raise ValueError(f"Unisolated UI asset: {name}")
 
     walk(data)
     if dependencies - mods:

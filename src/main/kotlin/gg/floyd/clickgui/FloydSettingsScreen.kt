@@ -1,8 +1,7 @@
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
+@file:OptIn(ExperimentalDesignUiApi::class)
 package gg.floyd.clickgui
 
-import androidx.compose.foundation.LocalScrollbarStyle
-import androidx.compose.foundation.ScrollbarStyle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -11,8 +10,6 @@ import androidx.compose.runtime.*
 import androidx.compose.animation.core.EaseOutCubic
 import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.tween
-import org.polyfrost.oneconfig.internal.ui.components.RetainedVisibility
-import org.polyfrost.oneconfig.internal.ui.LocalOneConfigContentAlpha
 import kotlin.math.pow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,18 +26,20 @@ import gg.floyd.features.ModuleManager
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.KeyEvent
-import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
-import org.polyfrost.oneconfig.internal.ui.components.Icon
-import org.polyfrost.oneconfig.internal.ui.components.IconButton
-import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.compose.ComposeScreen
-import org.polyfrost.oneconfig.internal.ui.compose.SkiaCtx
-import org.polyfrost.oneconfig.internal.ui.compose.BlurRenderer
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.compose.minecraft.screen.ComposeScreen
+import org.polyfrost.design.ui.ExperimentalDesignUiApi
+import org.polyfrost.design.ui.components.Icon
+import org.polyfrost.design.ui.components.IconButton
+import org.polyfrost.design.ui.internal.components.RetainedVisibility
+import org.polyfrost.design.ui.internal.themes.LocalTheme
+import org.polyfrost.design.ui.theme.ProvidePolyTheme
 import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
+import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeOptions
+import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
+import org.polyfrost.oneconfig.internal.ui.components.Text
 
 /** Dedicated scene: no native OneConfig navigation, preferences, HUD editor or sound lifecycle. */
-class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
+class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigComposeOptions) {
     companion object {
         private val rendering = ThreadLocal.withInitial { false }
         @JvmStatic fun isRenderingFloyd(): Boolean = rendering.get()
@@ -68,31 +67,20 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
         openRevision++
         openingProgress = 0f
     }
-    private var everOpened = false
     private var snowSceneActive by mutableStateOf(false)
     private val snowClock = FloydSnowClock()
     private var snowfallTime by mutableDoubleStateOf(0.0)
-    private var warmupQueued = false
     override val retainsScene: Boolean get() = true
-    override val scrollSpeed: Float get() { FloydOneConfig.recordSettingsScroll(); return .25f }
 
-    fun queueWarmup() {
-        if (everOpened || warmupQueued) return
-        warmupQueued = true
-        SkiaCtx.queueWarmup {
-            warmupQueued = false
-            if (everOpened) return@queueWarmup
-            if (mc.screen is ComposeScreen) { queueWarmup(); return@queueWarmup }
-            FloydOneConfig.beginSettingsWarmup()
-            val done = try { renderScope { prewarm(19, 1) { frame ->
-                if (frame == 0 || frame == 6 || frame == 12) FloydOneConfig.recordSettingsWarmup()
-                if (frame == 18) FloydSettingsNavigation.warmupScrollIndex = 0
-            } } } finally { FloydOneConfig.endSettingsWarmup() }
-            if (!done) queueWarmup()
-        }
+    // Minecraft's backdrop blur is independent of OneConfig's global blur preference.
+    override fun blurAlpha(): Float = openingProgress
+
+    override fun mouseScrolled(x: Double, y: Double, scrollX: Double, scrollY: Double): Boolean {
+        FloydOneConfig.recordSettingsScroll()
+        return super.mouseScrolled(x, y, scrollX, scrollY)
     }
 
-    override fun init() { everOpened = true; snowSceneActive = mc.screen === this; FloydOneConfigTheme.sync(); renderScope { super.init() } }
+    override fun init() { snowSceneActive = mc.screen === this; FloydOneConfigTheme.sync(); renderScope { super.init() } }
     override fun onClose() {
         if (closingRequested) return
         closingAtNanos = System.nanoTime()
@@ -136,37 +124,27 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
             mc.setScreen(null)
             return
         }
-        // Minecraft's backdrop blur is independent of OneConfig's global blur preference.
-        if (SkiaCtx.isDeferredComposeBackend) {
-            graphics.nextStratum()
-            graphics.blurBeforeThisStratum()
-            SkiaCtx.requestBlurSnapshot()
-        }
-        BlurRenderer.drawBlur(8f * openingProgress)
         renderScope { super.extractRenderState(graphics, mouseX, mouseY, delta) }
     }
 
     @Composable
     override fun compose() {
-        val theme = FloydOneConfigTheme.theme
         val density = LocalDensity.current
         val window = LocalWindowInfo.current.containerSize
         val scale = minOf(window.width * .95f / (1391f * density.density),
             window.height * .95f / (700f * density.density), 1.0714286f).coerceAtLeast(.25f)
-        CompositionLocalProvider(LocalTheme provides theme,
-            LocalDensity provides Density(density.density * scale, density.fontScale),
-            LocalCloseRequest provides { onClose() },
-            LocalScrollbarStyle provides ScrollbarStyle(24.dp, 8.dp, theme.scrollBarShape, 300,
-                theme.textColorSecondary.copy(alpha = .4f), theme.textColorSecondary.copy(alpha = .7f))) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                RetainedVisibility(visible = !closingRequested, enter = tween(250, easing = Easing { progress ->
-                    if (progress >= 1f) 1f else 1f - 2f.pow(-10f * progress)
-                }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = Modifier.size(1391.dp, 700.dp)) { alpha ->
-                    SideEffect {
-                        if (openingProgress != alpha) openingAnimationFrames++
-                        openingProgress = alpha
-                    }
-                    CompositionLocalProvider(LocalOneConfigContentAlpha provides alpha) {
+        ProvidePolyTheme(FloydOneConfigTheme.theme) {
+            val theme = LocalTheme.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale),
+                LocalCloseRequest provides { onClose() }) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    RetainedVisibility(visible = !closingRequested, enter = tween(250, easing = Easing { progress ->
+                        if (progress >= 1f) 1f else 1f - 2f.pow(-10f * progress)
+                    }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = Modifier.size(1391.dp, 700.dp)) { alpha ->
+                        SideEffect {
+                            if (openingProgress != alpha) openingAnimationFrames++
+                            openingProgress = alpha
+                        }
                         Box(Modifier.fillMaxSize().clip(theme.backgroundShape)
                             .background(theme.pageBackground).border(1.dp, theme.borderColor, theme.backgroundShape)) {
                             Row(Modifier.fillMaxSize()) {
@@ -195,7 +173,7 @@ fun FloydSettingsSearchField() {
     Row(Modifier.width(256.dp).height(32.dp).background(theme.chipBackground, theme.sideBarNavigationEntryShape)
         .border(1.dp, theme.borderColor, theme.sideBarNavigationEntryShape).padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon("search", color = theme.textColorSecondary, modifier = Modifier.size(14.dp))
+        Icon("search", null, Modifier.size(14.dp), tint = theme.textColorSecondary)
         BasicTextField(value = FloydSettingsNavigation.searchQuery,
             onValueChange = { FloydSettingsNavigation.searchQuery = it }, singleLine = true,
             textStyle = TextStyle(color = theme.textColor, fontSize = 12.sp, fontFamily = theme.typography.family),
@@ -203,6 +181,9 @@ fun FloydSettingsSearchField() {
             decorationBox = { input ->
                 Box { if (FloydSettingsNavigation.searchQuery.isEmpty()) Text("Search mods...", color = theme.textColorSecondary, fontSize = 12.sp); input() }
             })
-        if (FloydSettingsNavigation.searchQuery.isNotEmpty()) IconButton("close", Modifier.size(14.dp)) { FloydSettingsNavigation.searchQuery = "" }
+        if (FloydSettingsNavigation.searchQuery.isNotEmpty()) {
+            IconButton("close", "Clear search", { FloydSettingsNavigation.searchQuery = "" },
+                frameSize = 22.dp, iconSize = 14.dp, tooltip = null)
+        }
     }
 }

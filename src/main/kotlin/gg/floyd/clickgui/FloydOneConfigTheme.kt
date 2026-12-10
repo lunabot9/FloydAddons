@@ -3,13 +3,17 @@ package gg.floyd.clickgui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import gg.floyd.features.impl.render.FloydUiTheme
-import org.polyfrost.oneconfig.internal.ui.themes.PolyGlassDark
-import org.polyfrost.oneconfig.internal.ui.themes.UIBranding
+import org.polyfrost.design.ui.internal.themes.Accent
+import org.polyfrost.design.ui.internal.themes.PolyGlassDark
+import org.polyfrost.design.ui.internal.themes.UIBranding
+import org.polyfrost.design.ui.internal.themes.UITheme
 
 /** A local Compose theme. No registry, ThemeConfig, or native OneConfig preferences are changed. */
 object FloydOneConfigTheme {
@@ -31,7 +35,7 @@ object FloydOneConfigTheme {
         snowEnabled = FloydUiTheme.snowfall
     }
 
-    val theme get(): org.polyfrost.oneconfig.internal.ui.themes.UITheme {
+    val theme get(): UITheme {
         val current = palette
         if (cachedPalette != current) {
             cachedTheme = PolyGlassDark.copy(
@@ -62,6 +66,13 @@ object FloydOneConfigTheme {
     val divider get() = Color(palette["Divider"])
     val wordmark get() = Color(palette["Wordmark"])
     @JvmStatic fun packedAccent(): Long = accent.value.toLong()
+    private var cachedAccentBrush = SolidColor(Color.Unspecified)
+    /** Native switches, sliders and primary buttons paint with the accent brush rather than the accent color. */
+    @JvmStatic fun accentBrush(): Brush {
+        val color = accent
+        if (cachedAccentBrush.value != color) cachedAccentBrush = SolidColor(color)
+        return cachedAccentBrush
+    }
 
     fun state(): Map<String, Any?> = mapOf(
         "name" to NAME,
@@ -73,7 +84,7 @@ object FloydOneConfigTheme {
         "wordmark" to WORDMARK,
         "label" to "Floyd Addons",
         "accent" to "#%06X".format(palette["Accent"] and 0xFFFFFF),
-        "controlAccent" to "#%06X".format(org.polyfrost.oneconfig.internal.ui.themes.Accent.toArgb() and 0xFFFFFF),
+        "controlAccent" to "#%06X".format(Accent.toArgb() and 0xFFFFFF),
         "customization" to FloydUiTheme.state(),
         "snowfall" to FloydSnowfallDiagnostics.state(FloydUiTheme.snowfall),
     )

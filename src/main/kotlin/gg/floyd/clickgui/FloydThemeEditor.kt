@@ -37,7 +37,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.features.impl.render.FloydUiTheme
 import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.design.ui.internal.themes.LocalTheme
 import kotlin.math.roundToInt
 
 /** Theme editing has its own destination; the hidden module only retains saved settings. */

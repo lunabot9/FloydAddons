@@ -24,7 +24,8 @@
     "floydaddons.loader.mixins.json"
   ],
   "depends": {
-    "oneconfig": ">=1.4.2",
+    "oneconfig": ">=1.11.1",
+    "polycompose": ">=3.1.5",
     "fabricloader": ">=${loader_version}",
     "fabric-api": ">=${fabric_api_version}",
     "minecraft": "~${minecraft_version}",
