@@ -21,7 +21,7 @@ import org.polyfrost.oneconfig.api.config.v1.Visualizer
 import org.polyfrost.oneconfig.internal.ui.api.settings.TextOptionData
 import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
 import org.polyfrost.oneconfig.internal.ui.components.settings.TextOption
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Keep the native editable filename and its cycling controls together. */
 class FloydFileSelectorVisualizer(private val previous: ActionSetting, private val next: ActionSetting) : Visualizer {

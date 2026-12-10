@@ -34,8 +34,6 @@ object FloydOneConfig {
     private var suppressedClosingSounds = 0
     private var suppressedCompatOverlays = 0L
     private var settingsScrollEvents = 0L
-    private var preparingSettings = false
-    private var settingsWarmupVisits = 0
     private val actionButtons = linkedMapOf<String, String>()
     private val inlineFileSelectors = linkedMapOf<String, StringSetting>()
 
@@ -78,20 +76,6 @@ object FloydOneConfig {
         return Tree("$ID.search", Branding.DISPLAY_NAME, null, matches)
     }
 
-    @JvmStatic
-    fun beginSettingsWarmup() { preparingSettings = registered }
-    @JvmStatic
-    fun endSettingsWarmup() { preparingSettings = false }
-    @JvmStatic
-    fun shouldWarmSettings(): Boolean = preparingSettings
-    @JvmStatic
-    fun recordSettingsWarmup() {
-        settingsWarmupVisits++
-        FloydSettingsNavigation.warmupScrollIndex = ((settingsWarmupVisits - 1) % 3) * 8
-    }
-
-    fun isFloydPage(): Boolean = isFloydSettingsScreen() || preparingSettings
-
     fun moduleEnableProperty(name: String): Property<*>? = configTree?.map?.values?.filterIsInstance<Property<*>>()?.firstOrNull {
         it.getMetadata<Boolean>("floyd_module_toggle") == true && it.getMetadata<String>("subcategory") == name
     }
@@ -108,7 +92,6 @@ object FloydOneConfig {
         org.polyfrost.oneconfig.api.config.v1.ConfigManager.active().unregister(ID)
         register()
         org.polyfrost.oneconfig.internal.ui.themes.ThemeRegistry.init()
-        screen.queueWarmup()
     }
 
     fun open(openingKey: Int? = null) { mc.setScreen(createScreen(openingKey)) }
@@ -133,7 +116,7 @@ object FloydOneConfig {
         "closingRequested" to screen.closingRequested,
         "closingAnimationMs" to 160,
         "upstreamSearchQuery" to org.polyfrost.oneconfig.internal.ui.shell.ShellState.searchQuery,
-        "upstreamLastRoute" to org.polyfrost.oneconfig.internal.ui.shell.ShellState.lastRoute?.toString(),
+        "upstreamLastRoute" to org.polyfrost.oneconfig.internal.ui.shell.ShellController.shared.navigation.lastRoute?.toString(),
         "upstreamTheme" to org.polyfrost.oneconfig.internal.ThemeConfig.activeTheme,
         "upstreamAccent" to "%08X".format(org.polyfrost.oneconfig.internal.ThemeConfig.accentColor.rawArgb),
         "secondary" to "clickgui",
@@ -175,10 +158,8 @@ object FloydOneConfig {
         "odinLoaded" to net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("odin"),
         "compatHudOverlaysSuppressed" to isFloydSettingsScreen(),
         "suppressedCompatOverlayFrames" to suppressedCompatOverlays,
-        "scrollSpeedMultiplier" to 0.25f,
         "settingsScrollEvents" to settingsScrollEvents,
         "scrollPrefetchAheadDp" to 1200,
-        "settingsWarmupVisits" to settingsWarmupVisits,
         "firstVisibleRow" to FloydSettingsNavigation.firstVisibleRow,
         "scrollOffset" to FloydSettingsNavigation.scrollOffset,
         "actionButtonLabels" to actionButtons.toMap(),

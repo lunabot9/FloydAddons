@@ -1,4 +1,4 @@
-@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, org.polyfrost.design.ui.ExperimentalDesignUiApi::class)
 @file:Suppress("INVISIBLE_MEMBER", "INVISIBLE_REFERENCE")
 
 package gg.floyd.clickgui
@@ -43,14 +43,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.Branding
 import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.components.IconButton
+import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
 import org.polyfrost.oneconfig.internal.ui.screens.ConfigListRow
 import org.polyfrost.oneconfig.internal.ui.search.buildCategories
 import org.polyfrost.oneconfig.internal.ui.search.flattenSearchEntries
 import org.polyfrost.oneconfig.internal.ui.search.filterHiddenNodes
 import gg.floyd.clickgui.FloydOneConfigTheme.accent as Accent
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 object FloydSettingsNavigation {
     val categories = listOf("Render", "Hiders", "Camera", "Cosmetic", "QoL", "Misc", "Agent")
@@ -63,7 +63,6 @@ object FloydSettingsNavigation {
     fun closeThemeEditor() { themeEditorOpen = false; searchQuery = "" }
     var highlightOffsetDp = 0f
         private set
-    var warmupScrollIndex by mutableIntStateOf(0)
     var firstVisibleRow = 0
         private set
     var scrollOffset = 0
@@ -110,7 +109,7 @@ fun FloydSettingsHeader() {
             fontSize = 24.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         if (!FloydSettingsNavigation.themeEditorOpen) FloydSettingsSearchField()
-        IconButton("close") { close() }
+        IconButton("close", "Close", { close() })
     }
 }
 
@@ -252,10 +251,6 @@ internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
     val sections = remember(entries) { moduleSections(entries) }
     key(page) {
         val list = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 1200.dp, behind = 600.dp))
-        if (FloydOneConfig.shouldWarmSettings()) {
-            val warmupIndex = FloydSettingsNavigation.warmupScrollIndex
-            LaunchedEffect(list, warmupIndex) { list.scrollToItem(warmupIndex.coerceAtMost(sections.lastIndex)) }
-        }
         LaunchedEffect(list) {
             snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect {
                 FloydSettingsNavigation.recordScrollPosition(it.first, it.second)

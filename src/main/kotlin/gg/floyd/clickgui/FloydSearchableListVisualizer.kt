@@ -23,7 +23,7 @@ import org.polyfrost.oneconfig.api.config.v1.Visualizer
 import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
 import org.polyfrost.oneconfig.internal.ui.components.Text
 import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
-import org.polyfrost.oneconfig.internal.ui.themes.LocalTheme
+import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Registry keys stay authoritative; friendly labels and Minecraft models are only the view. */
 class FloydSearchableListVisualizer(private val setting: SearchableListSetting) : Visualizer {
