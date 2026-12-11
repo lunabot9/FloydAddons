@@ -21,7 +21,7 @@ import java.util.Locale
 import java.util.Optional
 
 object FloydGemstoneTracker : Module(
-    name = "Gemstone Tracker", category = Category.RENDER,
+    name = "Gemstone Tracker", category = Category.HUD,
     description = "Gemstone coins/hr and gems/hr with a session that survives server swaps.",
 ) {
     private val quality by SelectorSetting("Gemstone Quality", "Fine", GemstoneSession.qualities,

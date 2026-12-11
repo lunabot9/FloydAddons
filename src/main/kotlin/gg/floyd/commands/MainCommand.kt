@@ -9,8 +9,8 @@ import gg.floyd.clickgui.HudManager
 import gg.floyd.clickgui.FloydOneConfig
 import gg.floyd.config.FloydSidecarConfig
 import gg.floyd.features.ModuleManager
-import gg.floyd.features.impl.player.FloydNickHider
-import gg.floyd.features.impl.pvp.FloydPlayerEsp
+import gg.floyd.features.impl.hiders.FloydNickHider
+import gg.floyd.features.impl.render.FloydPlayerEsp
 import gg.floyd.features.impl.render.FloydBlockSearch
 import gg.floyd.features.impl.render.FloydMobEsp
 import gg.floyd.features.impl.render.ClickGUIModule

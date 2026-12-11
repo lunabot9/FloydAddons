@@ -131,8 +131,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
     override fun compose() {
         val density = LocalDensity.current
         val window = LocalWindowInfo.current.containerSize
-        val scale = minOf(window.width * .95f / (1391f * density.density),
-            window.height * .95f / (700f * density.density), 1.0714286f).coerceAtLeast(.25f)
+        val scale = FloydSidebarLayout.shellScale(window.width, window.height, density.density)
         ProvidePolyTheme(FloydOneConfigTheme.theme) {
             val theme = LocalTheme.current
             CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale),
@@ -140,7 +139,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     RetainedVisibility(visible = !closingRequested, enter = tween(250, easing = Easing { progress ->
                         if (progress >= 1f) 1f else 1f - 2f.pow(-10f * progress)
-                    }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = Modifier.size(1391.dp, 700.dp)) { alpha ->
+                    }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = Modifier.size(FloydSidebarLayout.SHELL_WIDTH.dp, FloydSidebarLayout.SHELL_HEIGHT.dp)) { alpha ->
                         SideEffect {
                             if (openingProgress != alpha) openingAnimationFrames++
                             openingProgress = alpha

@@ -14,7 +14,8 @@ other endpoints, read the current token from `local:tokenPath` and send either
 - `POST /key {key,pressed|durationMs}` — movement, jump, sneak, sprint, attack, use,
   and tab.
 - `POST /mouse {event,x,y,...}` — raw screenshot pixels by default; pass
-  `coordinateSpace:"gui"` for GUI-scaled coordinates.
+  `coordinateSpace:"gui"` for GUI-scaled coordinates. A click, press or wheel
+  turn off the screen is refused with 400 `point_off_screen`.
 - `POST /type {text,clear?,submit?}` and `POST /replace-text {...}`.
 
 ## Screens and actions

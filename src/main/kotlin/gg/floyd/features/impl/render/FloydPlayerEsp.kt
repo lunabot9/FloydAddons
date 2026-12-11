@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.pvp
+package gg.floyd.features.impl.render
 
 
 import gg.floyd.clickgui.settings.impl.ActionSetting
@@ -11,7 +11,6 @@ import gg.floyd.events.core.on
 import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.features.impl.misc.FloydCompatibility
-import gg.floyd.features.impl.render.FloydPanelStyle
 import gg.floyd.utils.Colors
 import gg.floyd.utils.RealPlayerFilter
 import gg.floyd.utils.modMessage
@@ -49,7 +48,7 @@ import org.joml.Quaternionf
  */
 object FloydPlayerEsp : Module(
     name = "Player ESP",
-    category = Category.PVP,
+    category = Category.RENDER,
     description = "Highlights other players with health and equipped items (world overlay and/or HUD list).",
 ) {
     // 0 = Overhead, 1 = HUD List, 2 = Both, 3 = None

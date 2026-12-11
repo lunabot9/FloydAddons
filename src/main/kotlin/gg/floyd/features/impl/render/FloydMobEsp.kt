@@ -2,7 +2,6 @@ package gg.floyd.features.impl.render
 
 import gg.floyd.clickgui.settings.impl.SelectorSetting
 import gg.floyd.clickgui.settings.impl.NumberSetting
-import gg.floyd.features.impl.pvp.FloydPlayerEsp
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.drawString
 import net.minecraft.client.gui.renderItem
@@ -19,6 +18,7 @@ import gg.floyd.events.core.on
 import gg.floyd.clickgui.settings.AlwaysActive
 import gg.floyd.features.Category
 import gg.floyd.features.Module
+import gg.floyd.features.impl.hiders.FloydHideOthersSlayerBosses
 import gg.floyd.features.ModuleManager
 import gg.floyd.utils.ChromaCache
 import gg.floyd.utils.Color

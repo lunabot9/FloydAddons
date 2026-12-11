@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /** Windows now-playing HUD backed by the shared system media session used by Spotify and browsers. */
 object FloydMusicOverlay : Module(
     name = "Music Overlay",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Displays the current Spotify or YouTube Music song, artwork and playback time in a movable HUD.",
     toggled = false,
 ) {

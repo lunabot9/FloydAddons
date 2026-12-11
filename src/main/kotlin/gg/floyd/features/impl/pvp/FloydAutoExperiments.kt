@@ -18,7 +18,7 @@ import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.item.ItemStack
 
-object FloydAutoExperiments : Module("Auto Experiments", category = Category.PVP,
+object FloydAutoExperiments : Module("Auto Experiments", category = Category.QOL,
     description = "Completes Chronomatron, Ultrasequencer, and Superpairs using observed server updates and normal container clicks.") {
     private val clickDelay by NumberSetting("Click Delay", 400, 200, 1500, 25, desc = "Minimum milliseconds between normal clicks. Superpairs also waits for each reveal from the server.", unit = "ms")
     private val booksFirst by BooleanSetting("Prioritize Books", true, desc = "Scout unseen cards first, then match ultra-rare books, other books, and remaining rewards.")

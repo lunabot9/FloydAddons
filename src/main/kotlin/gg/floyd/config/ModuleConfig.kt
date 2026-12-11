@@ -5,6 +5,7 @@ package gg.floyd.config
 import com.google.gson.*
 import gg.floyd.FloydAddonsMod
 import gg.floyd.clickgui.settings.Saving
+import gg.floyd.clickgui.settings.impl.MapSetting
 import gg.floyd.features.Module
 import org.apache.logging.log4j.LogManager
 import java.io.File
@@ -55,6 +56,8 @@ class ModuleConfig internal constructor(file: File) {
                 migrated = migratePlayerModelAliases(jsonArray) || migrated
                 migrated = migratePanelBorderFadeChroma(jsonArray) || migrated
                 migrated = migrateCollapsedEnabledToggles(jsonArray) || migrated
+                migrated = mergeRenamedModuleEntries(jsonArray) || migrated
+                migrated = migrateIdHiderSwitches(jsonArray) || migrated
                 if (migrated) {
                     file.bufferedWriter().use { it.write(gson.toJson(jsonArray)) }
                 }
@@ -74,10 +77,8 @@ class ModuleConfig internal constructor(file: File) {
                     if (enabledElement != null && enabledElement.asBoolean != module.enabled) module.toggle(notify = false)
                     val settingObj = moduleObj.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject?.entrySet() ?: continue
                     for ((key, value) in settingObj) {
-                        val settingModuleName = canonicalSettingModuleName(canonicalModule, key)
-                        val settingModule = this@ModuleConfig.modules[settingModuleName] ?: continue
-                        val settingKey = canonicalSettingName(settingModuleName, key)
-                        (settingModule.settings[settingKey] as? Saving)?.apply { read(value ?: continue, gson) }
+                        val settingKey = canonicalSettingName(canonicalModule, key)
+                        (module.settings[settingKey] as? Saving)?.apply { read(value ?: continue, gson) }
                     }
                 }
             }
@@ -91,14 +92,68 @@ class ModuleConfig internal constructor(file: File) {
     }
 
     /**
-     * Saves configuration to files, from [modules].
+     * A config can list a module under its current name and under a former one at once (Nick Hider
+     * beside a stale Neck Hider entry). Each former-name entry is folded into the current one before
+     * anything is applied, so entry order no longer decides the result: whatever the current entry
+     * states wins, the former entry only fills in what it lacks, and a map setting (Name Mappings)
+     * also gains the former entry's keys that do not conflict. Returns true if an entry was folded.
      */
-    fun save() {
+    private fun mergeRenamedModuleEntries(jsonArray: JsonArray): Boolean {
+        val currentEntries = hashMapOf<String, JsonObject>()
+        for (element in jsonArray) {
+            val entry = element as? JsonObject ?: continue
+            val name = entry.get("name")?.asString?.lowercase() ?: continue
+            if (name !in legacyModuleNames) currentEntries.putIfAbsent(name, entry)
+        }
+        var changed = false
+        val iterator = jsonArray.iterator()
+        while (iterator.hasNext()) {
+            val former = iterator.next() as? JsonObject ?: continue
+            val moduleName = former.get("name")?.asString?.lowercase()?.let(legacyModuleNames::get) ?: continue
+            val current = currentEntries[moduleName] ?: continue
+            if (!current.has("enabled")) former.get("enabled")?.let { current.add("enabled", it) }
+            former.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject?.let { formerSettings ->
+                val currentSettings = current.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject
+                    ?: JsonObject().also { current.add("settings", it) }
+                mergeSettings(moduleName, currentSettings, formerSettings)
+            }
+            iterator.remove()
+            changed = true
+            if (loggedMovedKeys.add("merge:$moduleName")) {
+                migrationLogger.info("Merged a stale former-name entry into the '{}' module entry.", moduleName)
+            }
+        }
+        return changed
+    }
+
+    private fun mergeSettings(moduleName: String, current: JsonObject, former: JsonObject) {
+        for ((key, value) in former.entrySet()) {
+            val settingName = canonicalSettingName(moduleName, key)
+            val currentKey = current.keySet().firstOrNull { canonicalSettingName(moduleName, it).equals(settingName, ignoreCase = true) }
+            if (currentKey == null) {
+                current.add(key, value)
+                continue
+            }
+            val currentValue = current.get(currentKey)
+            if (modules[moduleName]?.settings?.get(settingName) is MapSetting<*, *, *> && currentValue.isJsonObject && value.isJsonObject) {
+                val currentMap = currentValue.asJsonObject
+                for ((mapKey, mapValue) in value.asJsonObject.entrySet()) {
+                    if (currentMap.keySet().none { it.equals(mapKey, ignoreCase = true) }) currentMap.add(mapKey, mapValue)
+                }
+            }
+        }
+    }
+
+    /**
+     * Saves configuration to files, from [modules]. Returns whether the file now holds them: false when the write
+     * fails, or after an incomplete load, which it refuses to overwrite.
+     */
+    fun save(): Boolean {
         if (loadFailed) {
             logger.warn("Refusing to overwrite {} after an incomplete configuration load", file)
-            return
+            return false
         }
-        try {
+        return try {
             // reason doing this is better is that
             // using like a custom serializer leaves 'null' in settings that don't save
             // code looks hideous tho, but it fully works
@@ -116,8 +171,10 @@ class ModuleConfig internal constructor(file: File) {
                 }
             }
             file.bufferedWriter().use { it.write(gson.toJson(jsonArray)) }
+            true
         } catch (e: Exception) {
             logger.error("Error saving module config.", e)
+            false
         }
     }
 
@@ -138,8 +195,9 @@ class ModuleConfig internal constructor(file: File) {
 
         private val legacyModuleNames = mapOf(
             // Display-name renames: the module's lowercase config key changed, so old keys remap forward.
-            // "Neck Hider" is the intentional canonical name; the brief "Nick Hider" build remaps back.
-            "nick hider" to "neck hider",
+            // The Nick Hider module was saved as "Neck Hider" (a typo) before it was renamed; configs
+            // written by those builds keep loading into it.
+            "neck hider" to "nick hider",
             "render" to "general",
             "skin" to "custom skin",
             "cape" to "custom cape"
@@ -183,7 +241,7 @@ class ModuleConfig internal constructor(file: File) {
                 "remove explosion particles" to "No Explosion Particles",
                 "no armor mode" to "Target"
             ),
-            "neck hider" to mapOf(
+            "nick hider" to mapOf(
                 "nickname" to "Default Nick"
             ),
             "custom skin" to mapOf(
@@ -207,25 +265,56 @@ class ModuleConfig internal constructor(file: File) {
             )
         )
 
-        private val legacySettingModuleNames = mapOf(
-            "neck hider" to mapOf(
-                "server id hider" to "hiders",
-                "profile id hider" to "hiders"
-            ),
-            "general" to mapOf(
-                "server id hider" to "hiders",
-                "profile id hider" to "hiders"
-            )
-        )
-
         private fun canonicalModuleName(name: String): String =
             legacyModuleNames[name.lowercase()] ?: name.lowercase()
 
-        private fun canonicalSettingModuleName(moduleName: String, settingName: String): String =
-            legacySettingModuleNames[moduleName]?.get(settingName.lowercase()) ?: moduleName
-
         private fun canonicalSettingName(moduleName: String, settingName: String): String =
             legacySettingNames[moduleName]?.get(settingName.lowercase()) ?: settingName
+
+        // Modules (canonical names) that once held the ID hiders as inner switches, and the module
+        // each switch became.
+        private val idHiderSwitchOwners = setOf("nick hider", "general")
+        private val idHiderModules = mapOf(
+            "server id hider" to "Server ID Hider",
+            "profile id hider" to "Profile ID Hider"
+        )
+
+        /**
+         * Server ID Hider and Profile ID Hider used to be switches inside Nick Hider (and the General
+         * module before it); they are modules now. A saved switch becomes the module's own on/off,
+         * unless the config already records that module's state. Returns true if a switch was found.
+         */
+        private fun migrateIdHiderSwitches(jsonArray: JsonArray): Boolean {
+            val moduleObjects = hashMapOf<String, JsonObject>()
+            for (element in jsonArray) {
+                val entry = element as? JsonObject ?: continue
+                val name = entry.get("name")?.asString ?: continue
+                moduleObjects.putIfAbsent(canonicalModuleName(name), entry)
+            }
+            var changed = false
+            for (element in jsonArray.toList()) {
+                val source = element as? JsonObject ?: continue
+                if (canonicalModuleName(source.get("name")?.asString ?: continue) !in idHiderSwitchOwners) continue
+                val settings = source.get("settings")?.takeIf { it.isJsonObject }?.asJsonObject ?: continue
+                for (key in settings.keySet().toList()) {
+                    val targetName = idHiderModules[key.lowercase()] ?: continue
+                    val value = settings.remove(key)
+                    changed = true
+                    if (!value.isJsonPrimitive || !value.asJsonPrimitive.isBoolean) continue
+                    val target = moduleObjects.getOrPut(targetName.lowercase()) {
+                        JsonObject().apply {
+                            addProperty("name", targetName)
+                            jsonArray.add(this)
+                        }
+                    }
+                    if (!target.has("enabled")) target.add("enabled", value)
+                    if (loggedMovedKeys.add("id-hider:$targetName")) {
+                        migrationLogger.info("Moved the '{}' switch onto the '{}' module.", key, targetName)
+                    }
+                }
+            }
+            return changed
+        }
 
         private val legacyPlayerModelNames = mapOf(
             "jew" to "Orthodox Man"
@@ -478,10 +567,10 @@ class ModuleConfig internal constructor(file: File) {
         }
 
         // Modules whose redundant inner "Enabled" BooleanSetting was collapsed into the module's own
-        // on/off switch (canonical lowercase names). Neck Hider joined once the server-ID tracker's
+        // on/off switch (canonical lowercase names). Nick Hider joined once the server-ID tracker's
         // lifecycle moved to the Server ID Hider module — its toggle now gates only nick replacement.
         private val collapsedEnabledModules =
-            setOf("custom cape", "cone hat", "x-ray", "discord presence", "local control", "neck hider")
+            setOf("custom cape", "cone hat", "x-ray", "discord presence", "local control", "nick hider")
 
         private const val SPARKLING_CRITTER_LEGACY_KEY = "Sparkling Critters"
         private const val SPARKLING_CRITTER_MODULE = "sparkling critter esp"
@@ -605,4 +694,16 @@ class ModuleConfig internal constructor(file: File) {
     override fun toString(): String {
         return "ModuleConfig(file=$file)"
     }
+}
+
+/**
+ * Writes every one of [configs], then the sidecar files with [saveSidecars], and returns whether all of them were
+ * written. A file that cannot be written does not stop the others.
+ */
+internal fun saveConfigFiles(configs: Iterable<ModuleConfig>, saveSidecars: () -> Boolean): Boolean {
+    var saved = true
+    for (config in configs) {
+        if (!config.save()) saved = false
+    }
+    return saveSidecars() && saved
 }

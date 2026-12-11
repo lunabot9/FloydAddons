@@ -1,4 +1,4 @@
-package gg.floyd.features.impl.player
+package gg.floyd.features.impl.hiders
 
 import gg.floyd.clickgui.settings.impl.BooleanSetting
 import gg.floyd.clickgui.settings.impl.MapSetting
@@ -6,7 +6,6 @@ import gg.floyd.clickgui.settings.impl.StringSetting
 import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.features.impl.cosmetic.SharedNeckHiderNames
-import gg.floyd.features.impl.hiders.FloydHiders
 import gg.floyd.utils.ChatChroma
 import net.minecraft.network.chat.Component
 import net.minecraft.network.chat.Style
@@ -18,8 +17,8 @@ import java.util.UUID
 import java.util.regex.Pattern
 
 object FloydNickHider : Module(
-    name = "Neck Hider",
-    category = Category.COSMETIC,
+    name = "Nick Hider",
+    category = Category.HIDERS,
     description = "Floyd nickname replacement and per-player name mappings.",
     // Default OFF: the module toggle IS the nick-replacement switch now (the redundant inner
     // "Enabled" setting was collapsed into it, see ModuleConfig.collapsedEnabledModules), and

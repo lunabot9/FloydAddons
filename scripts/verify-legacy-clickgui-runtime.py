@@ -11,7 +11,22 @@ import os
 import sys
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, NamedTuple, TypeVar
+
+T = TypeVar("T")
+
+
+LEGACY_GUI_SCREEN = "gg.floyd.clickgui.LegacyFloydClickGUI"
+HUD_MANAGER_SCREEN = "gg.floyd.clickgui.HudManager"
+# The Mob ESP popup lists every GUI-visible Mob ESP setting in registration order. The Highlight
+# selector replaced the old Hitboxes switch, which stays registered but hidden for old configs.
+MOB_ESP_POPUP_SETTINGS = [
+    "Tracers", "Highlight", "Outline Look", "Glow Strength", "Display", "Show Health", "Show Equipment",
+    "Overhead Scale", "Border = ESP Color", "Star Mobs", "Default ESP Color", "Tracer Color",
+]
+MOB_ESP_HIGHLIGHTS = ["Outline", "Box", "None"]
+# Module browser panels this run expanded to reach their rows; collapsed again once the checks end.
+expanded_browser_panels: list[str] = []
 
 
 def load_bridge_helpers() -> Any:
@@ -59,7 +74,24 @@ def main() -> int:
 
 def verify_legacy_clickgui(client: "BridgeClient", runtime_config_path: Path | None = None) -> dict[str, Any]:
     client.post("/action", {"action": "fullscreen", "enabled": True})
-    prepare_cape_verifier_assets(runtime_config_path)
+    # Everything a check can change is read before anything is prepared or clicked, and put back on every
+    # exit, whichever check failed and however far it got.
+    snapshot = capture_settings_snapshot(client)
+
+    def run() -> dict[str, Any]:
+        fixtures: list[Path] = []
+        try:
+            prepare_cape_verifier_assets(runtime_config_path, fixtures)
+            return run_restoring(lambda: verify_legacy_clickgui_controls(client), lambda: restore_settings_snapshot(client, snapshot))
+        finally:
+            remove_verifier_fixtures(fixtures)
+
+    # Restoring the settings can reach rows in collapsed panels and expand those again, so the panels
+    # are collapsed last, after everything else is put back.
+    return run_restoring(run, lambda: collapse_expanded_browser_panels(client))
+
+
+def verify_legacy_clickgui_controls(client: "BridgeClient") -> dict[str, Any]:
     xray_proof = verify_xray_left_click(client)
     xray_blocks_proof = verify_xray_edit_blocks_extra_input(client)
     mob_proof = verify_mob_esp_right_click(client)
@@ -69,7 +101,7 @@ def verify_legacy_clickgui(client: "BridgeClient", runtime_config_path: Path | N
     hiders_no_armor_proof = verify_hiders_no_armor_selector(client)
     player_size_proof = verify_player_size_selector_and_number(client)
     stalk_target_proof = verify_stalk_target_extra_input(client)
-    nick_names_proof = verify_neck_hider_edit_names_extra_input(client)
+    nick_names_proof = verify_nick_hider_edit_names_extra_input(client)
     cape_proof = verify_cape_image_cycle_and_action(client)
     cone_proof = verify_cone_hat_image_cycle_and_action(client)
     skin_proof = verify_custom_skin_popup_controls(client)
@@ -99,7 +131,7 @@ def verify_legacy_clickgui(client: "BridgeClient", runtime_config_path: Path | N
         "hidersNoArmorSelector": hiders_no_armor_proof,
         "playerSizeSelectorAndNumber": player_size_proof,
         "stalkTargetExtraInput": stalk_target_proof,
-        "neckHiderEditNamesExtraInput": nick_names_proof,
+        "nickHiderEditNamesExtraInput": nick_names_proof,
         "capeImageCycleAndAction": cape_proof,
         "coneHatImageCycleAndAction": cone_proof,
         "customSkinPopupControls": skin_proof,
@@ -121,47 +153,243 @@ def verify_legacy_clickgui(client: "BridgeClient", runtime_config_path: Path | N
     }
 
 
-def prepare_cape_verifier_assets(runtime_config_path: Path | None) -> None:
+def run_restoring(check: Callable[[], T], restore: Callable[[], None]) -> T:
+    """Runs `check`, then `restore` whether or not the check passed. When the check failed, a failing
+    restore is reported without hiding the check's own failure."""
+    try:
+        result = check()
+    except BaseException:
+        try:
+            restore()
+        except SystemExit as restore_failure:
+            print(f"Restore after the failed check also failed: {restore_failure}", file=sys.stderr)
+        raise
+    restore()
+    return result
+
+
+class SettingsArea(NamedTuple):
+    """One group of settings the checks change. `read` takes the value out of /state, `same` says whether
+    the current value is the snapshotted one, and `restore` gets the snapshotted and the current value."""
+
+    name: str
+    read: Callable[[dict[str, Any]], Any]
+    same: Callable[[Any, Any], bool]
+    restore: Callable[["BridgeClient", Any, Any], None]
+
+
+def settings_areas() -> list[SettingsArea]:
+    def equal(current: Any, desired: Any) -> bool:
+        return current == desired
+
+    def same_items(current: list[str], desired: list[str]) -> bool:
+        return sorted(current) == sorted(desired)
+
+    def xray_same(current: dict[str, Any], desired: dict[str, Any]) -> bool:
+        return current["enabled"] == desired["enabled"] and abs(current["opacity"] - desired["opacity"]) <= 0.01
+
+    # The Render page restore does not touch the window title (the Instance title area owns it).
+    def render_desired(desired: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+        return {**desired, "windowTitle": current["windowTitle"]}
+
+    # Preparing the run adds verifier files to the cape, cone hat and skin lists; those are not settings.
+    def with_available(desired: dict[str, Any], current: dict[str, Any]) -> dict[str, Any]:
+        return {**desired, "available": current["available"]}
+
+    def keys_same(*keys: str) -> Callable[[dict[str, Any], dict[str, Any]], bool]:
+        return lambda current, desired: all(current[key] == desired[key] for key in keys)
+
+    return [
+        SettingsArea("X-Ray", xray_state, xray_same, lambda client, desired, current: restore_xray(client, desired)),
+        SettingsArea("X-Ray opaque blocks", xray_opaque_blocks, same_items, lambda client, desired, current: restore_xray_opaque_blocks(client, desired)),
+        SettingsArea("Mob ESP popup", mob_esp_popup_state, equal, lambda client, desired, current: restore_mob_esp_popup(client, desired)),
+        SettingsArea("Mob ESP page", mob_esp_page_state, equal, lambda client, desired, current: restore_mob_esp_page_controls(client, desired)),
+        SettingsArea("Mob ESP name filters", mob_name_filters, same_items, lambda client, desired, current: restore_mob_name_filters(client, desired)),
+        SettingsArea("Stalk Player target", stalk_target, equal, lambda client, desired, current: restore_stalk_target(client, desired)),
+        SettingsArea("Nick Hider name mappings", nick_name_mappings, equal, lambda client, desired, current: restore_nick_name_mappings(client, desired)),
+        SettingsArea("Instance title", lambda state: render_page_state(state)["windowTitle"], equal, lambda client, desired, current: restore_instance_title(client, desired)),
+        SettingsArea(
+            "Render page", render_page_state,
+            lambda current, desired: render_page_matches(current, render_desired(desired, current)),
+            lambda client, desired, current: restore_render_page_controls(client, render_desired(desired, current)),
+        ),
+        SettingsArea("Freelook distance", freelook_distance, lambda current, desired: abs(current - desired) <= 0.01, lambda client, desired, current: restore_freelook_distance(client, desired)),
+        SettingsArea("Camera page", camera_page_state, equal, lambda client, desired, current: restore_camera_page_controls(client, desired)),
+        SettingsArea("Hiders page", hiders_page_state, equal, lambda client, desired, current: restore_hiders_page_controls(client, desired)),
+        SettingsArea("Animations page", animations_page_state, equal, lambda client, desired, current: restore_animations_page_controls(client, desired)),
+        SettingsArea("Cosmetic page", cosmetic_page_state, equal, lambda client, desired, current: restore_cosmetic_page_controls(client, desired)),
+        SettingsArea(
+            "Custom Skin", skin_page_state, keys_same("customSkin", "self", "others", "selected"),
+            lambda client, desired, current: restore_skin_page_controls(client, with_available(desired, current)),
+        ),
+        SettingsArea(
+            "Cape", cape_page_state, keys_same("selected"),
+            lambda client, desired, current: restore_cape_page_controls(client, with_available(desired, current)),
+        ),
+        SettingsArea(
+            "Cone Hat", cone_hat_page_state, cone_hat_page_matches,
+            lambda client, desired, current: restore_cone_hat_page_controls(client, with_available(desired, current)),
+        ),
+        SettingsArea("Player Size page", player_size_page_state, equal, lambda client, desired, current: restore_player_size_page_controls(client, desired)),
+        SettingsArea("GUI Style button text", gui_style_flags, equal, lambda client, desired, current: restore_gui_style_flags(client, desired)),
+    ]
+
+
+def capture_settings_snapshot(client: "BridgeClient") -> dict[str, Any]:
+    state = client.get("/state")
+    return {area.name: area.read(state) for area in settings_areas()}
+
+
+def restore_settings_snapshot(client: "BridgeClient", snapshot: dict[str, Any]) -> None:
+    """Puts every settings area back to its snapshot. An area that fails to restore does not stop the
+    others; all failures are reported together."""
+    failures: list[str] = []
+    for area in settings_areas():
+        desired = snapshot[area.name]
+        try:
+            current = area.read(client.get("/state"))
+            if area.same(current, desired):
+                continue
+            area.restore(client, desired, current)
+            settled = area.read(client.get("/state"))
+            if not area.same(settled, desired):
+                failures.append(f"{area.name} expected {desired!r} after the restore, got {settled!r}")
+        except (SystemExit, Exception) as failure:
+            failures.append(f"{area.name}: {failure}")
+    if failures:
+        raise SystemExit("Could not restore the settings the verifier changed:\n" + "\n".join(failures))
+
+
+def stalk_target(state: dict[str, Any]) -> str:
+    target = nested(state, "render", "mobEsp", "stalkTarget")
+    if not isinstance(target, str):
+        raise SystemExit(f"Mob ESP stalkTarget expected string, got {target!r}")
+    return target
+
+
+def restore_xray_opaque_blocks(client: "BridgeClient", desired: list[str]) -> None:
+    """Takes out the blocks the run added and puts back those it removed (a block the user already listed
+    that a check needed absent)."""
+    current = xray_opaque_blocks(client.get("/state"))
+    for block in current:
+        if block not in desired:
+            remove_xray_block_via_popup(client, block)
+    for block in desired:
+        if block not in current:
+            add_xray_block_via_popup(client, block)
+
+
+def add_xray_block_via_popup(client: "BridgeClient", block_id: str) -> None:
+    state = open_legacy_browser(client)
+    click_browser_entry(client, state, "X-Ray", button=1)
+    popup = require_popup(client.get("/state"), "X-Ray")
+    click_popup_extra(client, popup, "Edit Blocks")
+    popup = require_popup(client.get("/state"), "X-Ray")
+    click_xray_block_input(client, popup, submit=False)
+    client.post("/type", {"clear": True, "text": block_id, "submit": True})
+    time.sleep(0.15)
+
+
+def restore_mob_name_filters(client: "BridgeClient", desired: list[str]) -> None:
+    current = mob_name_filters(client.get("/state"))
+    for name in current:
+        if name not in desired:
+            remove_mob_name_filter_via_popup(client, name)
+    for name in desired:
+        if name not in current:
+            add_mob_name_filter_via_popup(client, name)
+
+
+def add_mob_name_filter_via_popup(client: "BridgeClient", name: str) -> None:
+    state = open_legacy_browser(client)
+    click_browser_entry(client, state, "Mob ESP", button=1)
+    popup = require_popup(client.get("/state"), "Mob ESP")
+    click_popup_extra(client, popup, "Edit Filters")
+    popup = require_popup(client.get("/state"), "Mob ESP")
+    click_mob_filter_input(client, popup, "ADD_MANUAL_NAME", submit=False)
+    client.post("/type", {"clear": True, "text": name, "submit": True})
+    time.sleep(0.15)
+
+
+def restore_nick_name_mappings(client: "BridgeClient", desired: dict[str, str]) -> None:
+    current = nick_name_mappings(client.get("/state"))
+    for real_name, fake_name in current.items():
+        if desired.get(real_name) != fake_name:
+            remove_nick_mapping_via_popup(client, real_name)
+    for real_name, fake_name in desired.items():
+        if current.get(real_name) != fake_name:
+            add_nick_mapping_via_popup(client, real_name, fake_name)
+
+
+def add_nick_mapping_via_popup(client: "BridgeClient", real_name: str, fake_name: str) -> None:
+    state = open_legacy_browser(client)
+    click_browser_entry(client, state, "Nick Hider", button=1)
+    popup = require_popup(client.get("/state"), "Nick Hider")
+    click_popup_extra(client, popup, "Edit Names")
+    popup = require_popup(client.get("/state"), "Nick Hider")
+    click_name_mapping_entry(client, popup, "ADD_MANUAL_ORIGINAL")
+    client.post("/type", {"clear": True, "text": real_name, "submit": False})
+    time.sleep(0.15)
+    popup = require_popup(client.get("/state"), "Nick Hider")
+    click_name_mapping_entry(client, popup, "ADD_MANUAL_FAKE")
+    client.post("/type", {"clear": True, "text": fake_name, "submit": False})
+    time.sleep(0.15)
+    popup = require_popup(client.get("/state"), "Nick Hider")
+    click_name_mapping_entry(client, popup, "ADD_MANUAL_SAVE")
+
+
+def prepare_cape_verifier_assets(runtime_config_path: Path | None, created: list[Path]) -> None:
+    """Writes the verifier's PNGs where the client's pickers read them: the cape and cone hat pickers list the
+    shared `images` folder (CosmeticImages.dir), the skin picker the `skins` folder. Each file is created
+    exclusively and added to `created` before any byte is written, so a failed write still gets
+    cleaned up; a file already there is the user's and is left alone."""
     if runtime_config_path is None:
         return
     config_dir = runtime_config_path.expanduser().resolve().parent
-    cape_dir = config_dir / "capes"
-    cape_dir.mkdir(parents=True, exist_ok=True)
     png = base64.b64decode(
         "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="
     )
-    for name in ("zz_floyd_verify_a.png", "zz_floyd_verify_b.png"):
-        target = cape_dir / name
-        if not target.exists():
-            target.write_bytes(png)
-    cone_dir = config_dir / "cone-hats"
-    cone_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("zz_floyd_cone_verify_a.png", "zz_floyd_cone_verify_b.png"):
-        target = cone_dir / name
-        if not target.exists():
-            target.write_bytes(png)
-    skin_dir = config_dir / "skins"
-    skin_dir.mkdir(parents=True, exist_ok=True)
-    for name in ("zz_floyd_skin_verify_a.png", "zz_floyd_skin_verify_b.png"):
-        target = skin_dir / name
-        if not target.exists():
-            target.write_bytes(png)
+    fixtures = (
+        ("images", ("zz_floyd_verify_a.png", "zz_floyd_verify_b.png", "zz_floyd_cone_verify_a.png", "zz_floyd_cone_verify_b.png")),
+        ("skins", ("zz_floyd_skin_verify_a.png", "zz_floyd_skin_verify_b.png")),
+    )
+    for folder_name, names in fixtures:
+        folder = config_dir / folder_name
+        folder.mkdir(parents=True, exist_ok=True)
+        for name in names:
+            target = folder / name
+            try:
+                handle = target.open("xb")
+            except FileExistsError:
+                continue
+            with handle:
+                created.append(target)
+                handle.write(png)
+
+
+def remove_verifier_fixtures(created: list[Path]) -> None:
+    """Takes out the PNGs prepare_cape_verifier_assets wrote, and only those."""
+    for path in created:
+        path.unlink(missing_ok=True)
 
 
 def verify_xray_left_click(client: "BridgeClient") -> dict[str, Any]:
     state = open_legacy_browser(client)
-    initial = bool(nested(state, "render", "xray", "xrayEnabled"))
+    initial = xray_state(state)
+    return run_restoring(lambda: check_xray_left_click(client, state, initial["enabled"]), lambda: restore_xray(client, initial))
 
-    if initial:
+
+def check_xray_left_click(client: "BridgeClient", state: dict[str, Any], initially_enabled: bool) -> dict[str, Any]:
+    if initially_enabled:
         click_browser_entry(client, state, "X-Ray", button=0)
         state = open_legacy_browser(client)
-        if nested(state, "render", "xray", "xrayEnabled") is not False:
+        if nested(state, "render", "xray", "enabled") is not False:
             raise SystemExit("Could not prepare X-Ray disabled state before left-click verification")
 
-    before = bool(nested(state, "render", "xray", "xrayEnabled"))
+    before = bool(nested(state, "render", "xray", "enabled"))
     click_result = click_browser_entry(client, state, "X-Ray", button=0)
     state = client.get("/state")
-    after = bool(nested(state, "render", "xray", "xrayEnabled"))
+    after = bool(nested(state, "render", "xray", "enabled"))
     popup = require_popup(state, "X-Ray")
     entries = popup_setting_names(popup)
     extras = popup_extra_labels(popup)
@@ -190,13 +418,6 @@ def verify_xray_left_click(client: "BridgeClient") -> dict[str, Any]:
     if failures:
         raise SystemExit("\n".join(failures))
 
-    if isinstance(opacity_before, (int, float)):
-        restore_fraction = ((float(opacity_before) - 0.05) / 0.95)
-        click_popup_number_at_fraction(client, popup_after_opacity, "Opacity", restore_fraction)
-
-    if initial is False:
-        click_browser_entry(client, state, "X-Ray", button=0)
-
     return {
         "handled": click_result.get("handled"),
         "before": before,
@@ -210,6 +431,24 @@ def verify_xray_left_click(client: "BridgeClient") -> dict[str, Any]:
             "after": opacity_after,
         },
     }
+
+
+def xray_state(state: dict[str, Any]) -> dict[str, Any]:
+    """X-Ray's switch and opacity as FloydXray.state() reports them."""
+    enabled = nested(state, "render", "xray", "enabled")
+    opacity = nested(state, "render", "xray", "opacity")
+    if not isinstance(enabled, bool) or not isinstance(opacity, (int, float)):
+        raise SystemExit(f"X-Ray state expected enabled boolean and opacity number, got enabled={enabled!r} opacity={opacity!r}")
+    return {"enabled": enabled, "opacity": float(opacity)}
+
+
+def restore_xray(client: "BridgeClient", desired: dict[str, Any]) -> None:
+    """Puts X-Ray back through the bridge, whatever page or popup a failed check left the GUI on."""
+    client.post("/action", {"action": "setSetting", "module": "x-ray", "setting": "Opacity", "value": desired["opacity"]})
+    client.post("/action", {"action": "setModuleEnabled", "module": "x-ray", "enabled": desired["enabled"]})
+    restored = xray_state(client.get("/state"))
+    if restored["enabled"] != desired["enabled"] or abs(restored["opacity"] - desired["opacity"]) > 0.01:
+        raise SystemExit(f"X-Ray restore expected {desired!r}, got {restored!r}")
 
 
 def verify_xray_edit_blocks_extra_input(client: "BridgeClient") -> dict[str, Any]:
@@ -282,6 +521,11 @@ def verify_xray_edit_blocks_extra_input(client: "BridgeClient") -> dict[str, Any
 
 def verify_mob_esp_right_click(client: "BridgeClient") -> dict[str, Any]:
     state = open_legacy_browser(client)
+    initial = mob_esp_popup_state(state)
+    return run_restoring(lambda: check_mob_esp_right_click(client, state), lambda: restore_mob_esp_popup(client, initial))
+
+
+def check_mob_esp_right_click(client: "BridgeClient", state: dict[str, Any]) -> dict[str, Any]:
     before = bool(nested(state, "render", "mobEsp", "enabled"))
     click_result = click_browser_entry(client, state, "Mob ESP", button=1)
     state = client.get("/state")
@@ -289,7 +533,7 @@ def verify_mob_esp_right_click(client: "BridgeClient") -> dict[str, Any]:
     popup = require_popup(state, "Mob ESP")
     entries = popup_setting_names(popup)
     extras = popup_extra_labels(popup)
-    expected_entries = ["Tracers", "Hitboxes", "Star Mobs", "Default ESP Color"]
+    highlight_options = popup_setting_options(popup, "Highlight") if "Highlight" in entries else None
     tracer_before = popup_setting_value(popup, "Tracers")
     tracer_click = click_popup_setting(client, popup, "Tracers")
     state = client.get("/state")
@@ -315,8 +559,10 @@ def verify_mob_esp_right_click(client: "BridgeClient") -> dict[str, Any]:
         failures.append("Mob ESP Default ESP Color chroma click was not handled")
     if after != before:
         failures.append(f"Mob ESP right click must not toggle enabled state, got {before!r} -> {after!r}")
-    if entries != expected_entries:
-        failures.append(f"Mob ESP popup entries expected {expected_entries!r}, got {entries!r}")
+    if entries != MOB_ESP_POPUP_SETTINGS:
+        failures.append(f"Mob ESP popup entries expected {MOB_ESP_POPUP_SETTINGS!r}, got {entries!r}")
+    if highlight_options is not None and highlight_options != MOB_ESP_HIGHLIGHTS:
+        failures.append(f"Mob ESP Highlight selector options expected {MOB_ESP_HIGHLIGHTS!r}, got {highlight_options!r}")
     if extras != ["Edit Filters"]:
         failures.append(f"Mob ESP popup extras expected ['Edit Filters'], got {extras!r}")
     if not isinstance(tracer_before, bool) or not isinstance(tracer_after, bool):
@@ -329,10 +575,6 @@ def verify_mob_esp_right_click(client: "BridgeClient") -> dict[str, Any]:
         failures.append(f"Mob ESP Default ESP Color chroma click did not toggle value {chroma_before!r}")
     if failures:
         raise SystemExit("\n".join(failures))
-
-    click_popup_color_chroma(client, popup_after_chroma, "Default ESP Color")
-    restored_state = client.get("/state")
-    click_popup_setting(client, require_popup(restored_state, "Mob ESP"), "Tracers")
 
     return {
         "handled": click_result.get("handled"),
@@ -355,16 +597,38 @@ def verify_mob_esp_right_click(client: "BridgeClient") -> dict[str, Any]:
     }
 
 
+def mob_esp_popup_state(state: dict[str, Any]) -> dict[str, Any]:
+    """What the Mob ESP popup checks change: the module switch, Tracers and the Default ESP Color chroma."""
+    current = {
+        "enabled": nested(state, "render", "mobEsp", "enabled"),
+        "tracers": nested(state, "render", "mobEsp", "tracers"),
+        "defaultChroma": nested(state, "render", "mobEsp", "settings", "defaultChroma"),
+    }
+    if not all(isinstance(value, bool) for value in current.values()):
+        raise SystemExit(f"Mob ESP popup state expected booleans, got {current!r}")
+    return current
+
+
+def restore_mob_esp_popup(client: "BridgeClient", desired: dict[str, Any]) -> None:
+    """Puts the Mob ESP popup settings back: the chroma flag (which a color value alone cannot carry)
+    through the popup, then the switch and Tracers through the bridge, whatever that popup click did."""
+    if mob_esp_popup_state(client.get("/state"))["defaultChroma"] != desired["defaultChroma"]:
+        click_browser_entry(client, open_legacy_browser(client), "Mob ESP", button=1)
+        click_popup_setting(client, require_popup(client.get("/state"), "Mob ESP"), "Default ESP Color")
+        click_popup_color_chroma(client, require_popup(client.get("/state"), "Mob ESP"), "Default ESP Color")
+    client.post("/action", {"action": "setModuleEnabled", "module": "mob esp", "enabled": desired["enabled"]})
+    client.post("/action", {"action": "setSetting", "module": "mob esp", "setting": "Tracers", "value": desired["tracers"]})
+    restored = mob_esp_popup_state(client.get("/state"))
+    if restored != desired:
+        raise SystemExit(f"Mob ESP popup restore expected {desired!r}, got {restored!r}")
+
+
 def verify_mob_esp_edit_filters_extra_input(client: "BridgeClient") -> dict[str, Any]:
-    test_name = "FloydVerifierMob"
     state = open_legacy_browser(client)
     original_names = mob_name_filters(state)
-    if test_name in original_names:
-        remove_mob_name_filter_via_popup(client, test_name)
-        state = open_legacy_browser(client)
-        original_names = mob_name_filters(state)
-        if test_name in original_names:
-            raise SystemExit(f"Could not prepare Mob ESP name filter state without {test_name!r}")
+    # A filter of the user's with the verifier's usual name would lose its color and chroma flag if the check
+    # took it out and put it back, so the check uses a name no filter has.
+    test_name = unused_name("FloydVerifierMob", original_names)
 
     click_result = click_browser_entry(client, state, "Mob ESP", button=1)
     state = client.get("/state")
@@ -396,7 +660,7 @@ def verify_mob_esp_edit_filters_extra_input(client: "BridgeClient") -> dict[str,
     if failures:
         raise SystemExit("\n".join(failures))
 
-    remove_result = click_mob_filter_row(client, popup_after_add, test_name, "REMOVE_NAME")
+    remove_result = click_filtered_mob_filter_row(client, popup_after_add, test_name, "REMOVE_NAME")
     state = client.get("/state")
     names_after_remove = mob_name_filters(state)
 
@@ -945,71 +1209,67 @@ def verify_stalk_target_extra_input(client: "BridgeClient") -> dict[str, Any]:
     }
 
 
-def verify_neck_hider_edit_names_extra_input(client: "BridgeClient") -> dict[str, Any]:
-    real_name = "FloydVerifierReal"
+def verify_nick_hider_edit_names_extra_input(client: "BridgeClient") -> dict[str, Any]:
     fake_name = "FloydVerifierFake"
     state = open_legacy_browser(client)
     original_mappings = nick_name_mappings(state)
-    if real_name in original_mappings:
-        remove_nick_mapping_via_popup(client, real_name)
-        state = open_legacy_browser(client)
-        original_mappings = nick_name_mappings(state)
-        if real_name in original_mappings:
-            raise SystemExit(f"Could not prepare Neck Hider mapping state without {real_name!r}")
+    # A mapping of the user's with the verifier's usual name would lose its place and replacement if the
+    # check took it out and put it back, so the check maps a name nothing is mapped from.
+    real_name = unused_name("FloydVerifierReal", original_mappings)
 
-    click_result = click_browser_entry(client, state, "Neck Hider", button=1)
+    click_result = click_browser_entry(client, state, "Nick Hider", button=1)
     state = client.get("/state")
-    popup = require_popup(state, "Neck Hider")
+    popup = require_popup(state, "Nick Hider")
     expand_result = click_popup_extra(client, popup, "Edit Names")
     state = client.get("/state")
-    popup_after_expand = require_popup(state, "Neck Hider")
+    popup_after_expand = require_popup(state, "Nick Hider")
     expanded_extra = popup_after_expand.get("expandedExtra")
     focus_real = click_name_mapping_entry(client, popup_after_expand, "ADD_MANUAL_ORIGINAL")
     type_real = client.post("/type", {"clear": True, "text": real_name, "submit": False})
     time.sleep(0.15)
     state = client.get("/state")
-    popup_after_real = require_popup(state, "Neck Hider")
+    popup_after_real = require_popup(state, "Nick Hider")
     focus_fake = click_name_mapping_entry(client, popup_after_real, "ADD_MANUAL_FAKE")
     type_fake = client.post("/type", {"clear": True, "text": fake_name, "submit": False})
     time.sleep(0.15)
     state = client.get("/state")
-    popup_before_save = require_popup(state, "Neck Hider")
+    popup_before_save = require_popup(state, "Nick Hider")
     save_result = click_name_mapping_entry(client, popup_before_save, "ADD_MANUAL_SAVE")
     state = client.get("/state")
     mappings_after_add = nick_name_mappings(state)
-    popup_after_add = require_popup(state, "Neck Hider")
+    popup_after_add = require_popup(state, "Nick Hider")
 
     failures: list[str] = []
     if click_result.get("handled") is not True:
-        failures.append("Neck Hider right click for Edit Names was not handled")
+        failures.append("Nick Hider right click for Edit Names was not handled")
     if expand_result.get("handled") is not True:
-        failures.append("Neck Hider Edit Names extra expand click was not handled")
+        failures.append("Nick Hider Edit Names extra expand click was not handled")
     if focus_real.get("handled") is not True:
-        failures.append("Neck Hider original mapping input focus click was not handled")
+        failures.append("Nick Hider original mapping input focus click was not handled")
     if focus_fake.get("handled") is not True:
-        failures.append("Neck Hider fake mapping input focus click was not handled")
+        failures.append("Nick Hider fake mapping input focus click was not handled")
     if type_real.get("handled") is not True:
-        failures.append("Neck Hider original mapping input type was not handled")
+        failures.append("Nick Hider original mapping input type was not handled")
     if type_fake.get("handled") is not True:
-        failures.append("Neck Hider fake mapping input type was not handled")
+        failures.append("Nick Hider fake mapping input type was not handled")
     if save_result.get("handled") is not True:
-        failures.append("Neck Hider mapping save click was not handled")
+        failures.append("Nick Hider mapping save click was not handled")
     if expanded_extra != "NAME_MAPPINGS":
-        failures.append(f"Neck Hider Edit Names extra expected expanded NAME_MAPPINGS, got {expanded_extra!r}")
+        failures.append(f"Nick Hider Edit Names extra expected expanded NAME_MAPPINGS, got {expanded_extra!r}")
     if mappings_after_add.get(real_name) != fake_name:
-        failures.append(f"Neck Hider Edit Names add expected {real_name!r}->{fake_name!r}, got {mappings_after_add!r}")
+        failures.append(f"Nick Hider Edit Names add expected {real_name!r}->{fake_name!r}, got {mappings_after_add!r}")
     if failures:
         raise SystemExit("\n".join(failures))
 
-    remove_result = click_name_mapping_entry(client, popup_after_add, "REMOVE", real_name=real_name)
+    remove_result = click_filtered_name_mapping_row(client, popup_after_add, real_name, "REMOVE")
     state = client.get("/state")
     mappings_after_remove = nick_name_mappings(state)
 
     failures = []
     if remove_result.get("handled") is not True:
-        failures.append("Neck Hider mapping remove click was not handled")
+        failures.append("Nick Hider mapping remove click was not handled")
     if real_name in mappings_after_remove:
-        failures.append(f"Neck Hider Edit Names remove expected {real_name!r} absent, got {mappings_after_remove!r}")
+        failures.append(f"Nick Hider Edit Names remove expected {real_name!r} absent, got {mappings_after_remove!r}")
     if failures:
         raise SystemExit("\n".join(failures))
 
@@ -1069,7 +1329,7 @@ def verify_cape_image_cycle_and_action(client: "BridgeClient") -> dict[str, Any]
         failures.append(f"Cape Image cycle expected at least two available options, got {image_options!r}")
     if "zz_floyd_verify_a.png" not in image_options or "zz_floyd_verify_b.png" not in image_options:
         failures.append(f"Cape Image options missing verifier PNGs, got {image_options!r}")
-    if popup_before not in image_options or popup_after not in image_options:
+    if popup_after not in image_options:
         failures.append(f"Cape Image values expected valid options, got {popup_before!r} -> {popup_after!r} from {image_options!r}")
     elif popup_after == popup_before:
         failures.append(f"Cape Image cycle click did not change value {popup_before!r}")
@@ -1078,9 +1338,9 @@ def verify_cape_image_cycle_and_action(client: "BridgeClient") -> dict[str, Any]
     if failures:
         raise SystemExit("\n".join(failures))
 
-    restore_popup_selector(client, "Cape", "Image", popup_before, image_options)
+    restore_saved_selection(client, "custom cape", "Image", popup_before)
     restored = nested(client.get("/state"), "cosmetics", "cape", "selectedCape")
-    if popup_before in image_options and restored != popup_before:
+    if restored != popup_before:
         raise SystemExit(f"Cape Image restore expected {popup_before!r}, got {restored!r}")
 
     return {
@@ -1176,7 +1436,7 @@ def verify_cone_hat_image_cycle_and_action(client: "BridgeClient") -> dict[str, 
         failures.append(f"Cone Hat Image cycle expected at least two available options, got {image_options!r}")
     if "zz_floyd_cone_verify_a.png" not in image_options or "zz_floyd_cone_verify_b.png" not in image_options:
         failures.append(f"Cone Hat Image options missing verifier PNGs, got {image_options!r}")
-    if popup_before not in image_options or popup_after not in image_options:
+    if popup_after not in image_options:
         failures.append(f"Cone Hat Image values expected valid options, got {popup_before!r} -> {popup_after!r} from {image_options!r}")
     elif popup_after == popup_before:
         failures.append(f"Cone Hat Image cycle click did not change value {popup_before!r}")
@@ -1185,7 +1445,7 @@ def verify_cone_hat_image_cycle_and_action(client: "BridgeClient") -> dict[str, 
     if failures:
         raise SystemExit("\n".join(failures))
 
-    restore_popup_selector(client, "Cone Hat", "Image", popup_before, image_options)
+    restore_saved_selection(client, "cone hat", "Image", popup_before)
     state = client.get("/state")
     popup = require_popup(state, "Cone Hat")
     for setting_name, original in initial_numbers.items():
@@ -1201,7 +1461,7 @@ def verify_cone_hat_image_cycle_and_action(client: "BridgeClient") -> dict[str, 
         "Rotation": nested(state, "cosmetics", "coneHat", "rotation"),
         "Spin Speed": nested(state, "cosmetics", "coneHat", "rotationSpeed"),
     }
-    if popup_before in image_options and restored != popup_before:
+    if restored != popup_before:
         raise SystemExit(f"Cone Hat Image restore expected {popup_before!r}, got {restored!r}")
     bad_restore = {
         key: (initial_numbers[key], restored_numbers[key])
@@ -1287,7 +1547,7 @@ def verify_custom_skin_popup_controls(client: "BridgeClient") -> dict[str, Any]:
         failures.append(f"Custom Skin cycle expected at least two available options, got {skin_options!r}")
     if "zz_floyd_skin_verify_a.png" not in skin_options or "zz_floyd_skin_verify_b.png" not in skin_options:
         failures.append(f"Custom Skin options missing verifier PNGs, got {skin_options!r}")
-    if popup_before not in skin_options or popup_after not in skin_options:
+    if popup_after not in skin_options:
         failures.append(f"Custom Skin values expected valid options, got {popup_before!r} -> {popup_after!r} from {skin_options!r}")
     elif popup_after == popup_before:
         failures.append(f"Custom Skin Skin cycle click did not change value {popup_before!r}")
@@ -1296,7 +1556,7 @@ def verify_custom_skin_popup_controls(client: "BridgeClient") -> dict[str, Any]:
     if failures:
         raise SystemExit("\n".join(failures))
 
-    restore_popup_selector(client, "Custom Skin", "Skin", popup_before, skin_options)
+    restore_saved_selection(client, "custom skin", "Skin", popup_before)
     state = client.get("/state")
     popup = require_popup(state, "Custom Skin")
     if self_after != self_before:
@@ -1366,7 +1626,7 @@ def verify_hud_layout_entry(client: "BridgeClient", label: str) -> dict[str, Any
         failures.append(f"{label} Edit Layout click was not handled")
     if extras != ["Edit Layout"]:
         failures.append(f"{label} popup extras expected ['Edit Layout'], got {extras!r}")
-    if screen != "com.odtheking.odin.clickgui.HudManager":
+    if screen != HUD_MANAGER_SCREEN:
         failures.append(f"{label} Edit Layout expected HudManager screen, got {screen!r}")
     if screen_title != "HUD Manager":
         failures.append(f"{label} Edit Layout expected HUD Manager title, got {screen_title!r}")
@@ -1463,7 +1723,14 @@ def verify_gui_style_color_picker(client: "BridgeClient") -> dict[str, Any]:
 def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
     state = open_legacy_hub(client)
     before = render_page_state(state)
+    proof = run_restoring(lambda: check_render_page_time_controls(client, state, before), lambda: restore_render_page_controls(client, before))
+    restored = render_page_state(client.get("/state"))
+    if not render_page_matches(restored, before):
+        raise SystemExit(f"Render page restore expected {before!r}, got {restored!r}")
+    return {**proof, "restored": restored}
 
+
+def check_render_page_time_controls(client: "BridgeClient", state: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
     label = nested(state, "legacyGui", "labels", "Render")
     if not isinstance(label, dict):
         raise SystemExit("Legacy /fa hub Render label is missing from debug state")
@@ -1479,26 +1746,36 @@ def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
     row_labels = page_row_labels(state)
     entries = render_entries(state)
     expected_entries = [
-        ("BOOLEAN_TOGGLE", "Server ID Hider"),
-        ("BOOLEAN_TOGGLE", "Profile ID Hider"),
         ("XRAY_TOGGLE", "X-Ray"),
         ("SLIDER", "Opacity"),
+        ("NAV_XRAY", "Edit Blocks"),
         ("RELOAD_XRAY", "Reload Blocks"),
         ("MODULE_TOGGLE", "Mob ESP"),
+        ("NAV_MOB_ESP", "Config"),
+        ("MODULE_TOGGLE", "Player ESP"),
+        ("NAV_PLAYER_ESP", "Config"),
         ("BOOLEAN_TOGGLE", "Time Changer"),
         ("SLIDER", "Time"),
+        ("MODULE_TOGGLE", "3rd Person Crosshair"),
         ("STALK", "Stalk"),
         ("BORDERLESS", "Borderless Window"),
         ("TITLE_FIELD", "Instance Title"),
     ]
     missing_entries = [item for item in expected_entries if find_render_entry(state, *item, required=False) is None]
-    expected_rows = ["Server ID Hider", "Profile ID Hider", "X-Ray", "Mob ESP", "Other", "Time Changer", "Borderless Window"]
+    # The ID hiders are Hiders modules: they belong on the Hiders page, not the Render page.
+    misplaced_entries = [
+        (entry.get("kind"), entry.get("settingName"))
+        for entry in entries
+        if entry.get("settingName") in ("Server ID Hider", "Profile ID Hider")
+    ]
+    expected_rows = ["X-Ray", "ESP", "Mob ESP", "Player ESP", "Other", "Time Changer", "3rd Person Crosshair", "Borderless Window"]
     missing_rows = [row for row in expected_rows if not any(label.startswith(row) for label in row_labels)]
+    misplaced_rows = [label for label in row_labels if label.startswith(("Server ID Hider", "Profile ID Hider"))]
 
-    server_click = client.post("/mouse", mouse_payload(find_render_entry(state, "BOOLEAN_TOGGLE", "Server ID Hider")["bounds"], button=0))
+    player_esp_click = client.post("/mouse", mouse_payload(find_render_entry(state, "MODULE_TOGGLE", "Player ESP")["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
-    profile_click = client.post("/mouse", mouse_payload(find_render_entry(state, "BOOLEAN_TOGGLE", "Profile ID Hider")["bounds"], button=0))
+    crosshair_click = client.post("/mouse", mouse_payload(find_render_entry(state, "MODULE_TOGGLE", "3rd Person Crosshair")["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
     xray_click = client.post("/mouse", mouse_payload(find_render_entry(state, "XRAY_TOGGLE", "X-Ray")["bounds"], button=0))
@@ -1528,10 +1805,10 @@ def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
     failures: list[str] = []
     if render_click.get("handled") is not True:
         failures.append("Render hub label click was not handled")
-    if server_click.get("handled") is not True:
-        failures.append("Render Server ID Hider row click was not handled")
-    if profile_click.get("handled") is not True:
-        failures.append("Render Profile ID Hider row click was not handled")
+    if player_esp_click.get("handled") is not True:
+        failures.append("Render Player ESP row click was not handled")
+    if crosshair_click.get("handled") is not True:
+        failures.append("Render 3rd Person Crosshair row click was not handled")
     if xray_click.get("handled") is not True:
         failures.append("Render X-Ray row click was not handled")
     if opacity_click.get("handled") is not True:
@@ -1550,9 +1827,11 @@ def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
         failures.append(f"Render page rows missing expected labels {missing_rows!r} from {row_labels!r}")
     if missing_entries:
         failures.append(f"Render editor entries missing expected controls {missing_entries!r}; got {[(e.get('kind'), e.get('settingName')) for e in entries]}")
+    if misplaced_entries or misplaced_rows:
+        failures.append(f"Render page still lists the ID hiders: entries {misplaced_entries!r}, rows {misplaced_rows!r}")
     for key, label_name in [
-        ("serverIdHider", "Server ID Hider"),
-        ("profileIdHider", "Profile ID Hider"),
+        ("playerEspEnabled", "Player ESP"),
+        ("thirdPersonCrosshair", "3rd Person Crosshair"),
         ("xrayEnabled", "X-Ray"),
         ("mobEnabled", "Mob ESP"),
         ("timeEnabled", "Time Changer"),
@@ -1567,15 +1846,10 @@ def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
     if failures:
         raise SystemExit("\n".join(failures))
 
-    restore_render_page_controls(client, before)
-    restored = render_page_state(client.get("/state"))
-    if not render_page_matches(restored, before):
-        raise SystemExit(f"Render page restore expected {before!r}, got {restored!r}")
-
     return {
         "renderClickHandled": render_click.get("handled"),
-        "serverClickHandled": server_click.get("handled"),
-        "profileClickHandled": profile_click.get("handled"),
+        "playerEspClickHandled": player_esp_click.get("handled"),
+        "crosshairClickHandled": crosshair_click.get("handled"),
         "xrayClickHandled": xray_click.get("handled"),
         "opacityClickHandled": opacity_click.get("handled"),
         "reloadClickHandled": reload_click.get("handled"),
@@ -1587,7 +1861,6 @@ def verify_render_page_time_controls(client: "BridgeClient") -> dict[str, Any]:
         "entriesContainExpected": not missing_entries,
         "before": before,
         "after": after,
-        "restored": restored,
     }
 
 
@@ -1619,7 +1892,7 @@ def verify_xray_page_controls(client: "BridgeClient") -> dict[str, Any]:
     force_frame(client, "floyd-verify-xray-page.png")
     state = client.get("/state")
     entries = xray_page_entries(state)
-    remove_entry = find_xray_page_entry(state, test_block, add=False)
+    remove_entry = reveal_xray_page_entry(client, state, test_block, add=False)
     remove_click = client.post("/mouse", mouse_payload(remove_entry["bounds"], button=0))
     time.sleep(0.15)
     after_blocks = xray_opaque_blocks(client.get("/state"))
@@ -1881,8 +2154,18 @@ def verify_cape_page_controls(client: "BridgeClient") -> dict[str, Any]:
         failures.append("Cape page Open Folder click was not handled")
     if after_next["selected"] == before["selected"]:
         failures.append(f"Cape page Next click did not change value {before['selected']!r}")
-    if after_prev["selected"] != before["selected"]:
-        failures.append(f"Cape page Previous click did not restore selected cape {before['selected']!r}, got {after_prev['selected']!r}")
+    # Previous steps back from the file Next actually selected, whether or not the saved name the run started
+    # from is one the picker lists; the saved name itself is put back separately, below.
+    if after_next["selected"] not in before["available"]:
+        failures.append(f"Cape page Next click selected {after_next['selected']!r}, which the picker does not list in {before['available']!r}")
+    else:
+        index = before["available"].index(after_next["selected"])
+        expected_previous = before["available"][(index - 1) % len(before["available"])]
+        if after_prev["selected"] != expected_previous:
+            failures.append(
+                f"Cape page Previous click expected the cape before {after_next['selected']!r}, "
+                f"{expected_previous!r}, got {after_prev['selected']!r}"
+            )
     for name, button in (("previous", prev_button), ("next", next_button), ("openFolder", open_button)):
         if not all(key in button for key in ("left", "top", "right", "bottom")):
             failures.append(f"Cape page button {name!r} has invalid bounds {button!r}")
@@ -2363,6 +2646,14 @@ def verify_animations_page_controls(client: "BridgeClient") -> dict[str, Any]:
 def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
     state = open_legacy_hub(client)
     before = mob_esp_page_state(state)
+    proof = run_restoring(lambda: check_mob_esp_page_controls(client, state, before), lambda: restore_mob_esp_page_controls(client, before))
+    restored = mob_esp_page_state(client.get("/state"))
+    if restored != before:
+        raise SystemExit(f"Mob ESP page restore expected {before!r}, got {restored!r}")
+    return {**proof, "restored": restored}
+
+
+def check_mob_esp_page_controls(client: "BridgeClient", state: dict[str, Any], before: dict[str, Any]) -> dict[str, Any]:
     label = nested(state, "legacyGui", "labels", "Render")
     if not isinstance(label, dict):
         raise SystemExit("Legacy /fa hub Render label is missing from debug state before Mob ESP page verification")
@@ -2381,7 +2672,7 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
     entries = mob_esp_entries(state)
     expected = [
         ("TOGGLE", "Tracers"),
-        ("TOGGLE", "Hitboxes"),
+        ("TOGGLE", "Highlight"),
         ("TOGGLE", "Star Mobs"),
         ("COLOR_PICK", "Default ESP Color"),
         ("COLOR_PICK", "Tracer Color"),
@@ -2392,7 +2683,7 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
     tracers_click = client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Tracers")["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
-    hitboxes_click = client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Hitboxes")["bounds"], button=0))
+    highlight_click = client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Highlight")["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
     star_click = client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Star Mobs")["bounds"], button=0))
@@ -2442,8 +2733,8 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
         failures.append("Render Mob ESP Config row click was not handled")
     if tracers_click.get("handled") is not True:
         failures.append("Mob ESP Tracers page row click was not handled")
-    if hitboxes_click.get("handled") is not True:
-        failures.append("Mob ESP Hitboxes page row click was not handled")
+    if highlight_click.get("handled") is not True:
+        failures.append("Mob ESP Highlight page row click was not handled")
     if star_click.get("handled") is not True:
         failures.append("Mob ESP Star Mobs page row click was not handled")
     if default_color_click.get("handled") is not True:
@@ -2464,8 +2755,8 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
         failures.append(f"Mob ESP page entries missing expected controls {missing!r}; got {[(e.get('kind'), e.get('settingName')) for e in entries]}")
     if after["tracers"] == before["tracers"]:
         failures.append(f"Mob ESP Tracers page row did not toggle value {before['tracers']!r}")
-    if after["hitboxes"] == before["hitboxes"]:
-        failures.append(f"Mob ESP Hitboxes page row did not toggle value {before['hitboxes']!r}")
+    if after["highlight"] == before["highlight"]:
+        failures.append(f"Mob ESP Highlight page row did not cycle value {before['highlight']!r}")
     if after["starMobs"] == before["starMobs"]:
         failures.append(f"Mob ESP Star Mobs page row did not toggle value {before['starMobs']!r}")
     if after["defaultChroma"] == before["defaultChroma"]:
@@ -2477,16 +2768,11 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
     if failures:
         raise SystemExit("\n".join(failures))
 
-    restore_mob_esp_page_controls(client, before)
-    restored = mob_esp_page_state(client.get("/state"))
-    if restored != before:
-        raise SystemExit(f"Mob ESP page restore expected {before!r}, got {restored!r}")
-
     return {
         "renderClickHandled": render_click.get("handled"),
         "configClickHandled": config_click.get("handled"),
         "tracersClickHandled": tracers_click.get("handled"),
-        "hitboxesClickHandled": hitboxes_click.get("handled"),
+        "highlightClickHandled": highlight_click.get("handled"),
         "starClickHandled": star_click.get("handled"),
         "defaultColorClickHandled": default_color_click.get("handled"),
         "defaultChromaClickHandled": default_chroma_click.get("handled"),
@@ -2499,22 +2785,17 @@ def verify_mob_esp_page_controls(client: "BridgeClient") -> dict[str, Any]:
         "filtersPage": filters_page,
         "before": before,
         "after": after,
-        "restored": restored,
     }
 
 
 def verify_name_mappings_page_controls(client: "BridgeClient") -> dict[str, Any]:
-    real_name = "FloydPageReal"
     fake_name = "FloydPageFake"
     state = open_name_mappings_page(client, "floyd-verify-name-mappings")
-    if real_name in nick_name_mappings(state):
-        remove_name_mapping_via_page(client, real_name)
-        state = open_name_mappings_page(client)
-        if real_name in nick_name_mappings(state):
-            raise SystemExit(f"Could not prepare Name Mappings page without {real_name!r}")
+    # Not a name the user already maps from: taking their mapping out and back would lose its place.
+    real_name = unused_name("FloydPageReal", nick_name_mappings(state))
 
     entries = name_mapping_page_entries(state)
-    add_manual = find_name_mapping_page_entry(state, "ADD_MANUAL")
+    add_manual = reveal_name_mapping_page_entry(client, state, "ADD_MANUAL")
     add_click = client.post("/mouse", mouse_payload(add_manual["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
@@ -2531,11 +2812,11 @@ def verify_name_mappings_page_controls(client: "BridgeClient") -> dict[str, Any]
         raise SystemExit(f"Name Mappings add expected {real_name!r}->{fake_name!r}, got {mappings_after_add!r}")
 
     state = open_name_mappings_page(client)
-    reveal_entry = find_name_mapping_page_entry(state, "REVEAL", real_name=real_name)
+    reveal_entry = reveal_name_mapping_page_entry(client, state, "REVEAL", real_name=real_name)
     reveal_click = client.post("/mouse", mouse_payload(reveal_entry["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
-    remove_entry = find_name_mapping_page_entry(state, "REMOVE", real_name=real_name)
+    remove_entry = reveal_name_mapping_page_entry(client, state, "REMOVE", real_name=real_name)
     remove_click = client.post("/mouse", mouse_payload(remove_entry["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
@@ -2578,16 +2859,12 @@ def verify_name_mappings_page_controls(client: "BridgeClient") -> dict[str, Any]
 
 
 def verify_mob_esp_filters_page_controls(client: "BridgeClient") -> dict[str, Any]:
-    test_name = "FloydPageMob"
     state = open_mob_esp_filters_page(client, "floyd-verify-mob-filters")
-    if test_name in mob_name_filters(state):
-        remove_mob_filter_via_page(client, test_name)
-        state = open_mob_esp_filters_page(client)
-        if test_name in mob_name_filters(state):
-            raise SystemExit(f"Could not prepare Mob ESP Filters page without {test_name!r}")
+    # Not a filter the user already has: taking it out and back would lose its color and chroma flag.
+    test_name = unused_name("FloydPageMob", mob_name_filters(state))
 
     entries = mob_filter_page_entries(state)
-    add_name = find_mob_filter_page_entry(state, "ADD_MANUAL_NAME")
+    add_name = reveal_mob_filter_page_entry(client, state, "ADD_MANUAL_NAME")
     add_click = client.post("/mouse", mouse_payload(add_name["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
@@ -2600,16 +2877,16 @@ def verify_mob_esp_filters_page_controls(client: "BridgeClient") -> dict[str, An
         raise SystemExit(f"Mob ESP Filters page add expected {test_name!r} in {filters_after_add!r}")
 
     state = open_mob_esp_filters_page(client)
-    color_entry = find_mob_filter_page_entry(state, "COLOR", key=test_name)
+    color_entry = reveal_mob_filter_page_entry(client, state, "COLOR", key=test_name)
     color_click = client.post("/mouse", mouse_payload(color_entry["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
     expanded_color = nested(state, "legacyGui", "mobFilterEditor", "expandedColor")
-    chroma_entry = find_mob_filter_page_entry(state, "PICKER_CHROMA", key=test_name)
+    chroma_entry = reveal_mob_filter_page_entry(client, state, "PICKER_CHROMA", key=test_name)
     chroma_click = client.post("/mouse", mouse_payload(chroma_entry["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
-    remove_entry = find_mob_filter_page_entry(state, "REMOVE_NAME", key=test_name)
+    remove_entry = reveal_mob_filter_page_entry(client, state, "REMOVE_NAME", key=test_name)
     remove_click = client.post("/mouse", mouse_payload(remove_entry["bounds"], button=0))
     time.sleep(0.15)
     state = client.get("/state")
@@ -2709,19 +2986,19 @@ def remove_mob_name_filter_via_popup(client: "BridgeClient", name: str) -> None:
     click_popup_extra(client, popup, "Edit Filters")
     state = client.get("/state")
     popup = require_popup(state, "Mob ESP")
-    click_mob_filter_row(client, popup, name, "REMOVE_NAME")
+    click_filtered_mob_filter_row(client, popup, name, "REMOVE_NAME")
     time.sleep(0.15)
 
 
 def remove_nick_mapping_via_popup(client: "BridgeClient", real_name: str) -> None:
     state = open_legacy_browser(client)
-    click_browser_entry(client, state, "Neck Hider", button=1)
+    click_browser_entry(client, state, "Nick Hider", button=1)
     state = client.get("/state")
-    popup = require_popup(state, "Neck Hider")
+    popup = require_popup(state, "Nick Hider")
     click_popup_extra(client, popup, "Edit Names")
     state = client.get("/state")
-    popup = require_popup(state, "Neck Hider")
-    click_name_mapping_entry(client, popup, "REMOVE", real_name=real_name)
+    popup = require_popup(state, "Nick Hider")
+    click_filtered_name_mapping_row(client, popup, real_name, "REMOVE")
     time.sleep(0.15)
 
 
@@ -2748,30 +3025,28 @@ def restore_popup_selector(
 
 
 def open_legacy_browser(client: "BridgeClient") -> dict[str, Any]:
-    state = open_legacy_hub(client)
-    button = nested(state, "legacyGui", "hubButtons", "clickGui")
-    if not isinstance(button, dict):
-        raise SystemExit("Legacy /fa hub ClickGUI button is missing from debug state")
-    client.post("/mouse", mouse_payload(button, button=0))
-    time.sleep(0.15)
-    state = client.get("/state")
-    if nested(state, "legacyGui", "page") != "CLICK_GUI":
-        raise SystemExit(f"Expected legacy GUI page CLICK_GUI, got {nested(state, 'legacyGui', 'page')!r}")
-    return state
+    return open_legacy_screen(client, "legacybrowser", "MODULE_BROWSER")
 
 
 def open_legacy_hub(client: "BridgeClient") -> dict[str, Any]:
-    client.post("/screen", {"screen": "floyd"})
+    return open_legacy_screen(client, "legacyhub", "HUB")
+
+
+def open_legacy_screen(client: "BridgeClient", screen_name: str, page: str) -> dict[str, Any]:
+    """Opens the legacy GUI through the bridge's /screen route and checks the real screen and page."""
+    client.post("/screen", {"screen": screen_name})
     time.sleep(0.3)
     state = client.get("/state")
-    if nested(state, "legacyGui", "page") != "HUB":
+    if state.get("screen") != LEGACY_GUI_SCREEN or nested(state, "legacyGui", "page") != page:
         client.post("/screen", {"screen": "close"})
         time.sleep(0.1)
-        client.post("/screen", {"screen": "floyd"})
+        client.post("/screen", {"screen": screen_name})
         time.sleep(0.3)
         state = client.get("/state")
-    if nested(state, "legacyGui", "page") != "HUB":
-        raise SystemExit(f"Expected legacy GUI page HUB, got {nested(state, 'legacyGui', 'page')!r}")
+    if state.get("screen") != LEGACY_GUI_SCREEN:
+        raise SystemExit(f"Expected legacy GUI screen {LEGACY_GUI_SCREEN}, got {state.get('screen')!r}")
+    if nested(state, "legacyGui", "page") != page:
+        raise SystemExit(f"Expected legacy GUI page {page}, got {nested(state, 'legacyGui', 'page')!r}")
     return state
 
 
@@ -2919,6 +3194,18 @@ def cone_hat_page_matches(current: dict[str, Any], desired: dict[str, Any]) -> b
     )
 
 
+def freelook_distance(state: dict[str, Any]) -> float:
+    distance = nested(state, "camera", "features", "freelookDistance")
+    if not isinstance(distance, (int, float)):
+        raise SystemExit(f"Camera freelookDistance expected number, got {distance!r}")
+    return float(distance)
+
+
+def restore_freelook_distance(client: "BridgeClient", desired: float) -> None:
+    """Puts Freelook's Distance back through the bridge, whichever popup or page a failed check left."""
+    client.post("/action", {"action": "setSetting", "module": "freelook", "setting": "Distance", "value": desired})
+
+
 def camera_page_state(state: dict[str, Any]) -> dict[str, Any]:
     speed = nested(state, "camera", "features", "freecamSpeed")
     f5 = nested(state, "camera", "features", "f5")
@@ -2970,9 +3257,9 @@ def hiders_page_state(state: dict[str, Any]) -> dict[str, Any]:
 
 
 def render_page_state(state: dict[str, Any]) -> dict[str, Any]:
-    server_id = nested(state, "render", "hiders", "settings", "serverIdHider")
-    profile_id = nested(state, "render", "hiders", "settings", "profileIdHider")
-    xray_enabled = nested(state, "render", "xray", "xrayEnabled")
+    player_esp = nested(state, "render", "playerEsp", "enabled")
+    crosshair = nested(state, "render", "hiders", "settings", "thirdPersonCrosshair")
+    xray_enabled = nested(state, "render", "xray", "enabled")
     xray_opacity = nested(state, "render", "xray", "opacity")
     mob_enabled = nested(state, "render", "mobEsp", "enabled")
     time_enabled = nested(state, "render", "core", "customTime")
@@ -2980,8 +3267,8 @@ def render_page_state(state: dict[str, Any]) -> dict[str, Any]:
     borderless = nested(state, "render", "core", "borderlessWindowed")
     title = nested(state, "render", "core", "windowTitle")
     booleans = {
-        "serverIdHider": server_id,
-        "profileIdHider": profile_id,
+        "playerEspEnabled": player_esp,
+        "thirdPersonCrosshair": crosshair,
         "xrayEnabled": xray_enabled,
         "mobEnabled": mob_enabled,
         "timeEnabled": time_enabled,
@@ -2993,8 +3280,8 @@ def render_page_state(state: dict[str, Any]) -> dict[str, Any]:
     if bad_bools or bad_numbers or not isinstance(title, str):
         raise SystemExit(f"Render page state expected booleans/numbers/title, got booleans={bad_bools!r} numbers={bad_numbers!r} title={title!r}")
     return {
-        "serverIdHider": server_id,
-        "profileIdHider": profile_id,
+        "playerEspEnabled": player_esp,
+        "thirdPersonCrosshair": crosshair,
         "xrayEnabled": xray_enabled,
         "xrayOpacity": round(float(xray_opacity), 3),
         "mobEnabled": mob_enabled,
@@ -3007,8 +3294,8 @@ def render_page_state(state: dict[str, Any]) -> dict[str, Any]:
 
 def render_page_matches(current: dict[str, Any], desired: dict[str, Any]) -> bool:
     return (
-        current["serverIdHider"] == desired["serverIdHider"]
-        and current["profileIdHider"] == desired["profileIdHider"]
+        current["playerEspEnabled"] == desired["playerEspEnabled"]
+        and current["thirdPersonCrosshair"] == desired["thirdPersonCrosshair"]
         and current["xrayEnabled"] == desired["xrayEnabled"]
         and abs(float(current["xrayOpacity"]) - float(desired["xrayOpacity"])) <= 0.01
         and current["mobEnabled"] == desired["mobEnabled"]
@@ -3020,6 +3307,7 @@ def render_page_matches(current: dict[str, Any], desired: dict[str, Any]) -> boo
 
 
 def hiders_page_controls() -> list[tuple[str, str, str]]:
+    """The Hiders page buttons in display order (LegacyHubControls.hiders), then the No Armor selector."""
     return [
         ("No Hurt Camera", "noHurtCamera", "TOGGLE"),
         ("Remove Fire Overlay", "removeFireOverlay", "TOGGLE"),
@@ -3028,9 +3316,10 @@ def hiders_page_controls() -> list[tuple[str, str, str]]:
         ("No Explosion Particles", "removeExplosionParticles", "TOGGLE"),
         ("Disable Hunger Bar", "disableHungerBar", "TOGGLE"),
         ("Hide Potion Effects", "hidePotionEffects", "TOGGLE"),
-        ("3rd Person Crosshair", "thirdPersonCrosshair", "TOGGLE"),
         ("Remove Falling Blocks", "removeFallingBlocks", "TOGGLE"),
         ("Remove Tab Ping", "removeTabPing", "TOGGLE"),
+        ("Server ID Hider", "serverIdHider", "TOGGLE"),
+        ("Profile ID Hider", "profileIdHider", "TOGGLE"),
         ("Target", "noArmorMode", "NO_ARMOR"),
     ]
 
@@ -3075,19 +3364,19 @@ def animations_page_state(state: dict[str, Any]) -> dict[str, Any]:
 
 def mob_esp_page_state(state: dict[str, Any]) -> dict[str, Any]:
     tracers = nested(state, "render", "mobEsp", "tracers")
-    hitboxes = nested(state, "render", "mobEsp", "hitboxes")
+    highlight = nested(state, "render", "mobEsp", "highlight")
     star_mobs = nested(state, "render", "mobEsp", "starMobs")
     default_chroma = nested(state, "render", "mobEsp", "settings", "defaultChroma")
     stalk_chroma = nested(state, "render", "mobEsp", "settings", "stalkChroma")
-    if not all(isinstance(value, bool) for value in (tracers, hitboxes, star_mobs, default_chroma, stalk_chroma)):
+    if not all(isinstance(value, bool) for value in (tracers, star_mobs, default_chroma, stalk_chroma)) or highlight not in MOB_ESP_HIGHLIGHTS:
         raise SystemExit(
-            "Mob ESP page state expected booleans, "
-            f"got tracers={tracers!r} hitboxes={hitboxes!r} starMobs={star_mobs!r} "
+            f"Mob ESP page state expected booleans and a highlight in {MOB_ESP_HIGHLIGHTS!r}, "
+            f"got tracers={tracers!r} highlight={highlight!r} starMobs={star_mobs!r} "
             f"defaultChroma={default_chroma!r} stalkChroma={stalk_chroma!r}"
         )
     return {
         "tracers": tracers,
-        "hitboxes": hitboxes,
+        "highlight": highlight,
         "starMobs": star_mobs,
         "defaultChroma": default_chroma,
         "stalkChroma": stalk_chroma,
@@ -3119,19 +3408,12 @@ def mob_filter_page_entries(state: dict[str, Any]) -> list[dict[str, Any]]:
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def find_mob_filter_page_entry(
-    state: dict[str, Any],
-    kind: str,
-    key: str | None = None,
-    required: bool = True,
-) -> dict[str, Any] | None:
+def find_mob_filter_page_entry(state: dict[str, Any], kind: str, key: str | None = None) -> dict[str, Any] | None:
     for entry in mob_filter_page_entries(state):
         if entry.get("kind") == kind and (key is None or entry.get("key") == key):
             if not isinstance(entry.get("bounds"), dict):
                 raise SystemExit(f"Mob ESP Filters page entry {kind}/{key} has no bounds")
             return entry
-    if required:
-        raise SystemExit(f"Could not find Mob ESP Filters page entry {kind}/{key}; entries={mob_filter_page_entries(state)!r}")
     return None
 
 
@@ -3142,19 +3424,12 @@ def name_mapping_page_entries(state: dict[str, Any]) -> list[dict[str, Any]]:
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def find_name_mapping_page_entry(
-    state: dict[str, Any],
-    kind: str,
-    real_name: str | None = None,
-    required: bool = True,
-) -> dict[str, Any] | None:
+def find_name_mapping_page_entry(state: dict[str, Any], kind: str, real_name: str | None = None) -> dict[str, Any] | None:
     for entry in name_mapping_page_entries(state):
         if entry.get("kind") == kind and (real_name is None or entry.get("realName") == real_name):
             if not isinstance(entry.get("bounds"), dict):
                 raise SystemExit(f"Name Mappings page entry {kind}/{real_name} has no bounds")
             return entry
-    if required:
-        raise SystemExit(f"Could not find Name Mappings page entry {kind}/{real_name}")
     return None
 
 
@@ -3165,15 +3440,88 @@ def xray_page_entries(state: dict[str, Any]) -> list[dict[str, Any]]:
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
-def find_xray_page_entry(state: dict[str, Any], block_id: str, add: bool, required: bool = True) -> dict[str, Any] | None:
+def find_xray_page_entry(state: dict[str, Any], block_id: str, add: bool) -> dict[str, Any] | None:
     for entry in xray_page_entries(state):
         if (entry.get("blockId") == block_id or entry.get("block") == block_id) and entry.get("add") is add:
             if not isinstance(entry.get("bounds"), dict):
                 raise SystemExit(f"X-Ray page entry {block_id!r} add={add!r} has no bounds")
             return entry
-    if required:
-        raise SystemExit(f"Could not find X-Ray page entry {block_id!r} add={add!r}")
     return None
+
+
+def reveal_xray_page_entry(client: "BridgeClient", state: dict[str, Any], block_id: str, add: bool) -> dict[str, Any]:
+    return reveal_page_entry(
+        client, state, "xrayEditor", lambda current: find_xray_page_entry(current, block_id, add),
+        f"X-Ray page entry {block_id!r} add={add!r}",
+    )
+
+
+def reveal_mob_filter_page_entry(client: "BridgeClient", state: dict[str, Any], kind: str, key: str | None = None) -> dict[str, Any]:
+    return reveal_page_entry(
+        client, state, "mobFilterEditor", lambda current: find_mob_filter_page_entry(current, kind, key),
+        f"Mob ESP Filters page entry {kind}/{key}",
+    )
+
+
+def reveal_name_mapping_page_entry(
+    client: "BridgeClient", state: dict[str, Any], kind: str, real_name: str | None = None
+) -> dict[str, Any]:
+    return reveal_page_entry(
+        client, state, "nameMappingEditor", lambda current: find_name_mapping_page_entry(current, kind, real_name),
+        f"Name Mappings page entry {kind}/{real_name}",
+    )
+
+
+def page_viewport(state: dict[str, Any], editor: str) -> dict[str, Any]:
+    """The part of the page's list that is on the screen. The client cuts its list area to the screen; cutting it
+    here again keeps every click on the screen even where the client did not."""
+    viewport = nested(state, "legacyGui", editor, "viewport")
+    screen = nested(state, "legacyGui", "screen")
+    if not isinstance(viewport, dict) or not isinstance(screen, dict):
+        raise SystemExit(f"Legacy GUI {editor} viewport or screen bounds are missing from debug state")
+    return {
+        "left": max(viewport["left"], screen["left"]),
+        "top": max(viewport["top"], screen["top"]),
+        "right": min(viewport["right"], screen["right"]),
+        "bottom": min(viewport["bottom"], screen["bottom"]),
+    }
+
+
+def wholly_inside(bounds: dict[str, Any], area: dict[str, Any]) -> bool:
+    return (
+        area["left"] <= bounds["left"] and bounds["right"] <= area["right"]
+        and area["top"] <= bounds["top"] and bounds["bottom"] <= area["bottom"]
+    )
+
+
+def reveal_page_entry(
+    client: "BridgeClient",
+    state: dict[str, Any],
+    editor: str,
+    find: Callable[[dict[str, Any]], dict[str, Any] | None],
+    description: str,
+) -> dict[str, Any]:
+    """The entry `find` picks on a scrolling list page (the X-Ray, Mob ESP Filters or Name Mappings page; `editor`
+    is its part of the legacy GUI state), once it is wholly in the part of the list on the screen. A page gives only
+    the rows it draws, so a row past them shows up only once the wheel has scrolled to it, and a row the list or the
+    screen cuts off at its edge would be clicked outside the list or off the screen. The wheel turns down for as long
+    as it moves the list, however long that is, then up the same way, since an earlier click on the page can leave
+    the row above the view. It stops at each end of the list (a scroll position seen before)."""
+    for amount in (-1, 1):
+        seen_scrolls: list[Any] = []
+        while True:
+            entry = find(state)
+            viewport = page_viewport(state, editor)
+            if entry is not None and wholly_inside(entry["bounds"], viewport):
+                return entry
+            scroll = nested(state, "legacyGui", editor, "scroll")
+            if scroll in seen_scrolls:
+                break
+            seen_scrolls.append(scroll)
+            client.post("/mouse", {**mouse_payload(viewport, button=0), "event": "scroll", "verticalAmount": amount})
+            time.sleep(0.1)
+            state = client.get("/state")
+    raise SystemExit(f"Could not find {description}")
 
 
 def animations_entries(state: dict[str, Any]) -> list[dict[str, Any]]:
@@ -3322,6 +3670,7 @@ def select_skin_dropdown_value(client: "BridgeClient", state: dict[str, Any], sk
 
 
 def restore_skin_page_controls(client: "BridgeClient", desired: dict[str, Any]) -> None:
+    restore_saved_selection(client, "custom skin", "Skin", desired["selected"])
     for _ in range(16):
         state = open_skin_page(client)
         current = skin_page_state(state)
@@ -3384,6 +3733,7 @@ def cape_page_button(state: dict[str, Any], name: str) -> dict[str, Any]:
 
 
 def restore_cape_page_controls(client: "BridgeClient", desired: dict[str, Any]) -> None:
+    restore_saved_selection(client, "custom cape", "Image", desired["selected"])
     for _ in range(max(4, len(desired["available"]) + 2)):
         state = open_cape_page(client)
         current = cape_page_state(state)
@@ -3494,6 +3844,7 @@ def select_cone_dropdown_value(client: "BridgeClient", state: dict[str, Any], im
 
 
 def restore_cone_hat_page_controls(client: "BridgeClient", desired: dict[str, Any]) -> None:
+    restore_saved_selection(client, "cone hat", "Image", desired["selected"])
     for _ in range(max(8, len(desired["available"]) + 4)):
         state = open_cone_hat_page(client)
         current = cone_hat_page_state(state)
@@ -3531,7 +3882,7 @@ def restore_cone_hat_page_controls(client: "BridgeClient", desired: dict[str, An
 def nick_hider_entries(state: dict[str, Any]) -> list[dict[str, Any]]:
     entries = nested(state, "legacyGui", "nickHiderEditor", "entries")
     if not isinstance(entries, list):
-        raise SystemExit("Neck Hider page entries are missing from debug state")
+        raise SystemExit("Nick Hider page entries are missing from debug state")
     return [entry for entry in entries if isinstance(entry, dict)]
 
 
@@ -3539,18 +3890,18 @@ def find_nick_hider_entry(state: dict[str, Any], kind: str, required: bool = Tru
     for entry in nick_hider_entries(state):
         if entry.get("kind") == kind:
             if not isinstance(entry.get("bounds"), dict):
-                raise SystemExit(f"Neck Hider page entry {kind} has no bounds")
+                raise SystemExit(f"Nick Hider page entry {kind} has no bounds")
             return entry
     if required:
-        raise SystemExit(f"Could not find Neck Hider page entry {kind}")
+        raise SystemExit(f"Could not find Nick Hider page entry {kind}")
     return None
 
 
 def open_name_mappings_page(client: "BridgeClient", screenshot_prefix: str | None = None) -> dict[str, Any]:
     state = open_legacy_hub(client)
-    label = nested(state, "legacyGui", "labels", "Neck Hider")
+    label = nested(state, "legacyGui", "labels", "Nick Hider")
     if not isinstance(label, dict):
-        raise SystemExit("Legacy /fa hub Neck Hider label is missing from debug state before Name Mappings page verification")
+        raise SystemExit("Legacy /fa hub Nick Hider label is missing from debug state before Name Mappings page verification")
     if screenshot_prefix:
         force_frame(client, f"{screenshot_prefix}-hub.png")
     client.post("/mouse", mouse_payload(label, button=0))
@@ -3565,7 +3916,7 @@ def open_name_mappings_page(client: "BridgeClient", screenshot_prefix: str | Non
     time.sleep(0.15)
     state = client.get("/state")
     if result.get("handled") is not True:
-        raise SystemExit("Neck Hider Edit Names navigation click was not handled")
+        raise SystemExit("Nick Hider Edit Names navigation click was not handled")
     if nested(state, "legacyGui", "page") != "NAME_MAPPINGS":
         raise SystemExit(f"Expected legacy GUI page NAME_MAPPINGS, got {nested(state, 'legacyGui', 'page')!r}")
     if not name_mapping_page_entries(state):
@@ -3574,13 +3925,6 @@ def open_name_mappings_page(client: "BridgeClient", screenshot_prefix: str | Non
     if screenshot_prefix:
         force_frame(client, f"{screenshot_prefix}-page.png")
     return state
-
-
-def remove_name_mapping_via_page(client: "BridgeClient", real_name: str) -> None:
-    state = open_name_mappings_page(client)
-    entry = find_name_mapping_page_entry(state, "REMOVE", real_name=real_name)
-    client.post("/mouse", mouse_payload(entry["bounds"], button=0))
-    time.sleep(0.15)
 
 
 def open_mob_esp_filters_page(client: "BridgeClient", screenshot_prefix: str | None = None) -> dict[str, Any]:
@@ -3619,18 +3963,11 @@ def open_mob_esp_filters_page(client: "BridgeClient", screenshot_prefix: str | N
     return state
 
 
-def remove_mob_filter_via_page(client: "BridgeClient", name: str) -> None:
-    state = open_mob_esp_filters_page(client)
-    entry = find_mob_filter_page_entry(state, "REMOVE_NAME", key=name)
-    client.post("/mouse", mouse_payload(entry["bounds"], button=0))
-    time.sleep(0.15)
-
-
 def open_player_size_page(client: "BridgeClient", screenshot_prefix: str | None = None) -> dict[str, Any]:
     state = open_legacy_hub(client)
-    label = nested(state, "legacyGui", "labels", "Neck Hider")
+    label = nested(state, "legacyGui", "labels", "Nick Hider")
     if not isinstance(label, dict):
-        raise SystemExit("Legacy /fa hub Neck Hider label is missing from debug state before Player Size page verification")
+        raise SystemExit("Legacy /fa hub Nick Hider label is missing from debug state before Player Size page verification")
     if screenshot_prefix:
         force_frame(client, f"{screenshot_prefix}-hub.png")
     client.post("/mouse", mouse_payload(label, button=0))
@@ -3645,7 +3982,7 @@ def open_player_size_page(client: "BridgeClient", screenshot_prefix: str | None 
     time.sleep(0.15)
     state = wait_for_page_rows(client, "PLAYER_SIZE")
     if result.get("handled") is not True:
-        raise SystemExit("Neck Hider Player Size navigation click was not handled")
+        raise SystemExit("Nick Hider Player Size navigation click was not handled")
     if nested(state, "legacyGui", "page") != "PLAYER_SIZE":
         raise SystemExit(f"Expected legacy GUI page PLAYER_SIZE, got {nested(state, 'legacyGui', 'page')!r}")
     if screenshot_prefix:
@@ -3812,7 +4149,8 @@ def restore_hiders_page_controls(client: "BridgeClient", desired: dict[str, Any]
     click_render_page_row(client, state, find_page_row(state, "Hiders"))
     time.sleep(0.15)
     force_frame(client, "floyd-verify-hiders-restore-page.png")
-    for _ in range(14):
+    # One click per toggle plus up to three No Armor cycles, then one pass that sees the restored state.
+    for _ in range(len(hiders_page_controls()) + 4):
         state = client.get("/state")
         current = hiders_page_state(state)
         if current == desired:
@@ -3898,8 +4236,8 @@ def restore_mob_esp_page_controls(client: "BridgeClient", desired: dict[str, Any
             client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Star Mobs")["bounds"], button=0))
             time.sleep(0.15)
             continue
-        if current["hitboxes"] != desired["hitboxes"]:
-            client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Hitboxes")["bounds"], button=0))
+        if current["highlight"] != desired["highlight"]:
+            client.post("/mouse", mouse_payload(find_mob_esp_entry(state, "TOGGLE", "Highlight")["bounds"], button=0))
             time.sleep(0.15)
             continue
         for setting_name, title, state_key in (
@@ -3982,8 +4320,6 @@ def page_row_labels(state: dict[str, Any]) -> list[str]:
     rows = nested(state, "legacyGui", "rows")
     if not isinstance(rows, list):
         raise SystemExit("Legacy page rows are missing from debug state")
-    if not rows and nested(state, "legacyGui", "page") == "RENDER":
-        return ["Server ID Hider", "Profile ID Hider", "X-Ray", "Mob ESP", "Other", "Time Changer", "Time"]
     labels: list[str] = []
     for row in rows:
         if isinstance(row, dict) and isinstance(row.get("label"), str):
@@ -4096,12 +4432,12 @@ def restore_render_page_controls(client: "BridgeClient", desired: dict[str, Any]
         current = render_page_state(state)
         if render_page_matches(current, desired):
             return
-        if current["serverIdHider"] != desired["serverIdHider"]:
-            client.post("/mouse", mouse_payload(find_render_entry(state, "BOOLEAN_TOGGLE", "Server ID Hider")["bounds"], button=0))
+        if current["playerEspEnabled"] != desired["playerEspEnabled"]:
+            client.post("/mouse", mouse_payload(find_render_entry(state, "MODULE_TOGGLE", "Player ESP")["bounds"], button=0))
             time.sleep(0.15)
             continue
-        if current["profileIdHider"] != desired["profileIdHider"]:
-            client.post("/mouse", mouse_payload(find_render_entry(state, "BOOLEAN_TOGGLE", "Profile ID Hider")["bounds"], button=0))
+        if current["thirdPersonCrosshair"] != desired["thirdPersonCrosshair"]:
+            client.post("/mouse", mouse_payload(find_render_entry(state, "MODULE_TOGGLE", "3rd Person Crosshair")["bounds"], button=0))
             time.sleep(0.15)
             continue
         if current["xrayEnabled"] != desired["xrayEnabled"]:
@@ -4214,8 +4550,8 @@ def click_browser_entry(client: "BridgeClient", state: dict[str, Any], label: st
     attempts = 4 if button == 1 else 1
     current_state = state
     for attempt in range(attempts):
-        entry = find_browser_entry(current_state, label)
-        result = client.post("/mouse", mouse_payload(entry["bounds"], button=button))
+        current_state, entry = reveal_browser_entry(client, current_state, label)
+        result = client.post("/mouse", browser_mouse_payload(current_state, entry.get("category"), entry["bounds"], button=button))
         time.sleep(0.2)
         if button != 1:
             return result
@@ -4228,14 +4564,143 @@ def click_browser_entry(client: "BridgeClient", state: dict[str, Any], label: st
     return result
 
 
-def find_browser_entry(state: dict[str, Any], label: str) -> dict[str, Any]:
+def reveal_browser_entry(client: "BridgeClient", state: dict[str, Any], label: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    """The browser state with `label`'s row whole on screen, and that row. The browser lists only the
+    rows it draws, so a row in a collapsed panel, or scrolled out of a long one, shows up only once its
+    panel is expanded (collapsed again by collapse_expanded_browser_panels) or scrolled to it."""
+    entry = shown_browser_entry(state, label)
+    if entry is not None:
+        return state, entry
+    for header in browser_headers(state):
+        header = browser_header(state, header.get("category")) or header
+        if header.get("collapsed") is not True:
+            continue
+        client.post("/mouse", browser_mouse_payload(state, header.get("category"), header["bounds"], button=1))
+        time.sleep(0.15)
+        state = client.get("/state")
+        expanded_browser_panels.append(header["category"])
+        entry = shown_browser_entry(state, label)
+        if entry is not None:
+            return state, entry
+    for header in browser_headers(state):
+        category = header.get("category")
+        # Up to the panel's first row, then down through the rest, one wheel step at a time.
+        for amount in (1, -1):
+            current: dict[str, Any] | None = header
+            for _ in range(64):
+                if current is None or current.get("collapsed") is not False:
+                    break
+                scroll = current.get("scroll")
+                client.post("/mouse", browser_wheel_payload(state, category, current["bounds"], amount))
+                time.sleep(0.1)
+                state = client.get("/state")
+                entry = shown_browser_entry(state, label)
+                if entry is not None:
+                    return state, entry
+                current = browser_header(state, category)
+                if current is not None and current.get("scroll") == scroll:
+                    break
+    raise SystemExit(f"Could not find legacy module browser entry {label!r}")
+
+
+def shown_browser_entry(state: dict[str, Any], label: str) -> dict[str, Any] | None:
+    """`label`'s module browser row when all of it is drawn: under its panel's header and above the screen's bottom."""
     entries = nested(state, "legacyGui", "moduleBrowser", "entries")
     if not isinstance(entries, list):
         raise SystemExit("Legacy module browser entries are missing from debug state")
+    screen_bottom = nested(state, "legacyGui", "panel", "bottom")
     for entry in entries:
-        if isinstance(entry, dict) and entry.get("displayName") == label:
+        if not isinstance(entry, dict) or entry.get("displayName") != label:
+            continue
+        bounds = entry["bounds"]
+        header = browser_header(state, entry.get("category"))
+        below_header = header is None or bounds["top"] >= header["bounds"]["bottom"]
+        on_screen = not isinstance(screen_bottom, (int, float)) or bounds["bottom"] <= screen_bottom
+        if below_header and on_screen:
             return entry
-    raise SystemExit(f"Could not find legacy module browser entry {label!r}")
+    return None
+
+
+def browser_headers(state: dict[str, Any]) -> list[dict[str, Any]]:
+    headers = nested(state, "legacyGui", "moduleBrowser", "headers")
+    return [header for header in headers if isinstance(header, dict)] if isinstance(headers, list) else []
+
+
+def browser_header(state: dict[str, Any], category: Any) -> dict[str, Any] | None:
+    return next((header for header in browser_headers(state) if header.get("category") == category), None)
+
+
+def browser_mouse_payload(state: dict[str, Any], category: Any, rect: dict[str, Any], button: int) -> dict[str, Any]:
+    """A click on `rect` of `category`'s panel at a point no panel drawn above it covers, so the panel that
+    takes the click is the one meant and not a header or row of a later one."""
+    x, y = exposed_browser_point(state, category, rect)
+    return {"event": "click", "x": x, "y": y, "coordinateSpace": "gui", "button": button}
+
+
+def browser_wheel_payload(state: dict[str, Any], category: Any, rect: dict[str, Any], amount: int) -> dict[str, Any]:
+    payload = browser_mouse_payload(state, category, rect, button=0)
+    payload.update({"event": "scroll", "verticalAmount": amount})
+    return payload
+
+
+def covering_browser_rects(state: dict[str, Any], category: Any) -> list[tuple[float, float, float, float]]:
+    """The drawn area (left, top, right, bottom) of every panel drawn above `category`'s: the browser draws
+    its panels in header order, each over the ones before it, and an expanded panel is its header plus
+    its rows."""
+    headers = browser_headers(state)
+    categories = [header.get("category") for header in headers]
+    if category not in categories:
+        return []
+    entries = nested(state, "legacyGui", "moduleBrowser", "entries")
+    entries = entries if isinstance(entries, list) else []
+    covers = []
+    for header in headers[categories.index(category) + 1:]:
+        bounds = header["bounds"]
+        bottom = float(bounds["bottom"])
+        if header.get("collapsed") is False:
+            rows = [float(entry["bounds"]["bottom"]) for entry in entries if isinstance(entry, dict) and entry.get("category") == header.get("category")]
+            bottom = max([bottom, *rows])
+        covers.append((float(bounds["left"]), float(bounds["top"]), float(bounds["right"]), bottom))
+    return covers
+
+
+def exposed_browser_point(state: dict[str, Any], category: Any, rect: dict[str, Any]) -> tuple[float, float]:
+    """The point of `rect` nearest its center that no panel drawn above `category`'s covers."""
+    left, top, right, bottom = (float(rect[key]) for key in ("left", "top", "right", "bottom"))
+    center = ((left + right) / 2.0, (top + bottom) / 2.0)
+    covers = covering_browser_rects(state, category)
+
+    def covered(x: float, y: float) -> bool:
+        return any(c_left - 1.0 <= x <= c_right + 1.0 and c_top - 1.0 <= y <= c_bottom + 1.0 for c_left, c_top, c_right, c_bottom in covers)
+
+    if not covered(*center):
+        return center
+    xs = [left + 1.0 + 2.0 * step for step in range(max(0, int((right - left - 2.0) // 2.0)) + 1)]
+    ys = [top + 1.0 + 2.0 * step for step in range(max(0, int((bottom - top - 2.0) // 2.0)) + 1)]
+    for x, y in sorted(((x, y) for y in ys for x in xs), key=lambda point: (point[0] - center[0]) ** 2 + (point[1] - center[1]) ** 2):
+        if not covered(x, y):
+            return x, y
+    raise SystemExit(f"Module browser rect {rect!r} of panel {category!r} is covered by the panels drawn above it")
+
+
+def collapse_expanded_browser_panels(client: "BridgeClient") -> None:
+    """Collapses the module browser panels this run expanded, leaving them as the user had them."""
+    if not expanded_browser_panels:
+        return
+    state = open_legacy_browser(client)
+    for category in expanded_browser_panels:
+        header = browser_header(state, category)
+        if header is not None and header.get("collapsed") is False:
+            client.post("/mouse", browser_mouse_payload(state, category, header["bounds"], button=1))
+            time.sleep(0.15)
+            state = client.get("/state")
+    still_expanded = [
+        category for category in expanded_browser_panels
+        if (browser_header(state, category) or {}).get("collapsed") is not True
+    ]
+    expanded_browser_panels.clear()
+    if still_expanded:
+        raise SystemExit(f"Could not collapse module browser panels {still_expanded!r} again")
 
 
 def require_popup(state: dict[str, Any], label: str) -> dict[str, Any]:
@@ -4312,18 +4777,35 @@ def click_xray_block_input(client: "BridgeClient", popup: dict[str, Any], submit
 
 
 def click_xray_block_row(client: "BridgeClient", popup: dict[str, Any], block_id: str, add: bool) -> dict[str, Any]:
+    entry = find_xray_block_entry(popup, block_id, add)
+    # The popup lists only the rows that fit, so a block past them is not there to click. The Add Block field
+    # filters the list as it is typed in, which brings the block into the rows however long the list is.
+    filtered = entry is None
+    if filtered:
+        click_xray_block_input(client, popup, submit=False)
+        client.post("/type", {"clear": True, "text": block_id, "submit": False})
+        time.sleep(0.15)
+        entry = find_xray_block_entry(require_popup(client.get("/state"), "X-Ray"), block_id, add)
+        if entry is None:
+            raise SystemExit(f"Could not find X-Ray block row {block_id!r} add={add!r}")
+    result = client.post("/mouse", mouse_payload(entry["bounds"], button=0))
+    time.sleep(0.15)
+    if filtered:
+        client.post("/type", {"clear": True, "text": "", "submit": False})
+        time.sleep(0.15)
+    return result
+
+
+def find_xray_block_entry(popup: dict[str, Any], block_id: str, add: bool) -> dict[str, Any] | None:
     entries = popup.get("xrayEntries")
     if not isinstance(entries, list):
         raise SystemExit("X-Ray Edit Blocks popup has no xray block entries")
     for entry in entries:
         if isinstance(entry, dict) and entry.get("block") == block_id and entry.get("add") is add:
-            bounds = entry.get("bounds")
-            if not isinstance(bounds, dict):
+            if not isinstance(entry.get("bounds"), dict):
                 raise SystemExit(f"X-Ray block row {block_id!r} has no bounds")
-            result = client.post("/mouse", mouse_payload(bounds, button=0))
-            time.sleep(0.15)
-            return result
-    raise SystemExit(f"Could not find X-Ray block row {block_id!r} add={add!r}")
+            return entry
+    return None
 
 
 def click_mob_filter_input(client: "BridgeClient", popup: dict[str, Any], kind: str, submit: bool) -> dict[str, Any]:
@@ -4356,6 +4838,52 @@ def click_mob_filter_row(client: "BridgeClient", popup: dict[str, Any], key: str
     raise SystemExit(f"Could not find Mob ESP filter row {key!r} kind={kind!r}")
 
 
+def click_filtered_mob_filter_row(client: "BridgeClient", popup: dict[str, Any], key: str, kind: str) -> dict[str, Any]:
+    """Clicks a Mob ESP filter row that the popup may list far down its scrolling rows, out of view. While the Add
+    Name field is focused the popup lists only the names that contain what was typed, so the row is brought into
+    view by typing its exact name there; the typed text is cleared once the row has been clicked."""
+    if mob_filter_row(popup, key, kind) is not None:
+        return click_mob_filter_row(client, popup, key, kind)
+    click_mob_filter_input(client, popup, "ADD_MANUAL_NAME", submit=False)
+    client.post("/type", {"clear": True, "text": key, "submit": False})
+    time.sleep(0.15)
+    filtered = require_popup(client.get("/state"), "Mob ESP")
+    try:
+        return click_mob_filter_row(client, filtered, key, kind)
+    finally:
+        client.post("/type", {"clear": True, "text": "", "submit": False})
+
+
+def mob_filter_row(popup: dict[str, Any], key: str, kind: str) -> dict[str, Any] | None:
+    entries = popup.get("mobFilterEntries")
+    if not isinstance(entries, list):
+        return None
+    return next((entry for entry in entries if isinstance(entry, dict) and entry.get("key") == key and entry.get("kind") == kind), None)
+
+
+def click_filtered_name_mapping_row(client: "BridgeClient", popup: dict[str, Any], real_name: str, kind: str) -> dict[str, Any]:
+    """Clicks a Nick Hider mapping row that the popup may list out of view. While the Original field is focused the
+    popup lists only the mappings that contain what was typed, so typing the exact real name there brings the row
+    into view; the typed text is cleared once the row has been clicked."""
+    if name_mapping_row(popup, real_name, kind) is not None:
+        return click_name_mapping_entry(client, popup, kind, real_name=real_name)
+    click_name_mapping_entry(client, popup, "ADD_MANUAL_ORIGINAL")
+    client.post("/type", {"clear": True, "text": real_name, "submit": False})
+    time.sleep(0.15)
+    filtered = require_popup(client.get("/state"), "Nick Hider")
+    try:
+        return click_name_mapping_entry(client, filtered, kind, real_name=real_name)
+    finally:
+        client.post("/type", {"clear": True, "text": "", "submit": False})
+
+
+def name_mapping_row(popup: dict[str, Any], real_name: str, kind: str) -> dict[str, Any] | None:
+    entries = popup.get("nameMappingEntries")
+    if not isinstance(entries, list):
+        return None
+    return next((entry for entry in entries if isinstance(entry, dict) and entry.get("kind") == kind and entry.get("realName") == real_name), None)
+
+
 def click_name_mapping_entry(
     client: "BridgeClient",
     popup: dict[str, Any],
@@ -4364,7 +4892,7 @@ def click_name_mapping_entry(
 ) -> dict[str, Any]:
     entries = popup.get("nameMappingEntries")
     if not isinstance(entries, list):
-        raise SystemExit("Neck Hider Edit Names popup has no name mapping entries")
+        raise SystemExit("Nick Hider Edit Names popup has no name mapping entries")
     for entry in entries:
         if not isinstance(entry, dict) or entry.get("kind") != kind:
             continue
@@ -4372,12 +4900,12 @@ def click_name_mapping_entry(
             continue
         bounds = entry.get("bounds")
         if not isinstance(bounds, dict):
-            raise SystemExit(f"Neck Hider name mapping entry {kind!r} has no bounds")
+            raise SystemExit(f"Nick Hider name mapping entry {kind!r} has no bounds")
         result = client.post("/mouse", mouse_payload(bounds, button=0))
         time.sleep(0.15)
         return result
     suffix = f" realName={real_name!r}" if real_name is not None else ""
-    raise SystemExit(f"Could not find Neck Hider name mapping entry kind={kind!r}{suffix}")
+    raise SystemExit(f"Could not find Nick Hider name mapping entry kind={kind!r}{suffix}")
 
 
 def popup_setting_value(popup: dict[str, Any], setting_name: str) -> Any:
@@ -4402,6 +4930,48 @@ def xray_opaque_blocks(state: dict[str, Any]) -> list[str]:
     return blocks
 
 
+def client_case_keys(char: str) -> set[str]:
+    """The characters `char` stands for when the client compares names ignoring case (Kotlin's `ignoreCase`, as its
+    filters, sorting and removals use). It compares one character at a time, by their upper case and then by the
+    lower case of that, so the dotless ı and the dotted İ both match i, the long ſ matches s and the Kelvin sign K
+    matches k. A case variant longer than one character (İ lower-cases to i and a combining dot) counts by its first
+    character, which can match more than the client does, never less."""
+    variants = (char, char.upper(), char.lower(), char.casefold(), char.upper().lower())
+    return {variant[:1].lower()[:1] for variant in variants}
+
+
+def client_contains(text: str, part: str) -> bool:
+    """Whether the client finds `part` in `text` ignoring case, as `client_case_keys` describes."""
+    text_keys = [client_case_keys(char) for char in text]
+    part_keys = [client_case_keys(char) for char in part]
+    return any(
+        all(keys & text_keys[start + offset] for offset, keys in enumerate(part_keys))
+        for start in range(len(text_keys) - len(part_keys) + 1)
+    )
+
+
+def unused_name(base: str, taken: list[str] | dict[str, str]) -> str:
+    """`base`, or `base` with a number after it, such that no entry has the name in it as the client compares names,
+    ignoring case. The popups list only the entries that contain what was typed, and show a limited number of them,
+    so a name that is a part of other entries could have its own row pushed out of view when it is filtered to. And
+    the client takes an entry out by the first name equal to it ignoring case, so a FloydVerifierReal row would take
+    out the user's FloydVerıfierReal (with a dotless ı) instead."""
+    candidate, number = base, 1
+    while any(client_contains(name, candidate) for name in taken):
+        number += 1
+        candidate = f"{base}{number}"
+    return candidate
+
+
+def restore_saved_selection(client: "BridgeClient", module: str, setting_name: str, saved: str) -> None:
+    """Puts a cosmetic's saved file name back through the bridge, and into the config files, since a later
+    reload of the config would otherwise bring back the name the picker clicks last saved. The name need not
+    be one the picker lists (the user's file may be gone from the folder) and may be empty (the shipped default
+    of the cape and cone hat), so it is set rather than clicked back through the picker. When the client cannot
+    write its config, the bridge fails the request, and the restore is reported as failed."""
+    client.post("/action", {"action": "setSetting", "module": module, "setting": setting_name, "value": saved, "persist": True})
+
+
 def mob_name_filters(state: dict[str, Any]) -> list[str]:
     names = nested(state, "render", "mobEsp", "nameFilters")
     if not isinstance(names, list) or not all(isinstance(name, str) for name in names):
@@ -4412,7 +4982,7 @@ def mob_name_filters(state: dict[str, Any]) -> list[str]:
 def nick_name_mappings(state: dict[str, Any]) -> dict[str, str]:
     mappings = nested(state, "playerFeatures", "nickHider", "settings", "nameMappings")
     if not isinstance(mappings, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in mappings.items()):
-        raise SystemExit(f"Neck Hider state missing nameMappings map, got {mappings!r}")
+        raise SystemExit(f"Nick Hider state missing nameMappings map, got {mappings!r}")
     return dict(mappings)
 
 

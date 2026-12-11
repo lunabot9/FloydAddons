@@ -2,6 +2,7 @@ package gg.floyd.features.impl.render
 
 import gg.floyd.clickgui.ClickGUI
 import gg.floyd.clickgui.Panel
+import gg.floyd.clickgui.PanelArrangement
 import gg.floyd.clickgui.settings.AlwaysActive
 import gg.floyd.clickgui.settings.impl.*
 import gg.floyd.features.Category
@@ -18,12 +19,12 @@ import kotlin.math.round
 @AlwaysActive
 object ClickGUIModule : Module(
     name = "Click GUI",
+    category = Category.THEME,
     description = "Allows you to customize the UI."
 ) {
     private const val BOOTSTRAP_SCREEN_WIDTH = 1920f
     private const val BOOTSTRAP_SCREEN_HEIGHT = 1080f
     private const val BOOTSTRAP_DEVICE_PIXEL_RATIO = 1f
-    private const val SCREENSHOT_LAYOUT_TOP = 10f
     private const val POSITION_MATCH_TOLERANCE = 0.5f
 
     val enableNotification by BooleanSetting("Chat notifications", true, desc = "Sends a message when you toggle a module with a keybind")
@@ -79,68 +80,50 @@ object ClickGUIModule : Module(
     )
 
     fun ensurePanelPositionsFit() {
-        migrateLegacyPanelNames()
-        val activeCategories = activeCategories()
-        val removedPlayerPanel = Category.PLAYER !in activeCategories && panelSetting.remove(Category.PLAYER.name) != null
-        val availableWidth = currentAvailableWidth()
-        val wrappedFallbackLayout = wrappedPanelLayout(activeCategories, availableWidth)
-        // Older defaults deliberately collapsed every panel, with header-only row spacing.
-        // Recognize that layout before reopening it so existing installs gain the expanded defaults.
-        val collapsedFallbackLayout = wrappedPanelLayoutData(
-            panels = activeCategories.map { it.name to estimatedPanelHeight(it) },
-            availableWidth = availableWidth,
-            defaultExpanded = false,
-        )
-        val distinctRows = activeCategories
-            .mapNotNull { category -> panelSetting[category.name]?.y }
-            .distinct()
-        val hasMissing = activeCategories.any { panelSetting[it.name] == null }
-        // Any panel whose right edge falls past the window means the layout no longer fits (e.g. the
-        // window shrank, or categories changed) — re-flow. Wrapped rows (y > 10) are NOT a trigger;
-        // they are a valid multi-row layout and may also be the user's own dragged arrangement.
-        val hasOffscreen = activeCategories.any { category ->
-            panelSetting[category.name]?.let { it.x < 0f || it.x + Panel.WIDTH > availableWidth } ?: true
-        }
-        val usesWrappedFallback = activeCategories.all { category ->
-            val current = panelSetting[category.name] ?: return@all false
-            val wrapped = wrappedFallbackLayout[category.name] ?: return@all false
-            positionsMatch(current, wrapped)
-        }
-        val usesLegacyWrappedRows = distinctRows.size > 1 && activeCategories.all { category ->
-            val current = panelSetting[category.name] ?: return@all false
-            alignsToWrappedColumn(current.x)
-        }
-        val shouldResetStaleWrappedRows = shouldResetStaleWrappedRows(
-            currentRows = distinctRows,
-            compactRows = wrappedFallbackLayout.values.map { it.y },
-            usesLegacyWrappedColumns = usesLegacyWrappedRows,
-        )
-        val usesCollapsedWrappedFallback = activeCategories.all { category ->
-            val current = panelSetting[category.name] ?: return@all false
-            val collapsed = collapsedFallbackLayout[category.name] ?: return@all false
-            positionsMatch(current, collapsed)
-        }
-        val shouldExpandCollapsedWrappedFallback = shouldResetCollapsedWrappedFallback(
-            usesWrappedFallback = usesCollapsedWrappedFallback,
-            currentExpanded = activeCategories.mapNotNull { category -> panelSetting[category.name]?.extended },
-            expectedExpanded = activeCategories.mapNotNull { category -> wrappedFallbackLayout[category.name]?.extended },
-        )
-        val hasStackedDefaults = activeCategories
-            .mapNotNull { category -> panelSetting[category.name]?.let { category.name to it } }
-            .groupBy { (_, panel) -> panel.x to panel.y }
-            .values
-            .any { entries -> entries.size > 1 }
-        val screenshotFits = screenshotPanelLayout(activeCategories, availableWidth).values
-            .all { it.x >= 0f && it.x + Panel.WIDTH <= availableWidth }
-        if (removedPlayerPanel || hasMissing || hasOffscreen || hasStackedDefaults ||
-            (screenshotFits && (usesWrappedFallback || usesLegacyWrappedRows)) ||
-            shouldResetStaleWrappedRows || shouldExpandCollapsedWrappedFallback
-        ) resetPositions()
+        ensurePanelPositionsFit(panelSetting, activeModuleCounts(), currentAvailableWidth(), currentAvailableHeight())
     }
 
-    private fun migrateLegacyPanelNames() {
-        val legacyPvP = panelSetting.remove("PvP") ?: return
-        panelSetting.putIfAbsent(Category.PVP.name, legacyPvP)
+    /**
+     * Repairs [panels] for [moduleCounts] (the active categories, in display order, with how many
+     * modules each lists) in an [availableWidth] x [availableHeight] viewport.
+     *
+     * A layout this function generated and the user never changed follows the window: it is rebuilt
+     * as the default for the current size. Any other layout is the user's and is repaired one panel
+     * at a time: a panel keeps its position and collapse state while its header is inside the
+     * viewport and clear of the other headers; only missing, unreachable or colliding panels move.
+     * When one of them has no header-clear spot left, every panel is repacked into the default layout.
+     */
+    internal fun ensurePanelPositionsFit(
+        panels: MutableMap<String, PanelData>,
+        moduleCounts: Map<Category, Int>,
+        availableWidth: Float,
+        availableHeight: Float,
+    ) {
+        val names = moduleCounts.keys.map { it.name }
+        // A category that no longer exists (the old "Player" panel) leaves a stale entry behind.
+        panels.keys.retainAll(names.toSet())
+        val defaults = defaultPanelLayout(moduleCounts, availableWidth, availableHeight)
+        if (isGeneratedLayout(panels, moduleCounts)) {
+            applyPanelLayout(panels, defaults)
+            return
+        }
+        val heights = moduleCounts.entries.associate { (category, moduleCount) -> category.name to estimatedPanelHeight(moduleCount) }
+        fun heightOf(name: String, panel: PanelData): Float = if (panel.extended) heights.getValue(name) else COLLAPSED_PANEL_HEIGHT
+        val arrangement = PanelArrangement(availableWidth, availableHeight, Panel.HEADER_HEIGHT, WRAPPED_LEFT, LAYOUT_TOP, PANEL_GAP)
+        val misplaced = names.filter { name ->
+            val panel = panels[name]
+            panel == null || !arrangement.keep(panel.x, panel.y, Panel.WIDTH, heightOf(name, panel))
+        }
+        for (name in misplaced) {
+            val panel = panels.getOrPut(name) { defaults.getValue(name).copy() }
+            // No header-clear spot left for this panel: repack every panel into the default layout.
+            val (x, y) = arrangement.place(panel.x, panel.y, Panel.WIDTH, heightOf(name, panel)) ?: run {
+                applyPanelLayout(panels, defaults)
+                return
+            }
+            panel.x = x
+            panel.y = y
+        }
     }
 
     fun resetPositions() {
@@ -159,47 +142,51 @@ object ClickGUIModule : Module(
         }
     }
 
-    fun defaultPanelLayout(): Map<String, PanelData> {
-        val activeCategories = activeCategories()
-        val availableWidth = currentAvailableWidth()
-        val screenshot = screenshotPanelLayout(activeCategories, availableWidth)
-        return if (screenshot.values.all { it.x >= 0f && it.x + Panel.WIDTH <= availableWidth }) {
-            screenshot
-        } else {
-            wrappedPanelLayout(activeCategories, availableWidth)
-        }
+    fun defaultPanelLayout(): Map<String, PanelData> =
+        defaultPanelLayout(activeModuleCounts(), currentAvailableWidth(), currentAvailableHeight())
+
+    /**
+     * One evenly spread row when every panel fits across the window. Otherwise rows that wrap, with
+     * every panel expanded while all headers still fit the window's height, else collapsed (and the
+     * rows packed closer if needed) so a short window, such as 854x480 at GUI scale 2 (427x240),
+     * still shows every header.
+     */
+    internal fun defaultPanelLayout(
+        moduleCounts: Map<Category, Int>,
+        availableWidth: Float,
+        availableHeight: Float,
+    ): Map<String, PanelData> {
+        singleRowPanelLayout(moduleCounts.keys.toList(), availableWidth)?.let { return it }
+        val expanded = wrappedPanelLayout(moduleCounts, availableWidth)
+        if (expanded.values.all { it.y + Panel.HEADER_HEIGHT <= availableHeight }) return expanded
+        val collapsed = wrappedPanelLayoutData(moduleCounts.keys.map { it.name to 0f }, availableWidth, defaultExpanded = false)
+        val rows = collapsed.values.map { it.y }.distinct()
+        if (rows.size < 2 || rows.last() + Panel.HEADER_HEIGHT <= availableHeight) return collapsed
+        val pitch = ((availableHeight - Panel.HEADER_HEIGHT - LAYOUT_TOP) / (rows.size - 1)).coerceAtLeast(0f)
+        return collapsed.mapValuesTo(linkedMapOf()) { (_, panel) -> panel.copy(y = LAYOUT_TOP + rows.indexOf(panel.y) * pitch) }
     }
 
-    private fun activeCategories(): List<Category> =
-        Category.categories.values.filter { ModuleManager.modulesByCategory[it].orEmpty().isNotEmpty() }
-
-    private fun screenshotPanelLayout(activeCategories: List<Category>, availableWidth: Float): Map<String, PanelData> {
-        val template = linkedMapOf(
-            Category.RENDER.name to PanelData(x = 40f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-            Category.HIDERS.name to PanelData(x = 304f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-            Category.COSMETIC.name to PanelData(x = 582f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-            Category.CAMERA.name to PanelData(x = 866f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-            Category.MISC.name to PanelData(x = 1130f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-            Category.PVP.name to PanelData(x = 1394f, y = SCREENSHOT_LAYOUT_TOP, extended = true),
-        )
-        val ordered = listOf(
-            Category.RENDER,
-            Category.HIDERS,
-            Category.COSMETIC,
-            Category.CAMERA,
-            Category.MISC,
-            Category.PVP,
-        ).filter { it in activeCategories }
-        val layout = linkedMapOf<String, PanelData>()
-        ordered.forEach { category ->
-            layout[category.name] = template[category.name]?.copy() ?: PanelData(8f, SCREENSHOT_LAYOUT_TOP, true)
+    /** Active categories (those listing a GUI-visible module) with how many modules each lists. */
+    private fun activeModuleCounts(): Map<Category, Int> =
+        ModuleManager.activeCategories().associateWithTo(linkedMapOf()) { category ->
+            ModuleManager.modulesByCategory[category].orEmpty().count { it.visibleInGui }
         }
-        activeCategories.filter { it !in ordered }.forEachIndexed { index, category ->
-            layout[category.name] = PanelData(
-                x = 40f + (ordered.size + index) * (Panel.WIDTH + 8f),
-                y = SCREENSHOT_LAYOUT_TOP,
-                extended = true
-            )
+
+    /**
+     * Every panel on one row, spread across the window up to [SINGLE_ROW_MAX_PITCH]; null when the
+     * panels would be closer than a panel width plus [PANEL_GAP] and the layout has to wrap instead.
+     */
+    private fun singleRowPanelLayout(categories: List<Category>, availableWidth: Float): Map<String, PanelData>? {
+        if (categories.isEmpty()) return emptyMap()
+        val pitch = if (categories.size == 1) {
+            SINGLE_ROW_MAX_PITCH
+        } else {
+            ((availableWidth - 2f * SINGLE_ROW_LEFT - Panel.WIDTH) / (categories.size - 1)).coerceAtMost(SINGLE_ROW_MAX_PITCH)
+        }
+        if (pitch < Panel.WIDTH + PANEL_GAP) return null
+        val layout = linkedMapOf<String, PanelData>()
+        categories.forEachIndexed { index, category ->
+            layout[category.name] = PanelData(x = SINGLE_ROW_LEFT + index * pitch, y = LAYOUT_TOP, extended = true)
         }
         return layout
     }
@@ -213,9 +200,9 @@ object ClickGUIModule : Module(
         return layout.mapValuesTo(linkedMapOf()) { (_, panel) -> panel.copy(x = panel.x + offset) }
     }
 
-    private fun wrappedPanelLayout(activeCategories: List<Category>, availableWidth: Float): Map<String, PanelData> {
+    private fun wrappedPanelLayout(moduleCounts: Map<Category, Int>, availableWidth: Float): Map<String, PanelData> {
         return wrappedPanelLayoutData(
-            panels = activeCategories.map { category -> category.name to estimatedPanelHeight(category) },
+            panels = moduleCounts.map { (category, moduleCount) -> category.name to estimatedPanelHeight(moduleCount) },
             availableWidth = availableWidth,
         )
     }
@@ -225,68 +212,77 @@ object ClickGUIModule : Module(
         availableWidth: Float,
         defaultExpanded: Boolean = true,
     ): Map<String, PanelData> {
-        val gap = 8f
-        val rowGap = 12f
-        val startX = 8f
-        var x = startX
-        var y = 10f
+        var x = WRAPPED_LEFT
+        var y = LAYOUT_TOP
         var rowMaxHeight = 0f
         val layout = linkedMapOf<String, PanelData>()
         panels.forEach { (categoryName, estimatedHeight) ->
             // Wrap to a new row when the panel would extend past the right edge, so no panel is ever
             // pushed off-screen regardless of window width or how many categories exist.
-            if (x > startX && x + Panel.WIDTH > availableWidth) {
-                x = startX
-                y += rowMaxHeight + rowGap
+            if (x > WRAPPED_LEFT && x + Panel.WIDTH > availableWidth) {
+                x = WRAPPED_LEFT
+                y += rowMaxHeight + ROW_GAP
                 rowMaxHeight = 0f
             }
             layout[categoryName] = PanelData(x = x, y = y, extended = defaultExpanded)
-            val panelHeight = if (defaultExpanded) {
-                estimatedHeight
-            } else {
-                Panel.HEADER_HEIGHT + Panel.FOOTER_HEIGHT
-            }
-            rowMaxHeight = max(rowMaxHeight, panelHeight)
-            x += Panel.WIDTH + gap
+            rowMaxHeight = max(rowMaxHeight, if (defaultExpanded) estimatedHeight else COLLAPSED_PANEL_HEIGHT)
+            x += Panel.WIDTH + PANEL_GAP
         }
         return layout
     }
 
-    private fun positionsMatch(current: PanelData, expected: PanelData): Boolean =
-        kotlin.math.abs(current.x - expected.x) <= POSITION_MATCH_TOLERANCE &&
-            kotlin.math.abs(current.y - expected.y) <= POSITION_MATCH_TOLERANCE
-
-    internal fun shouldResetStaleWrappedRows(
-        currentRows: Collection<Float>,
-        compactRows: Collection<Float>,
-        usesLegacyWrappedColumns: Boolean,
-    ): Boolean = usesLegacyWrappedColumns &&
-        currentRows.distinct().size > 1 &&
-        compactRows.distinct().size <= 1
-
-    internal fun shouldResetCollapsedWrappedFallback(
-        usesWrappedFallback: Boolean,
-        currentExpanded: Collection<Boolean>,
-        expectedExpanded: Collection<Boolean>,
-    ): Boolean = usesWrappedFallback &&
-        currentExpanded.isNotEmpty() &&
-        currentExpanded.none { it } &&
-        expectedExpanded.isNotEmpty() &&
-        expectedExpanded.all { it }
-
-    private fun alignsToWrappedColumn(x: Float): Boolean {
-        val columnStep = Panel.WIDTH + 8f
-        val columnIndex = (x - 8f) / columnStep
-        return kotlin.math.abs(columnIndex - round(columnIndex)) <= POSITION_MATCH_TOLERANCE / columnStep
+    /**
+     * True when [panels] is exactly a layout [defaultPanelLayout] produces for some window: the
+     * evenly spread row, the expanded wrapped grid with its content-based row spacing, or a grid of
+     * collapsed panels at most a header row apart. Dragging a panel, or expanding or collapsing one,
+     * breaks the pattern and makes the layout the user's.
+     */
+    private fun isGeneratedLayout(panels: Map<String, PanelData>, moduleCounts: Map<Category, Int>): Boolean {
+        val ordered = moduleCounts.keys.map { panels[it.name] ?: return false }
+        if (ordered.isEmpty()) return false
+        if (isSpreadRow(ordered)) return true
+        val heights = moduleCounts.map { (category, moduleCount) -> category.name to estimatedPanelHeight(moduleCount) }
+        return (1..ordered.size).any { columns ->
+            val expanded = wrappedPanelLayoutData(heights, WRAPPED_LEFT + columns * (Panel.WIDTH + PANEL_GAP)).values
+            ordered.zip(expanded).all { (panel, generated) -> panel.extended && near(panel.x, generated.x) && near(panel.y, generated.y) } ||
+                isCollapsedGrid(ordered, columns)
+        }
     }
+
+    private fun isSpreadRow(panels: List<PanelData>): Boolean {
+        if (panels.any { !it.extended || !near(it.y, LAYOUT_TOP) } || !near(panels.first().x, SINGLE_ROW_LEFT)) return false
+        if (panels.size == 1) return true
+        val pitch = panels[1].x - panels[0].x
+        return pitch >= Panel.WIDTH + PANEL_GAP - POSITION_MATCH_TOLERANCE &&
+            panels.withIndex().all { (index, panel) -> near(panel.x, SINGLE_ROW_LEFT + index * pitch) }
+    }
+
+    private fun isCollapsedGrid(panels: List<PanelData>, columns: Int): Boolean {
+        if (panels.any { it.extended }) return false
+        val rows = panels.chunked(columns)
+        val pitch = if (rows.size > 1) rows[1].first().y - rows[0].first().y else 0f
+        if (pitch < 0f || pitch > COLLAPSED_PANEL_HEIGHT + ROW_GAP + POSITION_MATCH_TOLERANCE) return false
+        return rows.withIndex().all { (row, members) ->
+            members.withIndex().all { (column, panel) ->
+                near(panel.x, WRAPPED_LEFT + column * (Panel.WIDTH + PANEL_GAP)) && near(panel.y, LAYOUT_TOP + row * pitch)
+            }
+        }
+    }
+
+    private fun near(actual: Float, expected: Float): Boolean = kotlin.math.abs(actual - expected) <= POSITION_MATCH_TOLERANCE
 
     /** Rough extended-panel height (header + one row per module) used for default row-wrapping spacing. */
-    private fun estimatedPanelHeight(category: Category): Float {
-        val moduleCount = ModuleManager.modulesByCategory[category]?.size ?: 0
-        return Panel.HEADER_HEIGHT + 3f + moduleCount * MODULE_ROW_HEIGHT + Panel.FOOTER_HEIGHT
-    }
+    internal fun estimatedPanelHeight(moduleCount: Int): Float =
+        Panel.HEADER_HEIGHT + 3f + moduleCount * MODULE_ROW_HEIGHT + Panel.FOOTER_HEIGHT
 
     private const val MODULE_ROW_HEIGHT = 15f
+    private const val COLLAPSED_PANEL_HEIGHT = Panel.HEADER_HEIGHT + Panel.FOOTER_HEIGHT
+    private const val PANEL_GAP = 8f
+    private const val ROW_GAP = 12f
+    private const val WRAPPED_LEFT = 8f
+    private const val LAYOUT_TOP = 10f
+    private const val SINGLE_ROW_LEFT = 40f
+    private const val SINGLE_ROW_MAX_PITCH = 264f
 
     /**
      * The Click GUI accent color, honoring EVERY picker mode at [offset]: chroma cycles (the
@@ -320,6 +316,8 @@ object ClickGUIModule : Module(
         return guiWidth / scale
     }
 
+    private fun currentAvailableHeight(): Float = currentGuiHeight() / getStandardGuiScale().coerceAtLeast(0.0001f)
+
     fun getStandardGuiScale(): Float {
         val screenWidth = currentScreenWidth()
         val screenHeight = currentScreenHeight()
@@ -346,6 +344,12 @@ object ClickGUIModule : Module(
             .getOrNull()
             ?.takeIf { it.isFinite() && it > 0f }
             ?: BOOTSTRAP_SCREEN_WIDTH
+
+    private fun currentGuiHeight(): Float =
+        runCatching { mc.window.guiScaledHeight.toFloat() }
+            .getOrNull()
+            ?.takeIf { it.isFinite() && it > 0f }
+            ?: BOOTSTRAP_SCREEN_HEIGHT
 
     private fun currentDevicePixelRatio(screenWidth: Float): Float {
         val windowWidth = runCatching { mc.window.width.toFloat() }

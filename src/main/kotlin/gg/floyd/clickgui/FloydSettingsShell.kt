@@ -22,7 +22,10 @@ import org.polyfrost.oneconfig.internal.ui.search.flattenEntries
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import java.util.function.Consumer
-import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.Animatable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.runtime.*
@@ -31,17 +34,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
 import gg.floyd.Branding
+import gg.floyd.features.ModuleManager
 import org.polyfrost.oneconfig.internal.ui.components.Text
 import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
@@ -53,7 +57,8 @@ import gg.floyd.clickgui.FloydOneConfigTheme.accent as Accent
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 object FloydSettingsNavigation {
-    val categories = listOf("Render", "Hiders", "Camera", "Cosmetic", "QoL", "Misc", "Agent")
+    /** Sidebar entries: every category that lists a module, in [Category] declaration order. */
+    val categories: List<String> by lazy { ModuleManager.activeCategories().map { it.name } }
     var searchQuery by mutableStateOf("")
     var selectedCategory by mutableStateOf("Render")
         private set
@@ -72,6 +77,9 @@ object FloydSettingsNavigation {
         private set
     var highlightTargetDp = 0f
     var themeButtonOffsetDp = 0f
+    /** How far the sidebar's category list is scrolled, and can be, in dp. */
+    var categoryScrollDp = 0f
+    var categoryMaxScrollDp = 0f
     var presetHighlightOffsetDp = 0f
         private set
     var presetHighlightAnimationFrames = 0
@@ -105,7 +113,7 @@ fun FloydSettingsHeader() {
                 modifier = Modifier.clip(LocalTheme.current.buttonShape).clickable { FloydSettingsNavigation.closeThemeEditor() }
                     .pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 8.dp, vertical = 6.dp))
         }
-        Text(if (FloydSettingsNavigation.themeEditorOpen) "Theme" else if (FloydSettingsNavigation.searchQuery.isBlank()) FloydSettingsNavigation.selectedCategory else "Search results", color = LocalTheme.current.textColor,
+        Text(if (FloydSettingsNavigation.themeEditorOpen) "Theme Editor" else if (FloydSettingsNavigation.searchQuery.isBlank()) FloydSettingsNavigation.selectedCategory else "Search results", color = LocalTheme.current.textColor,
             fontSize = 24.sp, fontWeight = FontWeight.Medium)
         Spacer(Modifier.weight(1f))
         if (!FloydSettingsNavigation.themeEditorOpen) FloydSettingsSearchField()
@@ -118,18 +126,38 @@ fun FloydSettingsHeader() {
 fun FloydSidebar() {
     val theme = LocalTheme.current
     val divider = FloydOneConfigTheme.divider
-    val density = LocalDensity.current
-    var categoryTop by remember { mutableStateOf(0.dp) }
-    var themeTop by remember { mutableStateOf(0.dp) }
-    val target = if (FloydSettingsNavigation.themeEditorOpen) themeTop
-        else categoryTop + (50 * FloydSettingsNavigation.categories.indexOf(FloydSettingsNavigation.selectedCategory)).dp
-    val selectionOffset by animateDpAsState(targetValue = target,
-        animationSpec = tween(220, easing = FastOutSlowInEasing), label = "sidebar selection")
-    SideEffect {
-        FloydSettingsNavigation.recordHighlightPosition(selectionOffset.value)
-        FloydSettingsNavigation.highlightTargetDp = target.value
-        FloydSettingsNavigation.themeButtonOffsetDp = themeTop.value
+    val density = LocalDensity.current.density
+    val px = remember(density) { FloydSidebarLayout.Pixels(density) }
+    val categories = FloydSettingsNavigation.categories
+    val selectedIndex = categories.indexOf(FloydSettingsNavigation.selectedCategory)
+    val editorOpen = FloydSettingsNavigation.themeEditorOpen
+    val categoryScroll = rememberScrollState()
+    val scroll = categoryScroll.value
+    // Keep the selected category whole in view, e.g. when the screen reopens on a lower category.
+    LaunchedEffect(selectedIndex, editorOpen, px) {
+        if (editorOpen || selectedIndex < 0) return@LaunchedEffect
+        val wanted = px.revealScroll(selectedIndex, categoryScroll.value, categories.size)
+        if (wanted != categoryScroll.value) categoryScroll.animateScrollTo(wanted)
     }
+    // Whole pixels, added up as Compose lays the rows out, so the highlight sits exactly on its row.
+    val target = (if (editorOpen) px.themeEditorTop else px.categoryHighlightTop(selectedIndex, scroll)).toFloat()
+    val currentTarget by rememberUpdatedState(target)
+    val highlight = remember { Animatable(target) }
+    // A new destination slides the highlight there; scrolling the list carries it with its row at once.
+    LaunchedEffect(editorOpen, selectedIndex) {
+        highlight.animateTo(currentTarget, tween(220, easing = FastOutSlowInEasing))
+        highlight.snapTo(currentTarget)
+    }
+    LaunchedEffect(scroll, px) { if (!highlight.isRunning) highlight.snapTo(currentTarget) }
+    val selectionTop = highlight.value.roundToInt()
+    SideEffect {
+        FloydSettingsNavigation.recordHighlightPosition(selectionTop / density)
+        FloydSettingsNavigation.highlightTargetDp = target / density
+        FloydSettingsNavigation.themeButtonOffsetDp = px.themeEditorTop / density
+        FloydSettingsNavigation.categoryScrollDp = scroll / density
+        FloydSettingsNavigation.categoryMaxScrollDp = px.maxScroll(categories.size) / density
+    }
+    val band = px.highlightBand(editorOpen)
     Box(
         Modifier.fillMaxHeight().width(264.dp)
             .background(theme.sidebarBackground)
@@ -140,77 +168,80 @@ fun FloydSidebar() {
                     Offset(size.width - 0.5.dp.toPx(), size.height),
                     strokeWidth = 1.dp.toPx())
             }
-            .padding(horizontal = 20.dp, vertical = 28.dp),
+            .padding(horizontal = 20.dp, vertical = FloydSidebarLayout.VERTICAL_PADDING.dp),
     ) {
-        // One persistent highlight travels across all destinations, including the footer button.
-        Box(Modifier.fillMaxWidth().offset(y = selectionOffset).height(42.dp)
+        // One persistent highlight travels across all destinations, including the footer button. It is
+        // clipped to the category list, so a selected row scrolled out of view takes its highlight along.
+        Box(Modifier.fillMaxWidth().offset { IntOffset(0, selectionTop) }.height(FloydSidebarLayout.ROW_HEIGHT.dp)
+            .drawWithContent {
+                clipRect(top = (band.first - selectionTop).toFloat(), bottom = (band.last - selectionTop).toFloat()) {
+                    this@drawWithContent.drawContent()
+                }
+            }
             .background(Accent, theme.sideBarNavigationEntryShape)
             .border(1.dp, theme.borderColor, theme.sideBarNavigationEntryShape))
-        Column(Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.fillMaxWidth().padding(start = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(Branding.DISPLAY_NAME.substringBefore(' ').uppercase(), color = FloydOneConfigTheme.wordmark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-            Text("A D D O N S", color = theme.textColorSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-        Spacer(Modifier.height(8.dp))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, theme.borderColor, Color.Transparent))))
-        Spacer(Modifier.height(3.dp))
-        Box(Modifier.fillMaxWidth().height((FloydSettingsNavigation.categories.size * 50 - 8).dp).onGloballyPositioned {
-            categoryTop = with(density) { it.positionInParent().y.toDp() }
-        }) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FloydSettingsNavigation.categories.forEach { category ->
-            val selected = !FloydSettingsNavigation.themeEditorOpen && FloydSettingsNavigation.selectedCategory == category
-            val interaction = remember { MutableInteractionSource() }
-            val hovered by interaction.collectIsHoveredAsState()
-            Row(
-                Modifier.fillMaxWidth().height(42.dp)
-                    .clip(theme.sideBarNavigationEntryShape)
-                    .background(if (hovered && !selected) theme.chipBackground else theme.chipBackground.copy(alpha = 0f))
-                    .hoverable(interaction)
-                    .clickable(interactionSource = interaction, indication = null) { FloydSettingsNavigation.select(category) }
-                    .pointerHoverIcon(PointerIcon.Hand)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(category, modifier = Modifier.offset(y = (-2).dp),
-                    color = if (selected) theme.accentTextColor else theme.textColor,
-                    fontSize = 15.sp, lineHeight = 15.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(FloydSidebarLayout.SECTION_GAP.dp)) {
+            Column(Modifier.fillMaxWidth().height(FloydSidebarLayout.HEADER_HEIGHT.dp)) {
+                Column(Modifier.fillMaxWidth().padding(start = 14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(Branding.DISPLAY_NAME.substringBefore(' ').uppercase(), color = FloydOneConfigTheme.wordmark, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("A D D O N S", color = theme.textColorSecondary, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                }
+                Spacer(Modifier.weight(1f))
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, theme.borderColor, Color.Transparent))))
             }
-        }
+            Box(Modifier.fillMaxWidth().height(FloydSidebarLayout.CATEGORY_VIEWPORT_HEIGHT.dp)) {
+                Column(Modifier.fillMaxWidth().verticalScroll(categoryScroll),
+                    verticalArrangement = Arrangement.spacedBy(FloydSidebarLayout.ROW_GAP.dp)) {
+                    categories.forEach { category ->
+                        val selected = !editorOpen && FloydSettingsNavigation.selectedCategory == category
+                        val interaction = remember { MutableInteractionSource() }
+                        val hovered by interaction.collectIsHoveredAsState()
+                        Row(
+                            Modifier.fillMaxWidth().height(FloydSidebarLayout.ROW_HEIGHT.dp)
+                                .clip(theme.sideBarNavigationEntryShape)
+                                .background(if (hovered && !selected) theme.chipBackground else theme.chipBackground.copy(alpha = 0f))
+                                .hoverable(interaction)
+                                .clickable(interactionSource = interaction, indication = null) { FloydSettingsNavigation.select(category) }
+                                .pointerHoverIcon(PointerIcon.Hand)
+                                .padding(horizontal = 16.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(category, modifier = Modifier.offset(y = (-2).dp),
+                                color = if (selected) theme.accentTextColor else theme.textColor,
+                                fontSize = 15.sp, lineHeight = 15.sp, maxLines = 1, fontWeight = FontWeight.Medium)
+                        }
+                    }
+                }
             }
-        }
-        Spacer(Modifier.weight(1f))
-        Box(Modifier.fillMaxWidth().height(1.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, theme.borderColor, Color.Transparent))))
-        val hudInteraction = remember { MutableInteractionSource() }
-        val hudHovered by hudInteraction.collectIsHoveredAsState()
-        Row(Modifier.fillMaxWidth().height(42.dp).clip(theme.sideBarNavigationEntryShape)
-            .background(if (hudHovered) theme.chipBackground else Color.Transparent)
-            .hoverable(hudInteraction)
-            .clickable(interactionSource = hudInteraction, indication = null) {
-                gg.floyd.FloydAddonsMod.mc.setScreen(HudManager)
-            }.pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            Text("Edit HUD", color = theme.textColor, fontSize = 14.sp)
-        }
-        val editorSelected = FloydSettingsNavigation.themeEditorOpen
-        val editorInteraction = remember { MutableInteractionSource() }
-        val editorHovered by editorInteraction.collectIsHoveredAsState()
-        Row(Modifier.fillMaxWidth().height(42.dp).clip(theme.sideBarNavigationEntryShape)
-            .onGloballyPositioned { themeTop = with(density) { it.positionInParent().y.toDp() } }
-            .background(if (editorHovered && !editorSelected) theme.chipBackground else Color.Transparent)
-            .hoverable(editorInteraction).clickable(interactionSource = editorInteraction, indication = null) { FloydSettingsNavigation.openThemeEditor() }
-            .pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.size(15.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                .background(if (editorSelected) theme.accentTextColor else Accent))
-            Text("Theme", color = if (editorSelected) theme.accentTextColor else theme.textColor, fontSize = 14.sp)
-        }
-        Spacer(Modifier.height(4.dp))
-        Text("${Branding.DISPLAY_NAME} ${Branding.VERSION}", color = theme.textColorSecondary, fontSize = 11.sp)
+            Column(Modifier.fillMaxWidth().height(FloydSidebarLayout.FOOTER_HEIGHT.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.fillMaxWidth().height(FloydSidebarLayout.FOOTER_DIVIDER.dp).background(Brush.horizontalGradient(listOf(Color.Transparent, theme.borderColor, Color.Transparent))))
+                Spacer(Modifier.height(FloydSidebarLayout.FOOTER_GAP.dp))
+                val hudInteraction = remember { MutableInteractionSource() }
+                val hudHovered by hudInteraction.collectIsHoveredAsState()
+                Row(Modifier.fillMaxWidth().height(FloydSidebarLayout.ROW_HEIGHT.dp).clip(theme.sideBarNavigationEntryShape)
+                    .background(if (hudHovered) theme.chipBackground else Color.Transparent)
+                    .hoverable(hudInteraction)
+                    .clickable(interactionSource = hudInteraction, indication = null) {
+                        gg.floyd.FloydAddonsMod.mc.setScreen(HudManager)
+                    }.pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Text("Edit HUD", color = theme.textColor, fontSize = 14.sp)
+                }
+                Spacer(Modifier.height(FloydSidebarLayout.FOOTER_GAP.dp))
+                val editorInteraction = remember { MutableInteractionSource() }
+                val editorHovered by editorInteraction.collectIsHoveredAsState()
+                Row(Modifier.fillMaxWidth().height(FloydSidebarLayout.ROW_HEIGHT.dp).clip(theme.sideBarNavigationEntryShape)
+                    .background(if (editorHovered && !editorOpen) theme.chipBackground else Color.Transparent)
+                    .hoverable(editorInteraction).clickable(interactionSource = editorInteraction, indication = null) { FloydSettingsNavigation.openThemeEditor() }
+                    .pointerHoverIcon(PointerIcon.Hand).padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.size(15.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                        .background(if (editorOpen) theme.accentTextColor else Accent))
+                    Text("Theme Editor", color = if (editorOpen) theme.accentTextColor else theme.textColor, fontSize = 14.sp)
+                }
+                Spacer(Modifier.weight(1f))
+                Text("${Branding.DISPLAY_NAME} ${Branding.VERSION}", color = theme.textColorSecondary, fontSize = 11.sp)
+            }
         }
     }
 }

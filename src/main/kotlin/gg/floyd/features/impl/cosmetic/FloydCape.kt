@@ -19,10 +19,8 @@ import org.w3c.dom.Node
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 import javax.imageio.metadata.IIOMetadata
-import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.inputStream
-import kotlin.io.path.isRegularFile
 
 object FloydCape : Module(
     name = "Custom Cape",
@@ -53,10 +51,8 @@ object FloydCape : Module(
     private val capeDir: Path get() = CosmeticImages.dir
     private val builtinCape = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "textures/cape/default_cape.png")
     private val dynamicCape = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "cape/custom")
-    private var cachedTexture: Identifier? = null
-    private var cachedSelection: String? = null
-    private var gifTexture: GifTexture? = null
-    private var aspect = 2.0f
+    private val resolution = SelectionResolutionCache<LoadedCape>()
+    private val fallback = LoadedCape(builtinCape, CapeAspect.FALLBACK, null)
 
     @JvmStatic
     fun isActive(): Boolean = enabled
@@ -75,84 +71,65 @@ object FloydCape : Module(
 
     @JvmStatic
     fun aspectRatioFor(id: Int): Float =
-        if (FloydSelfPlayer.isSelf(id)) aspectRatio() else 2.0f
+        if (FloydSelfPlayer.isSelf(id)) aspectRatio() else CapeAspect.FALLBACK
 
     @JvmStatic
     fun texture(): Identifier {
-        gifTexture?.tick()
-        val selected = selectedCape
-        if (cachedTexture == null || cachedSelection != selected) loadTexture()
-        return cachedTexture ?: builtinCape
+        val loaded = current()
+        loaded.gif?.tick()
+        return loaded.texture
     }
 
     @JvmStatic
-    fun aspectRatio(): Float = aspect
+    fun aspectRatio(): Float = current().aspect
 
     @JvmStatic
     fun state(): Map<String, Any?> {
-        texture()
-        val gif = gifTexture
+        val loaded = current()
         return mapOf(
             "enabled" to enabled,
             "active" to isActive(),
             "selectedCape" to selectedCape,
             "availableCapes" to availableCapes(),
-            "texture" to (cachedTexture?.toString() ?: builtinCape.toString()),
-            "loadedType" to if (gif != null) "gif" else "image",
-            "aspect" to aspect,
-            "gif" to gif?.state()
+            "texture" to loaded.texture.toString(),
+            "loadedType" to if (loaded.gif != null) "gif" else "image",
+            "aspect" to loaded.aspect,
+            "gif" to loaded.gif?.state()
         )
     }
 
-    private fun loadTexture() {
-        val originalSelection = selectedCape
-        try {
-            ensureExternalDir()
-            gifTexture = null
-            val selected = selectedCape.takeIf { it.isNotBlank() }
-            val selectedPath = selected?.let { capeDir.resolve(it) }?.takeIf { it.isRegularFile() }
-            if (selectedPath != null && selectedPath.fileName.toString().lowercase().endsWith(".gif")) {
-                val gif = readGif(selectedPath)
-                if (gif != null) {
-                    aspect = gif.aspect
-                    gifTexture = gif
-                    cachedSelection = selectedCape
-                    cachedTexture = dynamicCape
-                    saveIfSelectionChanged(originalSelection)
-                    return
-                }
-            }
+    /**
+     * What the saved selection displays. The outcome is cached per selection, including a failed one (an unreadable
+     * file shows the built-in cape at [CapeAspect.FALLBACK]), so a broken file is opened once until the selection
+     * changes or Reload clears the cache. The saved selection itself is never rewritten here.
+     */
+    private fun current(): LoadedCape = resolution.get(selectedCape, fallback) { load(selectedCape) }
 
-            val image = readSelectedImage() ?: readFirstImage()
-            if (gifTexture != null) {
-                cachedTexture = dynamicCape
-                saveIfSelectionChanged(originalSelection)
-                return
-            }
-            val resolvedImage = image ?: readBundledImage()
-            if (resolvedImage == null) {
-                aspect = 2.0f
-                cachedSelection = selectedCape
-                cachedTexture = null
-                saveIfSelectionChanged(originalSelection)
-                return
-            }
-            aspect = (resolvedImage.width.toFloat() / resolvedImage.height.toFloat()).takeIf { it > 0f } ?: 2.0f
-            FloydAddonsMod.mc.textureManager.register(dynamicCape, LinearCapeTexture({ "floydaddons_cape" }, resolvedImage))
-            cachedSelection = selectedCape
-            cachedTexture = dynamicCape
-            saveIfSelectionChanged(originalSelection)
-        } catch (_: Exception) {
-            cachedSelection = null
-            cachedTexture = null
+    private fun load(selected: String): LoadedCape =
+        CapeSource.show(selected, availableCapes(), ::loadFile) { show(readBundledImage()) }
+
+    private fun loadFile(name: String): LoadedCape {
+        val path = capeDir.resolve(name)
+        if (name.lowercase().endsWith(".gif")) {
+            val gif = readGif(path) ?: return fallback
+            return LoadedCape(dynamicCape, gif.aspect, gif)
         }
+        return show(path.inputStream().use(NativeImage::read))
     }
+
+    private fun show(image: NativeImage): LoadedCape {
+        FloydAddonsMod.mc.textureManager.register(dynamicCape, LinearCapeTexture({ "floydaddons_cape" }, image))
+        return LoadedCape(dynamicCape, CapeAspect.of(image.width, image.height), null)
+    }
+
+    private fun readBundledImage(): NativeImage =
+        FloydAddonsMod.mc.resourceManager.getResource(builtinCape).orElseThrow().open().use(NativeImage::read)
+
+    private class LoadedCape(val texture: Identifier, val aspect: Float, val gif: GifTexture?)
 
     @JvmStatic
     fun reload() {
-        cachedTexture = null
-        cachedSelection = null
-        gifTexture = null
+        resolution.reload()
     }
 
     fun availableCapeFiles(): List<String> = availableCapes()
@@ -184,46 +161,12 @@ object FloydCape : Module(
         CosmeticImages.ensureSeeded()
     }
 
-    private fun readSelectedImage(): NativeImage? {
-        val selected = selectedCape.takeIf { it.isNotBlank() } ?: return null
-        val path = capeDir.resolve(selected)
-        return if (path.isRegularFile() && path.fileName.toString().lowercase().endsWith(".png")) path.inputStream().use(NativeImage::read) else null
-    }
-
-    private fun readFirstImage(): NativeImage? {
-        val name = availableCapes().firstOrNull() ?: return null
-        selectedCape = name
-        val path = capeDir.resolve(name)
-        if (name.lowercase().endsWith(".gif")) {
-            val gif = readGif(path) ?: return null
-            aspect = gif.aspect
-            gifTexture = gif
-            cachedSelection = selectedCape
-            return null
-        }
-        return path.inputStream().use(NativeImage::read)
-    }
-
     private fun availableCapes(): List<String> {
         ensureExternalDir()
-        return Files.list(capeDir).use { stream ->
-            stream.filter { it.isRegularFile() && it.fileName.toString().lowercase().let { name -> name.endsWith(".png") || name.endsWith(".gif") } }
-                .map { it.fileName.toString() }
-                .sorted(String.CASE_INSENSITIVE_ORDER)
-                .toList()
-        }
+        return CapeSource.files(capeDir)
     }
 
     private fun Int.floorMod(modulus: Int): Int = ((this % modulus) + modulus) % modulus
-
-    private fun saveIfSelectionChanged(originalSelection: String) {
-        if (selectedCape != originalSelection) ModuleManager.saveConfigurations()
-    }
-
-    private fun readBundledImage(): NativeImage? =
-        FloydAddonsMod.mc.resourceManager.getResource(builtinCape).map { resource ->
-            resource.open().use(NativeImage::read)
-        }.orElse(null)
 
     private fun readGif(path: Path): GifTexture? {
         path.inputStream().use { input ->
