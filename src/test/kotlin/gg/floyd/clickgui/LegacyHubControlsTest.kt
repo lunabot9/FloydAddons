@@ -85,4 +85,37 @@ class LegacyHubControlsTest {
         }
         assertTrue(HidersPageLayout.doneTop + HidersPageLayout.CONTROL_HEIGHT <= HidersPageLayout.height)
     }
+
+    /**
+     * 854x480 at GUI scale 2 leaves 240 units, less than the Render page's height, so the page sits at the
+     * top of the window and the wheel scrolls it. Every row comes into view whole, the 3rd Person Crosshair
+     * switch moved here from the Hiders page among them, and scrolling stops once Done is shown.
+     */
+    @Test
+    fun `the wheel scrolls every Render page control into an 854x480 window at GUI scale 2`() {
+        val window = 240
+        fun shown(top: Int, scroll: Int): Boolean {
+            val y = top - RenderPageLayout.offset(scroll)
+            return y >= 0 && y + RenderPageLayout.ROW_HEIGHT <= window
+        }
+        val crosshair = RenderPageLayout.rowTop(RenderPageLayout.THIRD_PERSON_CROSSHAIR_ROW)
+        assertFalse(shown(crosshair, 0), "the crosshair switch at y=$crosshair is on screen unscrolled")
+
+        val rows = 0 until RenderPageLayout.ROW_COUNT
+        val reached = mutableSetOf<Int>()
+        var scroll = 0
+        while (true) {
+            rows.filterTo(reached) { shown(RenderPageLayout.rowTop(it), scroll) }
+            val next = RenderPageLayout.scrolled(scroll, -1.0, window)
+            if (next == scroll) break
+            scroll = next
+        }
+
+        assertEquals(rows.toSet(), reached)
+        assertEquals(RenderPageLayout.maxScroll(window), scroll)
+        assertTrue(shown(RenderPageLayout.DONE_TOP, scroll), "Done is not shown at the last scroll step")
+        assertTrue(RenderPageLayout.offset(scroll) < RenderPageLayout.HEIGHT - window + RenderPageLayout.ROW_PITCH, "scrolled past the page's end")
+        assertEquals(0, RenderPageLayout.scrolled(scroll, 100.0, window))
+        assertEquals(0, RenderPageLayout.maxScroll(RenderPageLayout.HEIGHT))
+    }
 }

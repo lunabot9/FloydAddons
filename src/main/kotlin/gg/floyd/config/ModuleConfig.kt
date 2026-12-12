@@ -272,17 +272,19 @@ class ModuleConfig internal constructor(file: File) {
             legacySettingNames[moduleName]?.get(settingName.lowercase()) ?: settingName
 
         // Modules (canonical names) that once held the ID hiders as inner switches, and the module
-        // each switch became.
-        private val idHiderSwitchOwners = setOf("nick hider", "general")
+        // each switch became. "hiders" is the single Hiders module every hider was a switch of before
+        // the hiders became modules of their own; it is no longer registered, so its entry is read here
+        // or not at all.
+        private val idHiderSwitchOwners = setOf("hiders", "nick hider", "general")
         private val idHiderModules = mapOf(
             "server id hider" to "Server ID Hider",
             "profile id hider" to "Profile ID Hider"
         )
 
         /**
-         * Server ID Hider and Profile ID Hider used to be switches inside Nick Hider (and the General
-         * module before it); they are modules now. A saved switch becomes the module's own on/off,
-         * unless the config already records that module's state. Returns true if a switch was found.
+         * Server ID Hider and Profile ID Hider used to be switches inside the Hiders, Nick Hider or
+         * General module; they are modules now. A saved switch becomes the module's own on/off, unless
+         * the config already records that module's state. Returns true if a switch was found.
          */
         private fun migrateIdHiderSwitches(jsonArray: JsonArray): Boolean {
             val moduleObjects = hashMapOf<String, JsonObject>()

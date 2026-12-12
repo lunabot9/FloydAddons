@@ -177,9 +177,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private const val cameraHalfWidth = 108
     private const val cameraPairGap = 4
     private const val renderPanelWidth = 320
-    private const val renderPanelHeight = 472
-    private const val renderRowHeight = 20
-    private const val renderRowSpacing = 26
+    private const val renderPanelHeight = RenderPageLayout.HEIGHT
+    private const val renderRowHeight = RenderPageLayout.ROW_HEIGHT
     private const val renderFullWidth = 220
     private const val renderMainWidth = 148
     private const val renderSecondaryWidth = 68
@@ -1563,6 +1562,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             nameMappingScroll = (nameMappingScroll - (verticalAmount * nameMappingRowSpacing * 3).roundToInt()).coerceIn(0, maxScroll)
             return true
         }
+        if (currentPage == Page.RENDER) {
+            if (RenderPageLayout.maxScroll(height) <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
+            pageScroll = RenderPageLayout.scrolled(pageScroll, verticalAmount, height)
+            return true
+        }
         val totalLines = layoutRows(rowsFor(currentPage), 0, 0, 240).maxOfOrNull { it.line + 1 } ?: 0
         val maxScroll = max(0, totalLines - visibleRowCount())
         if (maxScroll <= 0) return super.mouseScrolled(mouseX, mouseY, horizontalAmount, verticalAmount)
@@ -1671,7 +1675,9 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             return
         }
         if (currentPage == Page.RENDER) {
-            drawRenderPage(context, left, top, bottom, alpha)
+            // Drawn scrolled in a window shorter than the page; its click areas are made from what is drawn.
+            pageScroll = pageScroll.coerceIn(0, RenderPageLayout.maxScroll(height))
+            drawRenderPage(context, left, top - RenderPageLayout.offset(pageScroll), alpha)
             return
         }
         if (currentPage == Page.HIDERS) {
@@ -2941,7 +2947,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         CameraSliderSpec("Camera Distance", "F5 Distance", 1.0, 20.0) { oneDecimal(it) }
     )
 
-    private fun drawRenderPage(context: GuiGraphics, left: Int, top: Int, bottom: Int, alpha: Float) {
+    private fun drawRenderPage(context: GuiGraphics, left: Int, top: Int, alpha: Float) {
         val hits = mutableListOf<RenderHitEntry>()
         val controlLeft = left + (panelWidth() - renderFullWidth) / 2
 
@@ -2976,7 +2982,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val timeRect = Rect(controlLeft + renderHalfWidth + renderPairGap, renderRowY(top, 9), renderHalfWidth, renderRowHeight)
         drawRenderSlider(context, timeRect, time, alpha)
         hits += RenderHitEntry(timeRect, time.settingName, RenderHitKind.SLIDER)
-        renderFullButton(context, hits, controlLeft, top, 10, LegacyHubControls.renderSwitch(FloydThirdPersonCrosshair).text, FloydThirdPersonCrosshair.name, RenderHitKind.MODULE_TOGGLE, alpha)
+        renderFullButton(context, hits, controlLeft, top, RenderPageLayout.THIRD_PERSON_CROSSHAIR_ROW, LegacyHubControls.renderSwitch(FloydThirdPersonCrosshair).text, FloydThirdPersonCrosshair.name, RenderHitKind.MODULE_TOGGLE, alpha)
 
         val stalk = Rect(controlLeft, renderRowY(top, 11), renderFullWidth, renderRowHeight)
         drawButton(context, stalk, renderStalkLabel(), alpha)
@@ -2990,7 +2996,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         hits += RenderHitEntry(title, "Instance Title", RenderHitKind.TITLE_FIELD)
 
         pageBackButton = Rect.ZERO
-        pageDoneButton = Rect(left + (panelWidth() - 100) / 2, bottom - 30, 100, renderRowHeight)
+        pageDoneButton = Rect(left + (panelWidth() - 100) / 2, top + RenderPageLayout.DONE_TOP, 100, renderRowHeight)
         drawButton(context, pageDoneButton, "Done", alpha)
         val pageTitle = "Render"
         context.drawString(mc.font, pageTitle, left + (panelWidth() - mc.font.width(pageTitle)) / 2, top + 6, applyAlpha(chromaColor(0f), alpha), true)
@@ -3056,7 +3062,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         }
     }
 
-    private fun renderRowY(top: Int, row: Int): Int = top + 26 + row * renderRowSpacing
+    private fun renderRowY(top: Int, row: Int): Int = top + RenderPageLayout.rowTop(row)
 
     private fun renderSliderSpecs(): List<RenderSliderSpec> = listOf(
         RenderSliderSpec(FloydXray, "Opacity", "X-Ray Opacity", 0.05, 1.0) { "${(it * 100).roundToInt()}%" },
@@ -4499,15 +4505,18 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     /**
      * Fits the panels to the screen the first time the browser draws and again whenever the window
      * is resized: defaults follow the window until the user customizes the layout, which is then
-     * repaired panel by panel ([LegacyModuleBrowserLayout.repair]).
+     * repaired panel by panel ([LegacyModuleBrowserLayout.repair]). The first fit is given only the
+     * panels the saved file holds, so a category it lacks is placed around them.
      */
     private fun initializeModuleBrowserPanelStates(categories: List<Category>) {
         val viewport = width to height
         if (moduleBrowserFittedViewport == viewport && categories.all { it in moduleBrowserPanelStates }) return
-        if (moduleBrowserFittedViewport == null) loadModuleBrowserPanelStates()
-        val sizes = moduleBrowserLayoutSizes(categories)
-        val saved = if (!moduleBrowserLayoutSaved) null else moduleBrowserPlacements(categories)
-        applyModuleBrowserLayout(categories, LegacyModuleBrowserLayout.fit(saved, sizes, width, height))
+        val saved = if (moduleBrowserFittedViewport == null) {
+            loadModuleBrowserLayout(categories)?.also { moduleBrowserLayoutSaved = true }
+        } else {
+            moduleBrowserPlacements(categories).takeIf { moduleBrowserLayoutSaved }
+        }
+        applyModuleBrowserLayout(categories, LegacyModuleBrowserLayout.fit(saved, moduleBrowserLayoutSizes(categories), width, height))
         moduleBrowserFittedViewport = viewport
     }
 
@@ -4527,11 +4536,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             category.name to LegacyModuleBrowserLayout.PanelSize(moduleBrowserPanelWidth(category, entries), entries.size * moduleBrowserRowHeight)
         }
 
+    /** Where the panels placed so far are; a panel not placed yet is left out rather than given a made-up spot. */
     private fun moduleBrowserPlacements(categories: List<Category>): Map<String, LegacyModuleBrowserLayout.Placement> =
-        categories.associateTo(linkedMapOf()) { category ->
-            val state = moduleBrowserPanelState(category)
-            category.name to LegacyModuleBrowserLayout.Placement(state.x, state.y, state.collapsed)
-        }
+        categories.mapNotNull { category ->
+            moduleBrowserPanelStates[category]?.let { category.name to LegacyModuleBrowserLayout.Placement(it.x, it.y, it.collapsed) }
+        }.toMap(linkedMapOf())
 
     /** Collapses or expands a panel; an expanded panel is refitted so a row of it is on screen at once. */
     private fun toggleModuleBrowserPanel(category: Category) {
@@ -4543,21 +4552,17 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         clampModuleBrowserScrolls()
     }
 
-    private fun loadModuleBrowserPanelStates() {
-        if (!Files.isRegularFile(legacyClickGuiPanelConfigPath)) return
-        runCatching {
+    /** The placements the saved panel file holds for [categories]; null when it holds none or cannot be read. */
+    private fun loadModuleBrowserLayout(categories: List<Category>): Map<String, LegacyModuleBrowserLayout.Placement>? {
+        if (!Files.isRegularFile(legacyClickGuiPanelConfigPath)) return null
+        return runCatching {
             @Suppress("UNCHECKED_CAST")
             val data = legacyClickGuiPanelGson.fromJson<Map<String, List<Int>>>(
                 Files.readString(legacyClickGuiPanelConfigPath),
                 legacyClickGuiPanelType
-            ) ?: return
-            // Each saved panel is restored on its own; one the file lacks (a newer category) is placed later.
-            for (category in moduleBrowserCategories()) {
-                val raw = (data[category.name] ?: data[category.name.uppercase()])?.takeIf { it.size >= 3 } ?: continue
-                moduleBrowserPanelStates[category] = ModuleBrowserPanelState(x = raw[0], y = raw[1], collapsed = raw[2] != 0)
-                moduleBrowserLayoutSaved = true
-            }
-        }.onFailure { FloydAddonsMod.logger.warn("Failed to load legacy ClickGUI panel state", it) }
+            ) ?: return null
+            LegacyModuleBrowserLayout.saved(data, categories.map { it.name })
+        }.onFailure { FloydAddonsMod.logger.warn("Failed to load legacy ClickGUI panel state", it) }.getOrNull()
     }
 
     private fun saveModuleBrowserPanelStates() {

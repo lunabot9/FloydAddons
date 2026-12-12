@@ -212,6 +212,53 @@ class ModuleCategoryConfigCompatTest {
             assertFalse(FloydProfileIdHider.enabled)
         }
 
+    /** A config last saved while one Hiders module held every hider as a switch, the ID hiders included. */
+    @Test
+    fun `ID hider switches saved inside the former Hiders module restore the ID hider modules`() =
+        withModulesRestored(FloydServerIdHider, FloydProfileIdHider) {
+            if (FloydServerIdHider.enabled) FloydServerIdHider.toggle(notify = false)
+            if (!FloydProfileIdHider.enabled) FloydProfileIdHider.toggle(notify = false)
+            val file = tempDir.resolve("hiders-id-switches.json")
+            Files.writeString(
+                file,
+                """[{"name":"Hiders","enabled":true,"settings":{"No Hurt Camera":false,"Server ID Hider":true,"Profile ID Hider":false,"Target":"Off"}}]"""
+            )
+
+            val config = ModuleConfig(file.toFile())
+            for (module in listOf(FloydServerIdHider, FloydProfileIdHider)) config.modules[module.name.lowercase()] = module
+            config.load()
+
+            assertTrue(FloydServerIdHider.enabled)
+            assertFalse(FloydProfileIdHider.enabled)
+            config.save()
+            val saved = JsonParser.parseString(Files.readString(file)).asJsonArray
+                .associate { it.asJsonObject.get("name").asString to it.asJsonObject.get("enabled").asBoolean }
+            assertEquals(mapOf("Server ID Hider" to true, "Profile ID Hider" to false), saved)
+        }
+
+    @Test
+    fun `an ID hider's own saved state wins over its switch in the former Hiders module`() =
+        withModulesRestored(FloydServerIdHider, FloydProfileIdHider) {
+            if (!FloydServerIdHider.enabled) FloydServerIdHider.toggle(notify = false)
+            if (FloydProfileIdHider.enabled) FloydProfileIdHider.toggle(notify = false)
+            val file = tempDir.resolve("hiders-and-id-modules.json")
+            Files.writeString(
+                file,
+                """
+                [{"name":"Hiders","enabled":true,"settings":{"Server ID Hider":true,"Profile ID Hider":false}},
+                 {"name":"Server ID Hider","enabled":false,"settings":{}},
+                 {"name":"Profile ID Hider","enabled":true,"settings":{}}]
+                """.trimIndent()
+            )
+
+            val config = ModuleConfig(file.toFile())
+            for (module in listOf(FloydServerIdHider, FloydProfileIdHider)) config.modules[module.name.lowercase()] = module
+            config.load()
+
+            assertFalse(FloydServerIdHider.enabled)
+            assertTrue(FloydProfileIdHider.enabled)
+        }
+
     @Test
     fun `hider switches in a legacy main config restore the hider modules`() =
         withModulesRestored(

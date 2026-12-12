@@ -95,6 +95,22 @@ internal object LegacyModuleBrowserLayout {
     }
 
     /**
+     * The placements the panel file [file] holds for the panels in [names]: it maps a panel's name, or
+     * the upper-case form older builds wrote, to x, y and a collapsed flag (non-zero when collapsed).
+     * Only panels the file holds are returned. One it lacks, a category added since it was written, is
+     * left for [repair] to place around them: a spot made up for it could take a saved panel's place
+     * and push that panel aside. Null when the file holds none, so the panels take the [defaults].
+     */
+    fun saved(file: Map<String, List<Int>>, names: Iterable<String>): Map<String, Placement>? {
+        val saved = linkedMapOf<String, Placement>()
+        for (name in names) {
+            val raw = (file[name] ?: file[name.uppercase()])?.takeIf { it.size >= 3 } ?: continue
+            saved[name] = Placement(raw[0], raw[1], raw[2] != 0)
+        }
+        return saved.takeIf { it.isNotEmpty() }
+    }
+
+    /**
      * The layout for a viewport: [defaults] while the user has never arranged the panels ([saved] is
      * null), so they follow every resize; otherwise the user's [saved] layout, [repair]ed to fit.
      */

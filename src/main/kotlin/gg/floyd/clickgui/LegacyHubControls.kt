@@ -30,6 +30,8 @@ import gg.floyd.features.impl.render.FloydPlayerEsp
 import gg.floyd.features.impl.render.FloydSkyBlockPackDisabler
 import gg.floyd.features.impl.render.FloydTimeChanger
 import gg.floyd.features.impl.render.FloydXray
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 /** An on/off button on a hand-laid legacy hub page: [module]'s own switch, shown as [label]. */
 internal class HubSwitch(val module: Module, val label: String = module.name) {
@@ -86,6 +88,36 @@ internal object HidersPageLayout {
 
     val doneTop: Int = controlTop(controlCount - 1) + CONTROL_HEIGHT + DONE_GAP
     val height: Int = doneTop + CONTROL_HEIGHT + DONE_GAP
+}
+
+/**
+ * The hand-laid Render page, relative to its top: [ROW_COUNT] rows under the title, one every
+ * [ROW_PITCH], and Done near the bottom. The page is taller than 854x480 at GUI scale 2 (427x240)
+ * leaves, so a shorter window scrolls it a row per wheel step, controls and click areas alike, as far
+ * as it takes to show Done whole.
+ */
+internal object RenderPageLayout {
+    const val HEIGHT = 472
+    const val ROW_HEIGHT = 20
+    const val ROW_PITCH = 26
+    private const val FIRST_ROW_TOP = 26
+    /** X-Ray through Instance Title, headers included. */
+    const val ROW_COUNT = 16
+    /** The 3rd Person Crosshair switch, which moved here from the Hiders page. */
+    const val THIRD_PERSON_CROSSHAIR_ROW = 10
+    const val DONE_TOP = HEIGHT - 30
+
+    fun rowTop(row: Int): Int = FIRST_ROW_TOP + row * ROW_PITCH
+
+    /** Rows the page scrolls in a window [viewportHeight] tall: none where it fits. */
+    fun maxScroll(viewportHeight: Int): Int = (max(0, HEIGHT - viewportHeight) + ROW_PITCH - 1) / ROW_PITCH
+
+    /** [scroll] after [wheel] steps (positive scrolls up), kept within [maxScroll]. */
+    fun scrolled(scroll: Int, wheel: Double, viewportHeight: Int): Int =
+        (scroll - wheel.roundToInt()).coerceIn(0, maxScroll(viewportHeight))
+
+    /** How far above its place the page draws at [scroll]. */
+    fun offset(scroll: Int): Int = scroll * ROW_PITCH
 }
 
 /**

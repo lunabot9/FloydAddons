@@ -62,6 +62,39 @@ class LegacyModuleBrowserLayoutTest {
         assertHeadersApart(repaired)
     }
 
+    /**
+     * A panel file from before HUD, Theme, PvP and Agent existed, with Hiders dragged to the top-left
+     * corner: the new panels go around the saved ones instead of taking Hiders' spot.
+     */
+    @Test
+    fun `a panel file written before a category existed keeps every panel it holds`() {
+        val file = mapOf(
+            "Hiders" to listOf(6, 30, 0),
+            "Render" to listOf(300, 30, 0),
+            "Cosmetic" to listOf(600, 30, 1),
+            "Camera" to listOf(900, 30, 0),
+            // Older builds wrote upper-case names.
+            "QOL" to listOf(1200, 30, 0),
+            "Misc" to listOf(1500, 30, 0),
+            // A category since removed.
+            "Player" to listOf(6, 400, 0),
+        )
+
+        val layout = LegacyModuleBrowserLayout.fit(LegacyModuleBrowserLayout.saved(file, sizes.keys), sizes, 1920, 1080)
+
+        val restored = mapOf(
+            "Render" to Placement(300, 30, collapsed = false),
+            "Hiders" to Placement(6, 30, collapsed = false),
+            "Cosmetic" to Placement(600, 30, collapsed = true),
+            "Camera" to Placement(900, 30, collapsed = false),
+            "QoL" to Placement(1200, 30, collapsed = false),
+            "Misc" to Placement(1500, 30, collapsed = false),
+        )
+        assertEquals(restored, layout.filterKeys { it in restored })
+        assertHeadersReachable(layout, 1920, 1080)
+        assertHeadersApart(layout)
+    }
+
     @Test
     fun `a panel saved below a short window comes back on its own`() {
         val saved = LegacyModuleBrowserLayout.defaults(sizes, 427, 240).toMutableMap()
