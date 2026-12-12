@@ -38,7 +38,7 @@ class ModuleCategoryLayoutTest {
         "PvP" to listOf("Auto Clicker", "Auto Totem", "Loadout Swapper"),
         "QoL" to listOf("Auto Experiments", "Sack Supercraft", "Item Search"),
         "Misc" to listOf(
-            "Calculator", "Discord Presence", "Local Control", "Taskbar Icon",
+            "Calculator", "Discord Presence", "Local Control", "Gameplay Capture", "Taskbar Icon",
             "Window", "Update Checker", "Focus Loss Prevention",
         ),
         "Agent" to listOf("Companion"),

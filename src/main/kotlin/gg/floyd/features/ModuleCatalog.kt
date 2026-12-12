@@ -32,6 +32,7 @@ import gg.floyd.features.impl.misc.FloydCalculator
 import gg.floyd.features.impl.misc.FloydCustomMainMenu
 import gg.floyd.features.impl.misc.FloydDiscordPresence
 import gg.floyd.features.impl.misc.FloydFocusLossPrevention
+import gg.floyd.features.impl.misc.FloydGameplayCapture
 import gg.floyd.features.impl.misc.FloydLocalControl
 import gg.floyd.features.impl.misc.FloydSpoofClientBrand
 import gg.floyd.features.impl.misc.FloydTaskbarIconModule
@@ -112,7 +113,7 @@ object ModuleCatalog {
         FloydAutoExperiments, SackSupercraft, FloydItemSearch,
 
         // Misc: tools and client integration.
-        FloydCalculator, FloydDiscordPresence, FloydLocalControl, FloydTaskbarIconModule,
+        FloydCalculator, FloydDiscordPresence, FloydLocalControl, FloydGameplayCapture, FloydTaskbarIconModule,
         FloydWindowModule, FloydUpdateCheckerModule, FloydFocusLossPrevention,
 
         // Agent.

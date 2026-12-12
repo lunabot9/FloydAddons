@@ -33,6 +33,9 @@ class KeybindSetting(
         }
     var onPress: (() -> Unit)? = null
 
+    /** False when holding the key acts once: the keyboard's auto-repeat does not run [onPress] again until a new press. */
+    private var repeats = true
+
     /** The vanilla [KeyMapping] this setting is mirrored to, if [KeybindSync.register] has run. */
     internal var keyMapping: KeyMapping? = null
         private set
@@ -100,9 +103,18 @@ class KeybindSetting(
         return true
     }
 
-    fun onPress(block: () -> Unit): KeybindSetting {
+    fun onPress(repeat: Boolean = true, block: () -> Unit): KeybindSetting {
         onPress = block
+        repeats = repeat
         return this
+    }
+
+    /**
+     * Runs [onPress] when [key] is this binding, the same device and code: on 26.3 keyboard A and mouse button 4 are
+     * both code 4. A held key's auto-repeat only runs a binding that repeats.
+     */
+    fun press(key: InputConstants.Key, repeat: Boolean) {
+        if (value == key && (repeats || !repeat)) onPress?.invoke()
     }
 
 

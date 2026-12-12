@@ -36,7 +36,7 @@ class RuntimeScaffoldVerifierTest(unittest.TestCase):
                 runtime["scaffold"]["minecraftVersion"] = version
                 proof = self.verifier.verify_runtime_state(health(), runtime, 38765)
                 self.assertEqual(True, proof["health"]["ok"])
-                self.assertEqual(72, proof["moduleCount"])
+                self.assertEqual(73, proof["moduleCount"])
                 self.assertEqual(10, proof["categoryCount"])
                 self.assertEqual(version, proof["scaffold"]["minecraftVersion"])
                 self.assertEqual("gg.floyd.FloydAddonsMod", proof["scaffold"]["entrypoint"])
@@ -50,7 +50,7 @@ class RuntimeScaffoldVerifierTest(unittest.TestCase):
         catalog = self.verifier.load_catalog()
         hidden = [module["name"] for category in catalog for module in category["modules"] if not module["visibleInGui"]]
         self.assertEqual(["UI Theme", "Floyd GUI", "Taskbar Icon"], hidden)
-        self.assertEqual(72, sum(len(category["modules"]) for category in catalog))
+        self.assertEqual(73, sum(len(category["modules"]) for category in catalog))
 
     def test_expects_the_version_this_checkout_builds(self) -> None:
         properties = Path(__file__).resolve().parent.parent / "gradle.properties"
@@ -65,7 +65,7 @@ class RuntimeScaffoldVerifierTest(unittest.TestCase):
         with self.assertRaises(SystemExit) as raised:
             self.verifier.verify_runtime_state(health(), odin_state(), 38765)
         message = str(raised.exception)
-        self.assertIn("moduleCount expected 72, got 16", message)
+        self.assertIn("moduleCount expected 73, got 16", message)
         self.assertIn("scaffold.entrypoint", message)
         self.assertIn("scaffold.minecraftVersion", message)
         self.assertIn("categories expected", message)
@@ -155,7 +155,7 @@ class RuntimeScaffoldVerifierTest(unittest.TestCase):
         categories = bad["modules"]["categories"]
         categories.append(copy.deepcopy(next(category for category in categories if category["name"] == "Render")))
         self.assertEqual(11, len(categories))
-        self.assertEqual(86, sum(len(category["modules"]) for category in categories))
+        self.assertEqual(87, sum(len(category["modules"]) for category in categories))
         with self.assertRaises(SystemExit) as raised:
             self.verifier.verify_runtime_state(health(), bad, 38765)
         message = str(raised.exception)

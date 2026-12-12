@@ -14,6 +14,7 @@ attribution). Behavior runs against official Mojang mappings.
 
 - `src/main/kotlin/gg/floyd` — mod entry, module registry, settings, ClickGUI, features.
 - `src/main/java/gg/floyd/mixin` — Mojang-mapped behavior mixins and accessors.
+- `src/main/java/gg/floyd/capture` — the read-only Gameplay Capture recorder and its archive writer.
 - `src/main/resources` — Fabric metadata (`fabric.mod.json`, `floydaddons.mixins.json`) and assets under `assets/floydaddons`.
 
 ## Module categories
@@ -31,11 +32,24 @@ keeps the category order but sorts each panel's modules by name width.
 - **Camera** — Freecam, Freelook, F5 Customizer
 - **PvP** — Auto Clicker, Auto Totem, Loadout Swapper
 - **QoL** — Auto Experiments, Sack Supercraft, Item Search
-- **Misc** — Calculator, Discord Presence, Local Control, Taskbar Icon, Window, Update Checker, Focus Loss Prevention
+- **Misc** — Calculator, Discord Presence, Local Control, Gameplay Capture, Taskbar Icon, Window, Update Checker, Focus Loss Prevention
 - **Agent** — Companion
 
 Saved configs key modules by name, so moving a module between categories never touches a config.
 Renaming one needs an alias in `ModuleConfig` (`Neck Hider` loads into `Nick Hider`).
+
+## Gameplay Capture
+
+Enable **Gameplay Capture** in the `Misc` category, then press **F9** to start or stop a recording and **F10**
+to drop a bookmark (both rebindable). A movable `REC` badge shows the elapsed time and file size. Finished
+captures are saved as `.skycap.gz` files in `<game directory>/floydaddons/captures/`; the chat confirmation links
+the folder, and the module's **Open Captures Folder** button opens it. `/floyd capture` shows the status, with
+`toggle`, `bookmark`, `list`, `export` (finish the recording or link the latest capture) and `open`.
+
+Capture only reads the game: it never presses keys, sends packets, changes game state or connects to the
+network. It never records chat, player names, UUIDs, server addresses, the scoreboard, coins or purse, custom item
+names or lore, or menu text; item, block, entity and dimension names are kept only when they are on a fixed list of
+public vanilla and SkyBlock IDs. Check a server's rules before recording there.
 
 ## Build
 

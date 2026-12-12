@@ -70,9 +70,7 @@ object ModuleManager {
 
         // hashmap, but would need to keep track when setting values change
         on<InputEvent> {
-            for (setting in keybindSettingsCache) {
-                if (setting.value.value == key.value) setting.onPress?.invoke()
-            }
+            for (setting in keybindSettingsCache) setting.press(key, repeat)
         }
 
         Module.toggleListener = FloydNotifier::onModuleToggled

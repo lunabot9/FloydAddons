@@ -25,7 +25,7 @@ object FloydCalculator : Module(
         "Open Calc",
         GLFW.GLFW_KEY_UNKNOWN,
         desc = "Toggles the on-screen calculator.",
-    ).onPress(::toggleVisibility)
+    ).onPress(block = ::toggleVisibility)
 
     private val history by ListSetting("History", mutableListOf<CalculatorHistoryEntry>()).hide()
     internal val engine = FloydCalculatorEngine(history) { ModuleManager.saveConfigurations() }

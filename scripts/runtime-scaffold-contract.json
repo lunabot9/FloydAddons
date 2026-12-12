@@ -111,6 +111,7 @@
         {"name": "Calculator", "visibleInGui": true},
         {"name": "Discord Presence", "visibleInGui": true},
         {"name": "Local Control", "visibleInGui": true},
+        {"name": "Gameplay Capture", "visibleInGui": true},
         {"name": "Taskbar Icon", "visibleInGui": false},
         {"name": "Window", "visibleInGui": true},
         {"name": "Update Checker", "visibleInGui": true},

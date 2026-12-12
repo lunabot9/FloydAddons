@@ -47,6 +47,9 @@ class ModuleCategoryConfigCompatTest {
         "Update Checker", "Window", "Focus Loss Prevention", "Gemstone Tracker", "Hide Others Slayer Bosses",
     )
 
+    /** Modules that did not exist in the previous release, so no saved config can mention them. */
+    private val addedSincePreviousRelease = listOf("Gameplay Capture")
+
     @Test
     fun `every module saved by the previous release still resolves to exactly one current module`() {
         val standIns = ModuleCatalog.modules.associate { module ->
@@ -60,9 +63,16 @@ class ModuleCategoryConfigCompatTest {
         config.modules.putAll(standIns)
         config.load()
 
-        val missing = standIns.filterValues { !it.enabled }.keys
+        val missing = standIns.filter { (key, stand) ->
+            !stand.enabled && addedSincePreviousRelease.none { it.lowercase() == key }
+        }.keys
         assertTrue(missing.isEmpty(), "Saved modules that no longer load anywhere: $missing")
-        assertEquals(previousReleaseModuleNames.size, ModuleCatalog.modules.size, "A module was added or dropped")
+        assertEquals(
+            previousReleaseModuleNames.size + addedSincePreviousRelease.size,
+            ModuleCatalog.modules.size,
+            "A module was added or dropped",
+        )
+        assertTrue(ModuleCatalog.modules.map { it.name }.containsAll(addedSincePreviousRelease))
     }
 
     @Test
