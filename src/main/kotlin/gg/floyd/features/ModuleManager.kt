@@ -129,7 +129,7 @@ object ModuleManager {
             gg.floyd.features.impl.render.FloydHideOthersSlayerBosses,
 
             // FloydAddons feature groups.
-            gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger, FloydChinaHat,
+            gg.floyd.agent.FloydAgent, FloydFont, FloydPanelStyle, FloydUiTheme, FloydCustomSky, FloydNotifier, FloydXray, FloydAnimations, FloydHud, FloydInventoryHud, FloydDayTrackerModule, FloydCustomScoreboard, FloydMusicOverlay, FloydSkyBlockLevel7Guide, FloydTimeChanger, FloydDarkMode, FloydHubMap, FloydMobEsp, gg.floyd.features.impl.render.SvenSolver, FloydSparklingCritterEsp, FloydFellNotification, FloydMiningAbilityNotification, FloydFloorDropEsp, FloydBlockSearch, FloydSkyBlockPackDisabler, FloydCrosshairChanger, FloydChinaHat,
             // Hiders (each feature is its own module).
             FloydNoHurtCamera, FloydRemoveFireOverlay, FloydDisableHungerBar, FloydHidePotionEffects, FloydThirdPersonCrosshair,
             FloydHideEntityFire, FloydDisableArrows, FloydRemoveFallingBlocks, FloydRemoveExplosionParticles, FloydRemoveTabPing,

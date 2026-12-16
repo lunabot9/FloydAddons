@@ -482,6 +482,7 @@ object FloydLocalControl : Module(
             "animations" to FloydAnimations.state(),
             "hiders" to FloydHiders.state(),
             "mobEsp" to FloydMobEsp.state(),
+            "svenSolver" to gg.floyd.features.impl.render.SvenSolver.state(),
             "playerEsp" to gg.floyd.features.impl.pvp.FloydPlayerEsp.state(),
             "blockSearch" to gg.floyd.features.impl.render.FloydBlockSearch.state(),
             "sparklingCritterEsp" to FloydSparklingCritterEsp.state(),

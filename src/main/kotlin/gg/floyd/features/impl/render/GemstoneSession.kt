@@ -18,17 +18,30 @@ internal class GemstoneSession {
     var lastMinedMs: Long? = null; private set
     var lastGemstone: String? = null; private set
     private var pendingSackMs: Long? = null
+    private var pausedAtMs: Long? = null
+    private var excludedMs = 0L
+    val paused: Boolean get() = pausedAtMs != null
 
     fun reset() {
         roughCounts.clear(); startedMs = null; lastMinedMs = null; lastGemstone = null; pendingSackMs = null
+        pausedAtMs = null; excludedMs = 0L
     }
 
-    fun expire(now: Long, timeoutMs: Long) {
-        if (lastMinedMs?.let { now - it >= timeoutMs } == true) reset()
+    fun expire(now: Long, timeoutMs: Long, pauseWhenIdle: Boolean = false) {
+        if (paused) {
+            if (!pauseWhenIdle) reset()
+            return
+        }
+        val last = lastMinedMs ?: return
+        if (now - last < timeoutMs) return
+        if (pauseWhenIdle) {
+            pausedAtMs = last + timeoutMs
+            pendingSackMs = null
+        } else reset()
     }
 
-    fun chat(text: String, sackDetails: Collection<String>, now: Long, timeoutMs: Long): Boolean {
-        expire(now, timeoutMs)
+    fun chat(text: String, sackDetails: Collection<String>, now: Long, timeoutMs: Long, pauseWhenIdle: Boolean = false): Boolean {
+        expire(now, timeoutMs, pauseWhenIdle)
         val plain = clean(text)
         val match = pristine.matchEntire(plain)
         if (match != null) {
@@ -36,6 +49,8 @@ internal class GemstoneSession {
             val amount = match.groupValues[2].replace(",", "").toLongOrNull() ?: return false
             if (gem !in npcRoughPrices || amount !in 1..1_000_000) return false
             if (startedMs == null) startedMs = now
+            pausedAtMs?.let { excludedMs += now - it }
+            pausedAtMs = null
             lastMinedMs = now; lastGemstone = gem; pendingSackMs = now
             roughCounts.merge(gem, amount * 80, Long::plus)
             return true
@@ -57,7 +72,7 @@ internal class GemstoneSession {
         return changed
     }
 
-    fun elapsedSeconds(now: Long) = startedMs?.let { ((now - it) / 1000.0).coerceAtLeast(1.0) } ?: 0.0
+    fun elapsedSeconds(now: Long) = startedMs?.let { (((pausedAtMs ?: now) - it - excludedMs) / 1000.0).coerceAtLeast(1.0) } ?: 0.0
     fun gems(quality: Int) = roughCounts.values.sum() / units(quality)
     fun coins(quality: Int, price: (String, Int) -> Double) =
         roughCounts.entries.sumOf { (gem, count) -> count / units(quality) * price(gem, quality) }

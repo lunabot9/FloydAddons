@@ -62,6 +62,7 @@ object FloydAddonsMod : ClientModInitializer {
                 calculatorCommand,
                 autoClickerCommand,
                 supercraftCommand,
+                magicFindCommand,
             ).forEach { commodore -> commodore.register(dispatcher) }
         }
 

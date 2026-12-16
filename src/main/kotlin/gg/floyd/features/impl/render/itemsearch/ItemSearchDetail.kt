@@ -17,6 +17,10 @@ import net.minecraft.world.item.Items
 
 /** Read-only container view: NEU-style recipe area above the player's inventory. */
 internal class ItemSearchDetail(private val parent: Screen, val entry: SearchItem) : Screen(Component.literal("Recipe: ${SearchItem.clean(entry.name)}")) {
+    private companion object {
+        // Preserve the selected view when following a drop into another item.
+        var useMagicFind = true
+    }
     private val sources = ItemAcquisition.sources(entry)
     private var page = 0
     private var scroll = 0
@@ -117,15 +121,17 @@ internal class ItemSearchDetail(private val parent: Screen, val entry: SearchIte
             g.renderItem(ItemSearchCatalog.icon(s.owner),0,0);g.pose().popMatrix()
         }
         scroll=scroll.coerceIn(0,maxOf(0,s.drops.size-6))
+        var adjusted = false
         s.drops.drop(scroll).take(6).forEachIndexed { i,d ->
             val amount=ItemAmount.parse(d["id"].asString)
             val chance=d["chance"]?.asString ?: "Unknown"
-            val formatted=ItemSearchFormatting.dropChance(chance)
-            val notes=d.getAsJsonArray("extra")?.map { it.asString }.orEmpty()+"§7Base chance: ${formatted.tooltip}"
+            val display=PlayerDropStats.display(s,amount.id,chance,useMagicFind)
+            if (display.magicFind != null) adjusted = true
+            val notes=d.getAsJsonArray("extra")?.map { it.asString }.orEmpty()+display.notes
             val cellX=left+78+i%3*30
             val cellY=top+38+i/3*32
             tile(g,amount,cellX+6,cellY,mx,my,notes=notes,selected=amount.id==entry.id)
-            val caption=(formatted.fraction ?: formatted.percentage)+if(formatted.conditions.isNotBlank())"*" else ""
+            val caption=display.caption
             val scale=minOf(1f,28f/maxOf(1,font.width(caption)))
             g.pose().pushMatrix()
             g.pose().translate(cellX+15f-font.width(caption)*scale/2f,cellY+20f)
@@ -137,7 +143,30 @@ internal class ItemSearchDetail(private val parent: Screen, val entry: SearchIte
             val notes=listOf(s.text("name",s.owner.name),"§7Level: ${s.text("level","Unknown")}")+s.recipe.getAsJsonArray("extra")?.map { it.asString }.orEmpty()
             g.setComponentTooltipForNextFrame(font,notes.map(Component::literal),mx,my)
         }
-        label(g,if(s.drops.size>6)"Scroll for more" else "Base chances",left+8,top+114,muted)
+        fun modeButton(offset: Int, caption: String, mf: Boolean) {
+            val x = left + offset
+            val y = top + 109
+            val active = useMagicFind == mf
+            val hover = mx in x until x+32 && my in y until y+15
+            frame(g,x,y,32,15)
+            if (active || hover) {
+                g.fill(x+2,y+2,x+30,y+13,if (active) 0xFF365E77.toInt() else 0xFFE0EBF2.toInt())
+            }
+            label(g,caption,x+16-font.width(caption)/2,y+4,if (active) -1 else text)
+            hits += Hit(x,y,32,15) { useMagicFind = mf }
+            if (hover) {
+                val hint = if (!mf) "Base drop chances" else if (adjusted) "Magic Find estimates" else "No MF data · Showing base chances"
+                g.setComponentTooltipForNextFrame(font,listOf(Component.literal(hint)),mx,my)
+            }
+        }
+        modeButton(8,"Base",false)
+        modeButton(42,"MF",true)
+        val hint = when {
+            useMagicFind && !adjusted -> "Base only"
+            s.drops.size > 6 -> "Scroll for more"
+            else -> ""
+        }
+        label(g,hint,left+80,top+113,muted)
     }
     private fun mob(s: ItemSource): LivingEntity? {
         val render = s.text("render")
@@ -268,8 +297,9 @@ internal class ItemSearchDetail(private val parent: Screen, val entry: SearchIte
         "mobPreview" to preview?.type?.let { BuiltInRegistries.ENTITY_TYPE.getKey(it).toString() },"scroll" to scroll,
         "mobDyeColors" to preview?.let { entity -> listOf(EquipmentSlot.HEAD,EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET).associate { slot ->
             slot.name to entity.getItemBySlot(slot).get(DataComponents.DYED_COLOR)?.rgb() } },
-        "drops" to source?.drops?.map { d -> val raw=d["chance"]?.asString ?: "Unknown";val chance=ItemSearchFormatting.dropChance(raw)
-            mapOf("item" to d["id"].asString,"chance" to raw,"percentage" to chance.percentage,"fraction" to chance.fraction,"tooltip" to chance.tooltip) },
+        "drops" to source?.let { s -> s.drops.map { d -> val raw=d["chance"]?.asString ?: "Unknown";val chance=ItemSearchFormatting.dropChance(raw)
+            val display=PlayerDropStats.display(s,ItemAmount.parse(d["id"].asString).id,raw,useMagicFind)
+            mapOf("caption" to display.caption,"magicFind" to display.magicFind,"details" to display.notes,"item" to d["id"].asString,"chance" to raw,"percentage" to chance.percentage,"fraction" to chance.fraction,"tooltip" to chance.tooltip) } },
         "backgroundColor" to "#55000000","x" to left,"y" to top,"width" to pw,"height" to ph,
         "recipeOnly" to (source?.kind=="crafting"),"inventoryStyle" to true,"inventorySlots" to 36,"headerVisible" to false,
         "sourceNavigation" to if(sources.size>1)mapOf("position" to "top_right","caption" to "${page+1}/${sources.size}",
@@ -295,7 +325,7 @@ internal class ItemSearchDetail(private val parent: Screen, val entry: SearchIte
             "petPreviewMinLevel" to 1,"petPreviewMaxLevel" to 100,"petName" to entry.name,"petLore" to entry.lore,
             "ingredients" to katIngredients(s).map { mapOf("item" to it.id,"count" to it.count) },"centerX" to left+88,"centerY" to top+70) },
         "dropChancesBelowIcons" to true,"dropChancesOnHover" to true,"visibleDropCount" to minOf(6,maxOf(0,(source?.drops?.size ?: 0)-scroll)),
-        "dropLabelFormat" to "fraction","dropHoverFormat" to "percentage_and_fraction",
+        "dropMode" to if (useMagicFind) "mf" else "base", "dropLabelFormat" to "fraction","dropHoverFormat" to "percentage_and_fraction",
         "recipeGridX" to left+30,"recipeGridY" to top+48,"recipeCell" to 18)
     override fun mouseClicked(event:MouseButtonEvent,doubleClick:Boolean):Boolean {
         if(event.button()==0)hits.firstOrNull { event.x()>=it.x && event.x()<it.x+it.w && event.y()>=it.y && event.y()<it.y+it.h }?.let { it.click();return true }
