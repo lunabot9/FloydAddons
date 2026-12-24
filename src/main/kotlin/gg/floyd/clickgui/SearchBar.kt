@@ -23,11 +23,11 @@ object SearchBar {
     private const val COMMUNITY_GAP = 12f
     private const val LINKS_GAP = 10f
     private const val LINKS_SPACING = 10f
-    private const val TITLE_TEXT = "FloydAddons"
+    private const val TITLE_TEXT = Branding.COMPACT_NAME
     private const val COFFEE_TEXT = "Buy Me A Coffee!"
     private const val COMMUNITY_TEXT = Branding.COMMUNITY_HEADER
     private const val GITHUB_TEXT = "github"
-    private const val DISCORD_TEXT = ".gg/FLOYD"
+    private const val DISCORD_TEXT = "Discord"
     private const val PLACEHOLDER_TEXT = "Search modules"
     private const val SEARCH_TEXT_SIZE = 11f
     private const val TITLE_SIZE = 13f

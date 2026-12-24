@@ -29,8 +29,10 @@ object FloydGemstoneTracker : Module(
     private val npcOnly by BooleanSetting("Use NPC Price", false,
         desc = "Use NPC value only. Off uses the higher of Bazaar instant-sell and NPC value.")
     private val timeoutSetting = registerSetting(NumberSetting("Reset After Idle", 60, 5, 1800, 5, minutesSeconds = true,
-        desc = "Idle time in minutes:seconds before clearing and hiding. Server swaps do not reset the session."))
+        desc = "Idle time in minutes:seconds before resetting or pausing. Server swaps do not reset the session."))
     private val timeout by timeoutSetting
+    private val pauseWhenIdle by BooleanSetting("Pause When Idle", false,
+        desc = "Pause at the idle limit, keeping totals and freezing session time. Mining resumes the session. Off resets and hides it.")
     private val reset by ActionSetting("Reset Session", desc = "Clear the current mining session and hide the HUD.") { session.reset() }
     private val session = GemstoneSession()
     private val target = FloydPanelStyle.PanelTarget.GEMSTONE_TRACKER
@@ -45,7 +47,7 @@ object FloydGemstoneTracker : Module(
         }
         on<TickEvent.ClientEnd> {
             val time = now()
-            session.expire(time, timeout * 1000L)
+            session.expire(time, timeout * 1000L, pauseWhenIdle)
             if (!npcOnly && session.startedMs != null) GemstonePrices.refresh(time)
         }
         // Deliberately no WorldEvent reset: loading screens and server swaps keep the ledger.
@@ -63,7 +65,7 @@ object FloydGemstoneTracker : Module(
             (style.hoverEvent as? HoverEvent.ShowText)?.value()?.string?.let { details += it }
             Optional.empty<Unit>()
         }, Style.EMPTY)
-        session.chat(component.string, details, now(), timeout * 1000L)
+        session.chat(component.string, details, now(), timeout * 1000L, pauseWhenIdle)
     }
 
     override fun onDisable() { super.onDisable(); session.reset() }
@@ -71,7 +73,7 @@ object FloydGemstoneTracker : Module(
     private data class Layout(val rows: List<Pair<String, String>>, val width: Int, val height: Int, val pad: Int)
     private fun layout(example: Boolean): Layout {
         val time = now()
-        session.expire(time, timeout * 1000L)
+        session.expire(time, timeout * 1000L, pauseWhenIdle)
         if (!example && session.startedMs == null) return Layout(emptyList(), 0, 0, 0)
         val preview = session.startedMs == null
         val seconds = if (preview) 120.0 else session.elapsedSeconds(time)
@@ -83,7 +85,7 @@ object FloydGemstoneTracker : Module(
             "Coins / hr" to short(coins / seconds * 3600),
             "${GemstoneSession.qualities[quality]} gems / hr" to short(gems / seconds * 3600),
             "Coins mined" to short(coins),
-            "Session" to "%d:%02d".format(Locale.US, seconds.toInt() / 60, seconds.toInt() % 60),
+            "Session" to ("%d:%02d".format(Locale.US, seconds.toInt() / 60, seconds.toInt() % 60) + if (session.paused) " (Paused)" else ""),
             "Pricing" to if (npcOnly) "NPC" else if (GemstonePrices.hasBazaar(time)) "Bazaar / NPC" else "NPC (Bazaar unavailable)")
         val font = ClickGuiFont.font
         val pad = maxOf(6, FloydPanelStyle.paddingFor(target))
@@ -117,7 +119,7 @@ object FloydGemstoneTracker : Module(
     }
 
     fun state(): Map<String, Any?> {
-        val time = now(); session.expire(time, timeout * 1000L)
+        val time = now(); session.expire(time, timeout * 1000L, pauseWhenIdle)
         val elapsed = session.elapsedSeconds(time)
         val coins = session.coins(quality) { gem, q -> GemstonePrices.price(gem, q, npcOnly, time) }
         return mapOf("enabled" to enabled, "active" to (session.startedMs != null),
@@ -127,6 +129,7 @@ object FloydGemstoneTracker : Module(
             "gemsPerHour" to if (elapsed > 0) session.gems(quality) / elapsed * 3600 else 0.0,
             "elapsedSeconds" to elapsed, "quality" to GemstoneSession.qualities[quality], "timeoutSeconds" to timeout,
             "timeoutDisplay" to timeoutSetting.formattedValue(),
+            "pauseWhenIdle" to pauseWhenIdle, "paused" to session.paused,
             "x" to hud.renderedX, "y" to hud.renderedY, "width" to hud.width, "height" to hud.height)
     }
 }

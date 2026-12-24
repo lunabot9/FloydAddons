@@ -214,10 +214,12 @@ object FloydMobEsp : Module(
         }
     }
 
-    @JvmStatic fun usesOutline(): Boolean = enabled && highlight == 0
-    @JvmStatic fun shouldOutline(entity: Entity): Boolean = usesOutline() && entity is LivingEntity &&
+    @JvmStatic fun usesOutline(): Boolean = (enabled && highlight == 0) || SvenSolver.active()
+    @JvmStatic fun shouldOutline(entity: Entity): Boolean = SvenSolver.marks(entity) ||
+        enabled && highlight == 0 && entity is LivingEntity &&
         !entity.isRemoved && !entity.isSpectator && mc.player?.let { shouldRenderDirectEntity(entity, it) } == true
-    @JvmStatic fun outlineColor(entity: Entity): Int = colorFor(entity).rgba
+    @JvmStatic fun outlineColor(entity: Entity): Int =
+        if (!enabled && SvenSolver.marks(entity)) (filterColorFor(entity)?.toColor() ?: defaultColor).rgba else colorFor(entity).rgba
     @JvmStatic fun previewColor(): Int = defaultColor.rgba
     @JvmStatic fun replacesNameTag(entity: Entity): Boolean {
         if (!enabled || (display != 0 && display != 2) || (!showHealth && !showEquipment)) return false

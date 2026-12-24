@@ -34,8 +34,11 @@ data class BrandSpec(
     val coffeeUrl: String,
 )
 
-val brands = mapOf(
-    "floyd" to BrandSpec(
+require((findProperty("brand") as String?)?.lowercase() in listOf(null, "floyd")) {
+    "Only the Floyd Addons build is supported. Remove -Pbrand."
+}
+
+val activeBrand = BrandSpec(
         key = "floyd",
         archiveBaseName = "FloydAddons",
         displayName = "Floyd Addons",
@@ -49,29 +52,9 @@ val brands = mapOf(
         legacyBackgroundPath = "textures/gui/floydbg.png",
         menuBackgroundPath = "textures/gui/menu_sun_floyd.png",
         githubUrl = "https://github.com/lunabot9/FloydAddons",
-        discordUrl = "https://discord.gg/FLOYD",
-        coffeeUrl = "https://buymeacoffee.com/lunabot9",
-    ),
-    "ginger" to BrandSpec(
-        key = "ginger",
-        archiveBaseName = "FoidAddons",
-        displayName = "Foid Addons",
-        compactName = "FoidAddons",
-        splashText = "FoidAddons",
-        legacyGuiName = "Foid Gui",
-        legacyGuiDescription = "Customizes and opens the fullscreen Foid Gui.",
-        description = "Foid Addons - Fabric client module suite (ClickGUI, HUD, ESP, PvP).",
-        authors = "Gobs, FoidAddons contributors",
-        iconPath = "assets/floydaddons/icons/taskbar_icon_128x128.png",
-        legacyBackgroundPath = "textures/gui/floydbg.png",
-        menuBackgroundPath = "textures/gui/menu_sun_floyd.png",
-        githubUrl = "https://github.com/lunabot9/FloydAddons",
-        discordUrl = "https://discord.gg/FLOYD",
+        discordUrl = "https://discord.gg/CPMtF6ng6e",
         coffeeUrl = "https://buymeacoffee.com/lunabot9",
     )
-)
-val activeBrand = brands[(findProperty("brand") as String?)?.lowercase() ?: "floyd"]
-    ?: error("Unknown brand '${findProperty("brand")}'. Expected one of: ${brands.keys.sorted().joinToString(", ")}")
 
 base {
     archivesName.set(activeBrand.archiveBaseName)
@@ -228,7 +211,6 @@ afterEvaluate {
 
 tasks {
     val generatedBrandingDir = layout.buildDirectory.dir("generated/sources/branding/kotlin")
-    val generatedBrandingResourcesDir = layout.buildDirectory.dir("generated/resources/branding")
 
     val generateBrandingSources by registering {
         inputs.property("modVersion", modVersion)
@@ -239,6 +221,7 @@ tasks {
         inputs.property("brandLegacyGuiName", activeBrand.legacyGuiName)
         inputs.property("brandLegacyGuiDescription", activeBrand.legacyGuiDescription)
         inputs.property("brandDescription", activeBrand.description)
+        inputs.property("brandDiscordUrl", activeBrand.discordUrl)
         outputs.dir(generatedBrandingDir)
         doLast {
             val outDir = generatedBrandingDir.get().file("gg/floyd").asFile
@@ -264,44 +247,10 @@ tasks {
                     const val MENU_BACKGROUND_PATH = "${activeBrand.menuBackgroundPath}"
                     const val COMMUNITY_HEADER = "Join the ${activeBrand.displayName} Community"
                     const val VERSION = "${modVersion}"
-                    val IS_GINGER: Boolean get() = FLAVOR == "ginger"
                 }
                 """.trimIndent() + "\n",
                 StandardCharsets.UTF_8
             )
-        }
-    }
-
-    val generateBrandingResources by registering {
-        inputs.property("brandKey", activeBrand.key)
-        if (activeBrand.key == "ginger") inputs.dir(rootProject.file("branding/ginger"))
-        outputs.dir(generatedBrandingResourcesDir)
-        doLast {
-            val root = generatedBrandingResourcesDir.get().asFile
-            root.deleteRecursively()
-            root.mkdirs()
-            if (activeBrand.key == "ginger") {
-                val sourceDir = rootProject.file("branding/ginger")
-                val targetDir = root.resolve("assets/floydaddons")
-                targetDir.mkdirs()
-                copy {
-                    from(sourceDir.resolve("floydbg.png"))
-                    into(targetDir.resolve("textures/gui"))
-                }
-                copy {
-                    from(sourceDir.resolve("menu_sun_floyd.png"))
-                    into(targetDir.resolve("textures/gui"))
-                }
-                copy {
-                    from(
-                        sourceDir.resolve("taskbar_icon_16x16.png"),
-                        sourceDir.resolve("taskbar_icon_32x32.png"),
-                        sourceDir.resolve("taskbar_icon_48x48.png"),
-                        sourceDir.resolve("taskbar_icon_128x128.png"),
-                    )
-                    into(targetDir.resolve("icons"))
-                }
-            }
         }
     }
 
@@ -315,9 +264,7 @@ tasks {
     }
 
     processResources {
-        dependsOn(generateBrandingResources)
         duplicatesStrategy = DuplicatesStrategy.INCLUDE
-        from(generatedBrandingResourcesDir)
         val resourceProps = mapOf(
             "mod_id" to project.property("mod_id").toString(),
             // Keep the in-game mod version release-oriented while the artifact name also
@@ -439,7 +386,7 @@ java {
 }
 
 tasks.named<Jar>("sourcesJar") {
-    dependsOn("generateBrandingSources", "generateBrandingResources")
+    dependsOn("generateBrandingSources")
     from(listOf("LICENSE", "THIRD_PARTY_NOTICES.md", "PROVENANCE.md")) {
         into("META-INF")
     }

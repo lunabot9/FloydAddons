@@ -75,6 +75,7 @@ def main():
     action('setModuleEnabled', module=module, enabled=False)
     action('setModuleEnabled', module=module, enabled=True)
     setting('Use NPC Price', True)
+    setting('Pause When Idle', False)
     setting('Reset After Idle', 1800)
     setting('Gemstone Quality', 2)
     assert not state()['visible']
@@ -126,15 +127,41 @@ def main():
     action('runSettingAction', module=module, setting='Reset Session')
     assert not state()['active'] and not state()['visible']
     shot('manual-reset')
+    setting('Pause When Idle', True)
+    tell({'text': 'PRISTINE! You found ☘ Flawed Peridot Gemstone x1!'}, 'pause-start')
+    wait(lambda: state()['paused'], seconds=10)
+    paused = state()
+    assert paused['visible'] and paused['coins'] == 480 and paused['elapsedSeconds'] == 5
+    # Let chat fade while confirming hourly rates and session time remain frozen.
+    time.sleep(6)
+    frozen = state()
+    assert frozen['elapsedSeconds'] == 5 and frozen['coinsPerHour'] == paused['coinsPerHour']
+    shot('idle-paused')
+    action('disconnect')
+    wait(lambda: not req('/state')['connected'])
+    assert state()['paused'] and state()['elapsedSeconds'] == 5
+    action('openWorld', world='floyd-mob-esp-test')
+    wait(lambda: req('/state')['connected'])
+    req('/screen', {'screen': 'close'})
+    assert state()['paused'] and state()['coins'] == 480 and state()['elapsedSeconds'] == 5
+    shot('paused-world-reload')
+    tell({'text': 'PRISTINE! You found ☘ Flawed Peridot Gemstone x1!'}, 'pause-resumed')
+    resumed = state()
+    assert not resumed['paused'] and resumed['roughCounts'] == {'Peridot': 160}
+    assert resumed['coins'] == 960 and 5 <= resumed['elapsedSeconds'] < 7
+    wait(lambda: state()['paused'], seconds=10)
+    setting('Pause When Idle', False)
+    assert not state()['active'] and not state()['visible']
+    shot('pause-off-resets')
     setting('Reset After Idle', 60)
     setting('Use NPC Price', False)
     action('setModuleEnabled', module=module, enabled=False)
     final = req('/state')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(dict(scaffold=final['scaffold'], active=active,
-        beforeReload=before, afterReload=after, final=state(), screenshots=shots), indent=2))
+        beforeReload=before, afterReload=after, paused=paused, resumed=resumed, final=state(), screenshots=shots), indent=2))
     action('setModuleEnabled', module='calculator', enabled=calculator_enabled)
-    print('PASS: HUD registration, Pristine + rough valuation, no duplicate flawed/sack counting, world reload, quality conversion, idle restart, manual reset, Floyd HUD')
+    print('PASS: HUD registration, drop valuation, world reload, idle restart, manual reset, idle pause with frozen time/rates, paused world reload, resume, pause-off reset, Floyd HUD')
 
 
 if __name__ == '__main__':

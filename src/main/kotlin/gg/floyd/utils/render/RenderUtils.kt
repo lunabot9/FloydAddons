@@ -75,7 +75,7 @@ internal class TracerFanData(
     val mirrorBehindCamera: Boolean
 )
 internal data class BeaconData(val pos: BlockPos, val color: Color, val isScoping: Boolean, val gameTime: Long)
-internal data class TextData(val text: String, val pos: Vec3, val scale: Float, val depth: Boolean, val cameraRotation: org.joml.Quaternionf, val font: Font, val textWidth: Float)
+internal data class TextData(val text: String, val pos: Vec3, val scale: Float, val depth: Boolean, val cameraRotation: org.joml.Quaternionf, val font: Font, val textWidth: Float, val color: Int)
 internal data class TexturedQuadData(val texture: Identifier, val bl: Vec3, val tl: Vec3, val tr: Vec3, val br: Vec3, val nx: Float, val ny: Float, val nz: Float, val color: Int, val depth: Boolean)
 
 internal data class ColoredTriangleData(val a: Vec3, val b: Vec3, val c: Vec3, val ca: Int, val cb: Int, val cc: Int)
@@ -526,11 +526,11 @@ private fun PoseStack.renderQueuedTexts(consumer: List<TextData>, bufferSource: 
             net.minecraft.network.chat.Component.literal(textData.text).visualOrderText,
             true,
             if (textData.depth) Font.DisplayMode.POLYGON_OFFSET else Font.DisplayMode.SEE_THROUGH,
-            LightTexture.FULL_BRIGHT, -1, 0, 0,
+            LightTexture.FULL_BRIGHT, textData.color, 0, 0,
         )
         *///?} else {
         textData.font.drawInBatch(
-            textData.text, -textData.textWidth / 2f, 0f, -1, true, pose, bufferSource,
+            textData.text, -textData.textWidth / 2f, 0f, textData.color, true, pose, bufferSource,
             if (textData.depth) Font.DisplayMode.POLYGON_OFFSET else Font.DisplayMode.SEE_THROUGH,
             0, LightTexture.FULL_BRIGHT
         )
@@ -671,12 +671,12 @@ fun RenderEvent.Extract.drawBeaconBeam(position: BlockPos, color: Color) {
     consumer.beaconBeams.add(BeaconData(position, color, isScoping, gameTime))
 }
 
-fun RenderEvent.Extract.drawText(text: String, pos: Vec3, scale: Float, depth: Boolean) {
+fun RenderEvent.Extract.drawText(text: String, pos: Vec3, scale: Float, depth: Boolean, color: Int = -1) {
     val cameraRotation = mc.gameRenderer.mainCamera.rotation()
     val font = mc.font
     val textWidth = font.width(text).toFloat()
 
-    consumer.texts.add(TextData(text, pos, scale, depth, cameraRotation, font, textWidth))
+    consumer.texts.add(TextData(text, pos, scale, depth, cameraRotation, font, textWidth, color))
 }
 
 fun RenderEvent.Extract.drawCustomBeacon(

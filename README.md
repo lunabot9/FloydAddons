@@ -1,6 +1,6 @@
 # Floyd Addons
 
-[.gg/floyd](https://discord.gg/floyd)
+[Discord](https://discord.gg/CPMtF6ng6e)
 
 A Fabric client mod for **26.1.2, 26.2, and 26.3**: a module suite with a ClickGUI, HUD, ESP, and
 PvP utilities. Mod id `floydaddons`, package root `gg.floyd`.

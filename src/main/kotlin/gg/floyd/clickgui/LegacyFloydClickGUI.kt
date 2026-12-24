@@ -208,7 +208,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private const val coffeeUrl = Branding.COFFEE_URL
     private const val communityHeader = Branding.COMMUNITY_HEADER
     private const val githubLinkText = "github"
-    private const val discordLinkText = ".gg/FLOYD"
+    private const val discordLinkText = "Discord"
     private const val coffeeLinkText = "Buy Me A Coffee!"
     private val legacyClickGuiPanelConfigPath: Path = FloydAddonsMod.configFile.toPath().resolve("clickgui-panels.json")
     private val legacyClickGuiPanelGson = GsonBuilder().setPrettyPrinting().create()
@@ -6537,7 +6537,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val headerX = centerX - mc.font.width(communityHeader) / 2
         context.drawString(mc.font, communityHeader, headerX, headerY, applyAlpha(0xFFFFFFFF.toInt(), alpha), true)
 
-        // Two markdown-style text links centered as one row: "github" and ".gg/FLOYD".
+        // Two markdown-style text links centered as one row: "github" and "Discord".
         val gap = mc.font.width("    ")
         val githubW = mc.font.width(githubLinkText)
         val discordW = mc.font.width(discordLinkText)

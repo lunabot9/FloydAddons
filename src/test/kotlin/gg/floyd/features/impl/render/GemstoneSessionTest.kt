@@ -4,6 +4,41 @@ import org.junit.jupiter.api.Test
 import kotlin.test.*
 
 class GemstoneSessionTest {
+    @Test fun `idle pause freezes at deadline and repeated resumes exclude every paused interval`() {
+        val session = GemstoneSession()
+        session.chat(pristine, emptyList(), 0, 5000, true)
+        session.expire(12_000, 5000, true)
+        assertTrue(session.paused)
+        assertEquals(5.0, session.elapsedSeconds(100_000))
+        assertEquals(1600L, session.roughCounts["Peridot"])
+        session.expire(100_000, 5000, true)
+        session.chat(pristine, emptyList(), 100_000, 5000, true)
+        assertFalse(session.paused)
+        assertEquals(3200L, session.roughCounts["Peridot"])
+        assertEquals(7.0, session.elapsedSeconds(102_000))
+        session.expire(110_000, 5000, true)
+        assertEquals(10.0, session.elapsedSeconds(200_000))
+        session.chat(pristine, emptyList(), 200_000, 5000, true)
+        assertEquals(12.0, session.elapsedSeconds(202_000))
+        assertEquals(4800L, session.roughCounts["Peridot"])
+    }
+    @Test fun `paused session ignores unrelated chat and switching pause off clears it`() {
+        val session = GemstoneSession()
+        session.chat(pristine, emptyList(), 0, 5000, true)
+        session.chat("hello", emptyList(), 10_000, 5000, true)
+        assertTrue(session.paused)
+        session.chat(sack, listOf("+80 Rough Peridot Gemstone (Gemstone Sack)"), 10_001, 5000, true)
+        assertEquals(1600L, session.roughCounts["Peridot"])
+        session.expire(20_000, 5000, false)
+        assertNull(session.startedMs)
+        assertFalse(session.paused)
+        session.chat(pristine, emptyList(), 30_000, 5000, true)
+        assertEquals(1.0, session.elapsedSeconds(30_000))
+        session.expire(35_000, 5000, true)
+        session.reset()
+        assertFalse(session.paused)
+        assertTrue(session.roughCounts.isEmpty())
+    }
     private val pristine = "§d§lPRISTINE! §r§fYou found §r§a☘ Flawed Peridot Gemstone §r§8x20§r§f!"
     private val sack = "[Sacks] +100 items. (Last 5s.)"
     @Test fun `Pristine and positive rough sack drops are counted once at eighty to one`() {

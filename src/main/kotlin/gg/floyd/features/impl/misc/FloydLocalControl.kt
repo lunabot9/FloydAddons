@@ -505,6 +505,7 @@ object FloydLocalControl : Module(
         root["scaffold"] = scaffoldPayload()
         root["modules"] = ModuleManager.state()
         root["itemSearch"] = gg.floyd.features.impl.render.FloydItemSearch.state()
+        root["gameplayCapture"] = FloydGameplayCapture.state()
         root["configs"] = mapOf(
             "floydSidecars" to FloydSidecarConfig.state()
         )
@@ -531,6 +532,7 @@ object FloydLocalControl : Module(
             "animations" to FloydAnimations.state(),
             "hiders" to FloydHiders.state(),
             "mobEsp" to FloydMobEsp.state(),
+            "svenSolver" to gg.floyd.features.impl.render.SvenSolver.state(),
             "playerEsp" to gg.floyd.features.impl.render.FloydPlayerEsp.state(),
             "blockSearch" to gg.floyd.features.impl.render.FloydBlockSearch.state(),
             "sparklingCritterEsp" to FloydSparklingCritterEsp.state(),
