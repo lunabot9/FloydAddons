@@ -68,7 +68,7 @@ object FloydConeHat : Module(
     @JvmStatic
     fun isSharedActiveFor(id: Int): Boolean =
         if (gg.floyd.clickgui.FloydSettingsModelPreviews.isConePreviewEntity(id)) true
-        else if (FloydSelfPlayer.isSelf(id)) isActive() && !gg.floyd.features.impl.render.FloydChinaHat.enabled
+        else if (FloydSelfPlayer.isSelf(id)) isActive() && !gg.floyd.features.impl.cosmetic.FloydChinaHat.enabled
         else FloydSharedCosmetics.appearanceForEntity(id)?.cone?.enabled == true
 
     @JvmStatic fun textureFor(id: Int): Identifier =
@@ -110,18 +110,17 @@ object FloydConeHat : Module(
     }
 
     private fun loadTexture() {
-        val originalSelection = selectedImage
         cachedTexture = try {
             extractDefault()
-            val image = readSelectedImage() ?: readFirstImage() ?: readBundledImage()
+            // The saved selection is never rewritten here: a missing file only changes what is displayed.
+            val name = CosmeticSelection.displayFile(selectedImage, availableImages())
+            val image = name?.let { imageDir.resolve(it).inputStream().use(NativeImage::read) } ?: readBundledImage()
             if (image == null) {
                 cachedSelection = selectedImage
-                saveIfSelectionChanged(originalSelection)
                 return
             }
             FloydAddonsMod.mc.textureManager.register(dynamicTexture, DynamicTexture({ "floydaddons_cone" }, image))
             cachedSelection = selectedImage
-            saveIfSelectionChanged(originalSelection)
             dynamicTexture
         } catch (_: Exception) {
             cachedSelection = null
@@ -194,18 +193,6 @@ object FloydConeHat : Module(
         ensureExternalDir()
     }
 
-    private fun readSelectedImage(): NativeImage? {
-        val selected = selectedImage.takeIf { it.isNotBlank() } ?: return null
-        val path = imageDir.resolve(selected)
-        return if (path.isRegularFile()) path.inputStream().use(NativeImage::read) else null
-    }
-
-    private fun readFirstImage(): NativeImage? {
-        val name = availableImages().firstOrNull() ?: return null
-        selectedImage = name
-        return imageDir.resolve(name).inputStream().use(NativeImage::read)
-    }
-
     private fun availableImages(): List<String> {
         ensureExternalDir()
         return Files.list(imageDir).use { stream ->
@@ -217,10 +204,6 @@ object FloydConeHat : Module(
     }
 
     private fun Int.floorMod(modulus: Int): Int = ((this % modulus) + modulus) % modulus
-
-    private fun saveIfSelectionChanged(originalSelection: String) {
-        if (selectedImage != originalSelection) ModuleManager.saveConfigurations()
-    }
 
     private fun readBundledImage(): NativeImage? =
         FloydAddonsMod.mc.resourceManager.getResource(builtinTexture).map { resource ->

@@ -49,7 +49,7 @@ object FloydSkin : Module(
         modMessage("Reloaded selected skin: $selectedSkin")
     }
 
-    private val skinDir: Path = FloydAddonsMod.configFile.toPath().resolve("skins")
+    private val skinDir: Path by lazy { FloydAddonsMod.configFile.toPath().resolve("skins") }
     private val builtinSkin = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "textures/skin/custom.png")
     private val dynamicSkin = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "skin/custom")
     private var cachedTexture: Identifier? = null
@@ -113,14 +113,13 @@ object FloydSkin : Module(
     }
 
     private fun loadTexture() {
-        val originalSelection = selectedSkin
         cachedTexture = try {
             extractDefaultSkin()
-            val image = readSelectedSkin() ?: readFirstSkin().also { image ->
-                if (image != null && selectedSkin.isBlank()) selectedSkin = firstSkinName().orEmpty()
-            } ?: readBundledSkin() ?: generateFallbackSkin()
+            // The saved selection is never rewritten here: a missing file only changes what is displayed.
+            val name = CosmeticSelection.displayFile(selectedSkin, availableSkins())
+            val image = name?.let { skinDir.resolve(it).inputStream().use(NativeImage::read) }
+                ?: readBundledSkin() ?: generateFallbackSkin()
             mc.textureManager.register(dynamicSkin, DynamicTexture({ "floydaddons_skin" }, image))
-            saveIfSelectionChanged(originalSelection)
             dynamicSkin
         } catch (_: Exception) {
             null
@@ -171,25 +170,6 @@ object FloydSkin : Module(
         mc.resourceManager.getResource(builtinSkin).ifPresent { resource ->
             resource.open().use { input -> Files.copy(input, target) }
         }
-    }
-
-    private fun readSelectedSkin(): NativeImage? {
-        val selected = selectedSkin.takeIf { it.isNotBlank() } ?: return null
-        val path = skinDir.resolve(selected)
-        return if (path.isRegularFile()) path.inputStream().use(NativeImage::read) else null
-    }
-
-    private fun readFirstSkin(): NativeImage? {
-        val name = firstSkinName() ?: return null
-        selectedSkin = name
-        return skinDir.resolve(name).inputStream().use(NativeImage::read)
-    }
-
-    private fun firstSkinName(): String? =
-        availableSkins().firstOrNull()
-
-    private fun saveIfSelectionChanged(originalSelection: String) {
-        if (selectedSkin != originalSelection) ModuleManager.saveConfigurations()
     }
 
     private fun availableSkins(): List<String> {

@@ -2,7 +2,7 @@ package gg.floyd.mixin.mixins;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import gg.floyd.FloydAddonsMod;
-import gg.floyd.features.impl.player.FloydPlayerSize;
+import gg.floyd.features.impl.cosmetic.FloydPlayerSize;
 import gg.floyd.features.impl.cosmetic.FloydSkin;
 import gg.floyd.features.impl.cosmetic.FloydPlayerModel;
 import gg.floyd.features.impl.cosmetic.LowPolyTungImportedModel;

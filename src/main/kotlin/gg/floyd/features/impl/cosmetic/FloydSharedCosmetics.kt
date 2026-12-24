@@ -9,8 +9,7 @@ import gg.floyd.events.WorldEvent
 import gg.floyd.events.core.on
 import gg.floyd.features.Category
 import gg.floyd.features.Module
-import gg.floyd.features.impl.player.FloydPlayerSize
-import gg.floyd.features.impl.player.FloydNickHider
+import gg.floyd.features.impl.hiders.FloydNickHider
 import net.minecraft.world.entity.player.Player
 import net.minecraft.util.Crypt
 import java.net.URI

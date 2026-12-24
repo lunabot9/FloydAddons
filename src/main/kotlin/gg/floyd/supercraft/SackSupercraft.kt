@@ -30,7 +30,7 @@ import net.minecraft.world.item.component.CustomData
 import net.minecraft.world.item.component.ResolvableProfile
 import java.util.UUID
 
-object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
+object SackSupercraft:Module("Sack Supercraft",category = Category.QOL,
     description="Normal sacks craft only the next direct enchanted tier. Enchanted sacks continue through approved highest tiers. Maximum amounts can use the same materials from other storage.",toggled=true) {
     private val showButton by BooleanSetting("Sack Menu Button",true,desc="Show a Supercraft action in an opened sack.")
     private val autoOpenedSack by BooleanSetting("Auto Craft Opened Sack",false,desc="Start once when you open a recognized sack. Configure protected tiers before enabling this.")

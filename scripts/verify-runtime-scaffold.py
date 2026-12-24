@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify a running FloydAddons client exposes the Odin scaffold state."""
+"""Verify a running FloydAddons client exposes the Floyd scaffold and its module catalog."""
 
 from __future__ import annotations
 
@@ -8,31 +8,52 @@ import importlib.util
 import json
 import os
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
 
-EXPECTED_CATEGORY_MODULES = {
-    "Render": ["Click GUI", "Render", "X-Ray", "Animations", "HUD", "Mob ESP"],
-    "Hiders": ["Hiders"],
-    "Player": ["Neck Hider", "Player Size"],
-    "Camera": ["Camera"],
-    "Cosmetic": ["Custom Skin", "Custom Cape", "Cone Hat"],
-    "QOL": [],
-    "Misc": ["Discord Presence", "Local Control", "Floyd Compatibility"],
-}
+SCRIPTS_DIR = Path(__file__).resolve().parent
+# What /state reports for this checkout: the categories in menu order, each with its modules in
+# registration order, and the local control readiness flags. Kotlin tests pin this file to the
+# compiled ModuleCatalog and FloydLocalControl.state(), so it always describes what this checkout builds.
+CONTRACT_PATH = SCRIPTS_DIR / "runtime-scaffold-contract.json"
+GRADLE_PROPERTIES = SCRIPTS_DIR.parent / "gradle.properties"
+# The Stonecutter versions in settings.gradle.kts.
+SUPPORTED_MINECRAFT_VERSIONS = ("26.1.2", "26.2", "26.3")
 
-EXPECTED_SCAFFOLD = {
-    "modId": "floydaddons",
-    "modName": "Floyd Addons",
-    "version": "0.1.0",
-    "minecraftVersion": "1.21.11",
-    "entrypoint": "com.odtheking.odin.FloydAddonsMod",
-    "mixinConfig": "floydaddons.mixins.json",
-    "resourceNamespace": "floydaddons",
-    "activeScaffold": "Odin Fabric module/config/event/ClickGUI",
-    "vendoredBehaviorSource": "vendor/floydaddons-fabric",
-}
+
+def load_contract(path: Path = CONTRACT_PATH) -> dict[str, Any]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def load_catalog(path: Path = CONTRACT_PATH) -> list[dict[str, Any]]:
+    return load_contract(path)["categories"]
+
+
+def local_control_ready_flags(path: Path = CONTRACT_PATH) -> list[str]:
+    return load_contract(path)["localControlReadyFlags"]
+
+
+def mod_version(path: Path = GRADLE_PROPERTIES) -> str:
+    for line in path.read_text(encoding="utf-8").splitlines():
+        key, separator, value = line.partition("=")
+        if separator and key.strip() == "mod_version":
+            return value.strip()
+    raise RuntimeError(f"mod_version is missing from {path}")
+
+
+def expected_scaffold() -> dict[str, str]:
+    return {
+        "modId": "floydaddons",
+        "modName": "Floyd Addons",
+        "version": mod_version(),
+        "entrypoint": "gg.floyd.FloydAddonsMod",
+        "mixinConfig": "floydaddons.mixins.json",
+        "resourceNamespace": "floydaddons",
+        "activeScaffold": "Floyd Fabric module/config/event/ClickGUI",
+        "vendoredBehaviorSource": "vendor/floydaddons-fabric",
+    }
 
 
 def load_bridge_helpers() -> Any:
@@ -47,7 +68,7 @@ def load_bridge_helpers() -> Any:
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Verify a running FloydAddons client is mounted as Floyd behavior on Odin scaffolding."
+        description="Verify a running FloydAddons client exposes the Floyd scaffold and its module catalog."
     )
     parser.add_argument(
         "--config",
@@ -80,7 +101,7 @@ def main() -> int:
     if args.json:
         print(json.dumps(proof, indent=2, sort_keys=True))
     else:
-        print("runtime Floyd-in-Odin scaffold verified")
+        print("runtime Floyd scaffold verified")
     return 0
 
 
@@ -106,38 +127,71 @@ def verify_runtime_state(
     if not isinstance(scaffold, dict):
         failures.append("/state scaffold is missing")
         scaffold = {}
-    for key, expected in EXPECTED_SCAFFOLD.items():
+    scaffold_expectations = expected_scaffold()
+    for key, expected in scaffold_expectations.items():
         if scaffold.get(key) != expected:
             failures.append(f"scaffold.{key} expected {expected!r}, got {scaffold.get(key)!r}")
+    if scaffold.get("minecraftVersion") not in SUPPORTED_MINECRAFT_VERSIONS:
+        failures.append(
+            f"scaffold.minecraftVersion expected one of {list(SUPPORTED_MINECRAFT_VERSIONS)!r}, "
+            f"got {scaffold.get('minecraftVersion')!r}"
+        )
+
+    catalog = load_catalog()
+    expected_categories = [
+        (category["name"], [(module["name"], module["visibleInGui"]) for module in category["modules"]])
+        for category in catalog
+    ]
+    expected_names = [name for name, _ in expected_categories]
+    expected_module_count = sum(len(entries) for _, entries in expected_categories)
+    expected_active = [name for name, entries in expected_categories if any(visible for _, visible in entries)]
 
     modules = state.get("modules")
     if not isinstance(modules, dict):
         failures.append("/state modules is missing")
         modules = {}
-    if modules.get("moduleCount") != 16:
-        failures.append(f"moduleCount expected 16, got {modules.get('moduleCount')!r}")
+    if modules.get("moduleCount") != expected_module_count:
+        failures.append(f"moduleCount expected {expected_module_count}, got {modules.get('moduleCount')!r}")
+    if modules.get("categoryCount") != len(expected_categories):
+        failures.append(f"categoryCount expected {len(expected_categories)}, got {modules.get('categoryCount')!r}")
+    if modules.get("activeCategories") != expected_active:
+        failures.append(f"activeCategories expected {expected_active!r}, got {modules.get('activeCategories')!r}")
     categories = modules.get("categories")
     if not isinstance(categories, list):
         failures.append("modules.categories is missing")
         categories = []
 
-    actual_category_modules: dict[str, list[str]] = {}
-    for category in categories:
+    # Every reported entry counts, in order: a repeated category or module is a failure, never merged away.
+    actual_categories: list[tuple[Any, list[tuple[Any, Any]]]] = []
+    for index, category in enumerate(categories):
         if not isinstance(category, dict):
+            failures.append(f"modules.categories[{index}] is not an object, got {category!r}")
             continue
         name = category.get("name")
-        module_entries = category.get("modules", [])
-        if isinstance(name, str) and isinstance(module_entries, list):
-            actual_category_modules[name] = [
-                module.get("name")
-                for module in module_entries
-                if isinstance(module, dict) and isinstance(module.get("name"), str)
-            ]
-    if actual_category_modules != EXPECTED_CATEGORY_MODULES:
-        failures.append(
-            "category modules differ from Floyd GUI grouping: "
-            f"expected {EXPECTED_CATEGORY_MODULES!r}, got {actual_category_modules!r}"
-        )
+        module_entries = category.get("modules")
+        if not isinstance(module_entries, list):
+            failures.append(f"category {name!r} modules is missing")
+            module_entries = []
+        if category.get("moduleCount") != len(module_entries):
+            failures.append(f"category {name!r} moduleCount expected {len(module_entries)}, got {category.get('moduleCount')!r}")
+        actual_categories.append((
+            name,
+            [(module.get("name"), module.get("visibleInGui")) if isinstance(module, dict) else (module, None) for module in module_entries],
+        ))
+    actual_names = [name for name, _ in actual_categories]
+    repeated_categories = repeated(actual_names)
+    if repeated_categories:
+        failures.append(f"categories repeat {repeated_categories!r}")
+    repeated_modules = repeated([module for _, entries in actual_categories for module, _ in entries])
+    if repeated_modules:
+        failures.append(f"modules repeat {repeated_modules!r}")
+    if actual_names != expected_names:
+        failures.append(f"categories expected {expected_names!r}, got {actual_names!r}")
+    for (name, expected_entries), (actual_name, actual_entries) in zip(expected_categories, actual_categories):
+        if actual_name == name and actual_entries != expected_entries:
+            failures.append(
+                f"category {name!r} modules (name, visibleInGui) expected {expected_entries!r}, got {actual_entries!r}"
+            )
 
     qol = state.get("qol")
     if qol != {}:
@@ -151,7 +205,8 @@ def verify_runtime_state(
     if not isinstance(local_control, dict):
         failures.append("misc.localControl proof is missing")
         local_control = {}
-    for key in ("enabled", "bridgeEnabled", "running", "settingsEnabled"):
+    ready_flags = local_control_ready_flags()
+    for key in ready_flags:
         if local_control.get(key) is not True:
             failures.append(f"misc.localControl.{key} expected true, got {local_control.get(key)!r}")
     if local_control.get("settingsPort") != expected_port:
@@ -166,18 +221,20 @@ def verify_runtime_state(
         "screenTitle": state.get("screenTitle"),
         "serverConnected": nested(state, "server", "connected"),
         "moduleCount": modules.get("moduleCount"),
-        "categories": actual_category_modules,
+        "categoryCount": modules.get("categoryCount"),
+        "activeCategories": modules.get("activeCategories"),
+        "categories": {name: [module for module, _ in entries] for name, entries in actual_categories},
         "qol": qol,
         "eventBusSubscriberCount": event_bus.get("subscriberCount") if isinstance(event_bus, dict) else None,
-        "localControl": {
-            "enabled": local_control.get("enabled"),
-            "bridgeEnabled": local_control.get("bridgeEnabled"),
-            "running": local_control.get("running"),
-            "settingsEnabled": local_control.get("settingsEnabled"),
-            "settingsPort": local_control.get("settingsPort"),
-        },
-        "scaffold": {key: scaffold.get(key) for key in EXPECTED_SCAFFOLD},
+        "localControl": {key: local_control.get(key) for key in (*ready_flags, "settingsPort")},
+        "scaffold": {key: scaffold.get(key) for key in (*scaffold_expectations, "minecraftVersion")},
     }
+
+
+def repeated(names: list[Any]) -> list[str]:
+    """The names listed more than once, in first-seen order."""
+    counts = Counter(name for name in names if isinstance(name, str))
+    return [name for name, count in counts.items() if count > 1]
 
 
 def nested(data: dict[str, Any], *keys: str) -> Any:

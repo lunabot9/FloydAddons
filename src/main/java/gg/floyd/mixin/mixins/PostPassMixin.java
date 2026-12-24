@@ -2,7 +2,7 @@ package gg.floyd.mixin.mixins;
 
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.systems.RenderSystem;
-import gg.floyd.features.impl.pvp.FloydPlayerEsp;
+import gg.floyd.features.impl.render.FloydPlayerEsp;
 import net.minecraft.client.renderer.PostPass;
 import org.lwjgl.system.MemoryStack;
 import org.spongepowered.asm.mixin.Final;

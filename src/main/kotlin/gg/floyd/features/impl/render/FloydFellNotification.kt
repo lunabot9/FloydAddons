@@ -15,7 +15,7 @@ import kotlin.math.roundToInt
 /** Shows a short, movable HUD notification when SkyBlock reports that an entire tree was felled. */
 object FloydFellNotification : Module(
     name = "Fell Notification",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Flashes the Timber tree-fell message in dark red above the crosshair.",
     toggled = false,
 ) {

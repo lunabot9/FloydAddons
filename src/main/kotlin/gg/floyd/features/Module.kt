@@ -141,7 +141,6 @@ abstract class Module(
             return when {
                 packageName.contains("render") -> Category.RENDER
                 packageName.contains("hiders") -> Category.HIDERS
-                packageName.contains("player") -> Category.PLAYER
                 packageName.contains("camera") -> Category.CAMERA
                 packageName.contains("cosmetic") -> Category.COSMETIC
                 packageName.contains("pvp") -> Category.PVP
@@ -149,7 +148,7 @@ abstract class Module(
                 else -> throw IllegalStateException(
                     "Module ${clazz.name} failed to get category from the package it is in." +
                             "Either manually assign a category," +
-                            " or put it under any valid Floyd package (render, hiders, player, camera, cosmetic, misc))"
+                            " or put it under any valid Floyd package (render, hiders, camera, cosmetic, pvp, misc))"
                 )
             }
         }

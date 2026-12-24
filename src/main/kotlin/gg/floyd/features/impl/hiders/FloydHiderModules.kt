@@ -41,7 +41,7 @@ object FloydHidePotionEffects : Module(
 
 object FloydThirdPersonCrosshair : Module(
     name = "3rd Person Crosshair",
-    category = Category.HIDERS,
+    category = Category.RENDER,
     description = "Allows the crosshair outside first person.",
 )
 
@@ -83,9 +83,9 @@ object FloydServerIdHider : Module(
     init {
         // The scanner that accumulates server IDs lives on FloydNickHider (it shares that
         // module's tab/scoreboard plumbing) but its LIFECYCLE belongs here: it only does work
-        // for this hider, and Neck Hider's own toggle now gates nick replacement alone.
+        // for this hider, and Nick Hider's own toggle now gates nick replacement alone.
         on<TickEvent.End> {
-            gg.floyd.features.impl.player.FloydNickHider.tickServerIdTracker()
+            gg.floyd.features.impl.hiders.FloydNickHider.tickServerIdTracker()
         }
     }
 }

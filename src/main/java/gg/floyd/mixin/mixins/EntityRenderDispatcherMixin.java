@@ -21,7 +21,7 @@ public abstract class EntityRenderDispatcherMixin {
         *///?}
         CallbackInfoReturnable<Boolean> cir
     ) {
-        if (gg.floyd.features.impl.render.FloydHideOthersSlayerBosses.hideForRendering(entity)) cir.setReturnValue(false);
+        if (gg.floyd.features.impl.hiders.FloydHideOthersSlayerBosses.hideForRendering(entity)) cir.setReturnValue(false);
     }
     @Inject(method = "extractEntity", at = @At("HEAD"), cancellable = true)
     private <E extends Entity> void floydaddons$useVanillaMobPlayerModel(
@@ -45,14 +45,14 @@ public abstract class EntityRenderDispatcherMixin {
         CallbackInfoReturnable<EntityRenderState> cir
     ) {
         VanillaMobPlayerModel.onEntityStateExtracted(entity, cir.getReturnValue());
-        if (cir.getReturnValue() != null && (gg.floyd.features.impl.pvp.FloydPlayerEsp.replacesNameTag(entity) || gg.floyd.features.impl.render.FloydMobEsp.replacesNameTag(entity))) {
+        if (cir.getReturnValue() != null && (gg.floyd.features.impl.render.FloydPlayerEsp.replacesNameTag(entity) || gg.floyd.features.impl.render.FloydMobEsp.replacesNameTag(entity))) {
             cir.getReturnValue().nameTag = null;
             if (cir.getReturnValue() instanceof net.minecraft.client.renderer.entity.state.AvatarRenderState avatar) {
                 avatar.scoreText = null;
             }
         }
-        if (cir.getReturnValue() != null && gg.floyd.features.impl.pvp.FloydPlayerEsp.shouldOutline(entity)) {
-            cir.getReturnValue().outlineColor = gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineColor();
+        if (cir.getReturnValue() != null && gg.floyd.features.impl.render.FloydPlayerEsp.shouldOutline(entity)) {
+            cir.getReturnValue().outlineColor = gg.floyd.features.impl.render.FloydPlayerEsp.outlineColor();
         } else if (cir.getReturnValue() != null && gg.floyd.features.impl.render.FloydMobEsp.shouldOutline(entity)) {
             cir.getReturnValue().outlineColor = gg.floyd.features.impl.render.FloydMobEsp.outlineColor(entity);
         }

@@ -61,7 +61,7 @@ object FloydHubMap : Module(
         modMessage(if (images.isEmpty()) "No hub map PNG/GIF files found." else "Available hub maps:\n${images.joinToString("\n")}")
     }
 
-    private val imageDir: Path = FloydAddonsMod.configFile.toPath().resolve("hub-map")
+    private val imageDir: Path by lazy { FloydAddonsMod.configFile.toPath().resolve("hub-map") }
 
     private var cachedSelection: String? = null
     private var tileTextures = emptyList<LinearHubMapTexture>()

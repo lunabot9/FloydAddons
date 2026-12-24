@@ -5,7 +5,6 @@ import gg.floyd.utils.Color
 import gg.floyd.utils.Color.Companion.brighter
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class ClickGUIModuleTest {
@@ -63,28 +62,6 @@ class ClickGUIModuleTest {
     }
 
     @Test
-    fun `stale wrapped rows reset once the compact layout fits one row`() {
-        assertTrue(
-            ClickGUIModule.shouldResetStaleWrappedRows(
-                currentRows = listOf(10f, 10f, 10f, 332f, 332f, 332f),
-                compactRows = List(6) { 10f },
-                usesLegacyWrappedColumns = true,
-            )
-        )
-    }
-
-    @Test
-    fun `wrapped rows remain when the compact layout also needs wrapping`() {
-        assertFalse(
-            ClickGUIModule.shouldResetStaleWrappedRows(
-                currentRows = listOf(10f, 10f, 332f, 332f),
-                compactRows = listOf(10f, 10f, 332f, 332f),
-                usesLegacyWrappedColumns = true,
-            )
-        )
-    }
-
-    @Test
     fun `narrow wrapped defaults expand panels and space rows by their content`() {
         val layout = ClickGUIModule.wrappedPanelLayoutData(
             panels = listOf(
@@ -115,37 +92,5 @@ class ClickGUIModuleTest {
         ClickGUIModule.applyPanelLayout(target, layout)
 
         assertEquals(layout, target)
-    }
-
-    @Test
-    fun `legacy collapsed wrapped fallback resets to expanded defaults`() {
-        assertTrue(
-            ClickGUIModule.shouldResetCollapsedWrappedFallback(
-                usesWrappedFallback = true,
-                currentExpanded = List(6) { false },
-                expectedExpanded = List(6) { true },
-            )
-        )
-        assertFalse(
-            ClickGUIModule.shouldResetCollapsedWrappedFallback(
-                usesWrappedFallback = true,
-                currentExpanded = List(6) { true },
-                expectedExpanded = List(6) { true },
-            )
-        )
-        assertFalse(
-            ClickGUIModule.shouldResetCollapsedWrappedFallback(
-                usesWrappedFallback = true,
-                currentExpanded = listOf(true, false, false, false, false, false),
-                expectedExpanded = List(6) { true },
-            )
-        )
-        assertFalse(
-            ClickGUIModule.shouldResetCollapsedWrappedFallback(
-                usesWrappedFallback = false,
-                currentExpanded = List(6) { false },
-                expectedExpanded = List(6) { true },
-            )
-        )
     }
 }

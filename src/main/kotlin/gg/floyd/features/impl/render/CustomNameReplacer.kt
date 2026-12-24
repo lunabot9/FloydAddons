@@ -1,6 +1,6 @@
 package gg.floyd.features.impl.render
 
-import gg.floyd.features.impl.player.FloydNickHider
+import gg.floyd.features.impl.hiders.FloydNickHider
 import net.minecraft.network.chat.Component
 import net.minecraft.util.FormattedCharSequence
 

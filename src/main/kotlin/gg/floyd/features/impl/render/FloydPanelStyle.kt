@@ -27,7 +27,7 @@ import gg.floyd.utils.render.HudPanel
 @AlwaysActive
 object FloydPanelStyle : Module(
     name = "Panel Style",
-    category = Category.RENDER,
+    category = Category.THEME,
     description = "Global look for every Floyd border+background panel: background, border, corner radius, blur — globally or per panel.",
     toggled = true,
 ) {

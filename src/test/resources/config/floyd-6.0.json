@@ -1,0 +1,1128 @@
+[
+  {
+    "enabled": false,
+    "name": "Disable Hunger Bar",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Loadout Swapper",
+    "settings": {
+      "Auto Close": true,
+      "Delay": 0.0,
+      "Keybind": "key.keyboard.unknown",
+      "Loadout 1 Key": "key.keyboard.1",
+      "Loadout 2 Key": "key.keyboard.2",
+      "Loadout 3 Key": "key.keyboard.3",
+      "Loadout 4 Key": "key.keyboard.4",
+      "Loadout 5 Key": "key.keyboard.5",
+      "Loadout 6 Key": "key.keyboard.6",
+      "Loadout 7 Key": "key.keyboard.7",
+      "Loadout 8 Key": "key.keyboard.8",
+      "Loadout 9 Key": "key.keyboard.9",
+      "Randomization": 0.0
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Mob ESP",
+    "settings": {
+      "Border = ESP Color": true,
+      "Default ESP Color": {
+        "chroma": false,
+        "hex": "#3296DCFF"
+      },
+      "Display": "Overhead",
+      "Glow Strength": 1.0000000149011612,
+      "Highlight": "Outline",
+      "Hitboxes": false,
+      "Keybind": "key.keyboard.unknown",
+      "Mob ESP List": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 12,
+        "y": 100
+      },
+      "Name Filter Colors": {},
+      "Name Filters": {},
+      "Outline Look": "Glow",
+      "Overhead Scale": 1.0000000149011612,
+      "Show Equipment": true,
+      "Show Health": true,
+      "Star Mobs": false,
+      "Toggle Mob ESP": "key.keyboard.unknown",
+      "Tracer Color": {
+        "chroma": false,
+        "hex": "#3296DCFF"
+      },
+      "Tracers": false,
+      "Type Filter Colors": {},
+      "Type Filters": {}
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Neck Hider",
+    "settings": {
+      "Default Nick": "George Floyd",
+      "Keybind": "key.keyboard.unknown",
+      "Name Mappings": {},
+      "Self Name Chroma": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Hide Potion Effects",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Sparkling Critter ESP",
+    "settings": {
+      "Color": {
+        "chroma": false,
+        "hex": "#3296DCFF"
+      },
+      "Hitboxes": true,
+      "Keybind": "key.keyboard.unknown",
+      "Tracers": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "3rd Person Crosshair",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "F5 Customizer",
+    "settings": {
+      "Camera Distance": 4.0,
+      "Disable Back Cam": false,
+      "Disable Front Cam": false,
+      "Keybind": "key.keyboard.unknown",
+      "No Third-Person Clipping": false,
+      "Reset F5 Scrolling": false,
+      "Scrolling Changes Distance": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Player ESP",
+    "settings": {
+      "Border = ESP Color": true,
+      "Color": {
+        "chroma": false,
+        "hex": "#3296DCFF"
+      },
+      "Display": "Overhead",
+      "Glow Strength": 1.0000000149011612,
+      "Highlight": "Outline",
+      "Keybind": "key.keyboard.unknown",
+      "Outline Look": "Glow",
+      "Overhead Scale": 1.0000000149011612,
+      "Player ESP List": {
+        "enabled": false,
+        "scale": 1.0,
+        "x": 12,
+        "y": 60
+      },
+      "Real Players Only": true,
+      "Show Equipment": true,
+      "Show Health": true,
+      "Tracers": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Remove Falling Blocks",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "No Armor",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Target": "Off"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Mining Ability Ready",
+    "settings": {
+      "Ding Volume": 50.0,
+      "Keybind": "key.keyboard.unknown",
+      "Mining Ability Ready HUD": {
+        "enabled": true,
+        "scale": 3.0,
+        "x": -1,
+        "y": -1
+      },
+      "Read Chat": true,
+      "Read Tab List": true,
+      "Sound": "Default"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "SkyBlock Pack Disabler",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Hide Watchdog Messages",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Calculator",
+    "settings": {
+      "Calculator HUD": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 40,
+        "y": 40
+      },
+      "History": [],
+      "Open Calc": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Cone Hat",
+    "settings": {
+      "Height": 0.45000000670552254,
+      "Image": "",
+      "Keybind": "key.keyboard.unknown",
+      "Radius": 0.2500000037252903,
+      "Rotation": 0.0,
+      "Spin Speed": 0.0,
+      "Y Offset": -0.5000000074505806
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Custom Main Menu",
+    "settings": {
+      "Background Brightness": 1.3000000193715096,
+      "Background Contrast": 1.1000000163912773,
+      "Background Saturation": 1.3000000193715096,
+      "Background Speed": 1.0000000149011612,
+      "Background Vignette": 0.5000000074505806,
+      "Fog Color": {
+        "chroma": false,
+        "hex": "#1B1408FF"
+      },
+      "Keybind": "key.keyboard.unknown",
+      "Midnight Silver Palette": true,
+      "Sky Horizon Color": {
+        "chroma": false,
+        "hex": "#1B1408FF"
+      },
+      "Sky Top Color": {
+        "chroma": false,
+        "hex": "#0A0703FF"
+      },
+      "Sun Color": {
+        "chroma": false,
+        "hex": "#FFB84DFF"
+      },
+      "Water Primary Color": {
+        "chroma": false,
+        "hex": "#0A0703FF"
+      },
+      "Water Secondary Color": {
+        "chroma": false,
+        "hex": "#1B1408FF"
+      }
+    }
+  },
+  {
+    "enabled": false,
+    "name": "No Explosion Particles",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Discord Presence",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Crosshair Changer",
+    "settings": {
+      "Center Gap": 0.0,
+      "Crosshair Color": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Crosshair Size": 12.0,
+      "Crosshair Thickness": 2.0,
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Player Model",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Model": "Tung Tung Sahur",
+      "Model File": "",
+      "Show Heads": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Custom Scoreboard",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Scoreboard HUD": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 10,
+        "y": 80
+      },
+      "Scoreboard Name": "FloydAddons"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "China Hat",
+    "settings": {
+      "Angles": 8.0,
+      "Blue": 255.0,
+      "Blue 1": 255.0,
+      "Blue 2": 255.0,
+      "Color mode": "Rainbow",
+      "Green": 80.0,
+      "Green 1": 0.0,
+      "Green 2": 10.0,
+      "Height": 0.29999999329447746,
+      "Keybind": "key.keyboard.unknown",
+      "Position": 0.09999999776482582,
+      "Radius": 0.6999999843537807,
+      "Red": 0.0,
+      "Red 1": 255.0,
+      "Red 2": 90.0,
+      "Rotation": 5.0,
+      "Shade": true,
+      "Show in first person": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Time Changer",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Time": 50.0
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Dark Mode",
+    "settings": {
+      "Darkness": 45.0,
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Hide Others Slayer Bosses",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Custom Cape",
+    "settings": {
+      "Image": "",
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Block Search",
+    "settings": {
+      "Box Style": "Outline",
+      "Color": {
+        "chroma": true,
+        "hex": "#3296DCFF"
+      },
+      "Keybind": "key.keyboard.unknown",
+      "Search Blocks": {},
+      "Tracers": false
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Sack Tracker",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Sack Tracker": {
+        "enabled": true,
+        "scale": 2.0,
+        "x": 390,
+        "y": 90
+      },
+      "Tracked Items": []
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Music Overlay",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Music Overlay": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 24,
+        "y": 240
+      },
+      "Next Song": "key.keyboard.unknown",
+      "Play/Pause": "key.keyboard.unknown",
+      "Previous Song": "key.keyboard.unknown",
+      "Show Overlay": true,
+      "Volume Down": "key.keyboard.unknown",
+      "Volume Up": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Disable Arrows",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Auto Totem",
+    "settings": {
+      "Delay": 0.0,
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Update Checker",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "UI Theme",
+    "settings": {
+      "Accent": {
+        "chroma": false,
+        "hex": "#CBD5E1FF"
+      },
+      "Accent Text": {
+        "chroma": false,
+        "hex": "#182230FF"
+      },
+      "Border": {
+        "chroma": false,
+        "hex": "#525F70FF"
+      },
+      "Card Background": {
+        "chroma": false,
+        "hex": "#242B35FF"
+      },
+      "Control Background": {
+        "chroma": false,
+        "hex": "#2B3340FF"
+      },
+      "Control Thumb": {
+        "chroma": false,
+        "hex": "#F8FAFCFF"
+      },
+      "Control Track": {
+        "chroma": false,
+        "hex": "#64748BFF"
+      },
+      "Custom Colors": false,
+      "Divider": {
+        "chroma": false,
+        "hex": "#525F70FF"
+      },
+      "Hover Background": {
+        "chroma": false,
+        "hex": "#303844FF"
+      },
+      "Keybind": "key.keyboard.unknown",
+      "Main Menu Snowfall": true,
+      "Page Background": {
+        "chroma": false,
+        "hex": "#181C23FF"
+      },
+      "Popup Background": {
+        "chroma": false,
+        "hex": "#303947FF"
+      },
+      "Preset": "Midnight Silver",
+      "Primary Text": {
+        "chroma": false,
+        "hex": "#F1F5F9FF"
+      },
+      "Secondary Text": {
+        "chroma": false,
+        "hex": "#AAB6C5FF"
+      },
+      "Shadow": {
+        "chroma": false,
+        "hex": "#000000FF"
+      },
+      "Sidebar Background": {
+        "chroma": false,
+        "hex": "#12161CFF"
+      },
+      "Snowfall": false,
+      "Wordmark": {
+        "chroma": false,
+        "hex": "#CBD5E1FF"
+      }
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Spoof Client Brand",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Day Tracker",
+    "settings": {
+      "Day Tracker": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 24,
+        "y": 180
+      },
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Taskbar Icon",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Sack Supercraft",
+    "settings": {
+      "Auto Craft Opened Sack": false,
+      "Click Delay": 400.0,
+      "Keep At Current Tier": "",
+      "Keybind": "key.keyboard.unknown",
+      "Sack Menu Button": true
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Companion",
+    "settings": {
+      "Account Provider": "ChatGPT",
+      "Comment Interval": 3.0,
+      "Conversation Topic": "Banter",
+      "Conversation Turns": 6.0,
+      "Gameplay Comments": true,
+      "Keybind": "key.keyboard.unknown",
+      "Microphone": "Default",
+      "Open Chat Key": "key.keyboard.unknown",
+      "Pet Model": "Verity",
+      "Pet X": 0.14999999664723873,
+      "Pet Y": 0.549999987706542,
+      "Push to Talk Key": "key.keyboard.left.alt",
+      "Respect Minecraft Volume": false,
+      "Show All Companions": false,
+      "Show Chat History": true,
+      "Show Companion": true,
+      "Speak Replies": true,
+      "Voice Engine": "Chatterbox",
+      "Voice Volume": 0.6500000096857548
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Hide Entity Fire",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Gemstone Tracker",
+    "settings": {
+      "Gemstone Quality": "Fine",
+      "Gemstone Tracker": {
+        "enabled": true,
+        "scale": 2.0,
+        "x": 24,
+        "y": 240
+      },
+      "Keybind": "key.keyboard.unknown",
+      "Pause When Idle": false,
+      "Reset After Idle": 60.0,
+      "Use NPC Price": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Auto Experiments",
+    "settings": {
+      "Auto Advance": true,
+      "Auto Buy XP": true,
+      "Auto Open": true,
+      "Auto Renew": true,
+      "Claim Rewards": true,
+      "Click Delay": 400.0,
+      "Keybind": "key.keyboard.unknown",
+      "Max Bottle Price": 1000000.0,
+      "Prioritize Books": true,
+      "Show Status": true,
+      "Superpairs": true
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Sven Solver",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Tracer": true
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Inventory HUD",
+    "settings": {
+      "Inventory HUD": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 12,
+        "y": 12
+      },
+      "Inventory HUD Scale": 1.1000000163912773,
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Floor Drop ESP",
+    "settings": {
+      "Boxes": true,
+      "Color": {
+        "chroma": false,
+        "hex": "#55FF55FF"
+      },
+      "Keybind": "key.keyboard.unknown",
+      "Tracers": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Freelook",
+    "settings": {
+      "Distance": 4.0,
+      "Keybind": "key.keyboard.unknown",
+      "Toggle Freelook": "key.keyboard.v"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Custom Sky",
+    "settings": {
+      "Animation Speed": 1.0000000149011612,
+      "Keybind": "key.keyboard.unknown",
+      "Render Quality": "Balanced",
+      "Sky Style": "Golden Aurora"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Fell Notification",
+    "settings": {
+      "Fell Notification HUD": {
+        "enabled": true,
+        "scale": 3.0,
+        "x": -1,
+        "y": -1
+      },
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Remove Tab Ping",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Animations",
+    "settings": {
+      "Cancel Re-Equip": false,
+      "Classic Click": false,
+      "Hide Hand": false,
+      "Keybind": "key.keyboard.unknown",
+      "No Swing": false,
+      "Pos X": 0.0,
+      "Pos Y": 0.0,
+      "Pos Z": 0.0,
+      "Rot X": 0.0,
+      "Rot Y": 0.0,
+      "Rot Z": 0.0,
+      "Rotate-Only Swing": false,
+      "Scale": 1.0000000149011612,
+      "Swing Duration": 6.0
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Profile ID Hider",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Notifier",
+    "settings": {
+      "Duration": 3.0,
+      "Keybind": "key.keyboard.unknown",
+      "Max Visible": 3.0,
+      "Show In Menus": true
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Custom Hub Map",
+    "settings": {
+      "Image": "",
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Custom Skin",
+    "settings": {
+      "Custom Skin": false,
+      "Keybind": "key.keyboard.unknown",
+      "Others": false,
+      "Self": false,
+      "Skin": "george-floyd.png"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "SkyBlock LVL 7 Guide",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Saved Guide Step": 1.0,
+      "SkyBlock LVL 7 Guide HUD": {
+        "enabled": true,
+        "scale": 1.0,
+        "x": 18,
+        "y": 210
+      }
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Player Size",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Target": "Self",
+      "X": 1.0000000149011612,
+      "Y": 1.0000000149011612,
+      "Z": 1.0000000149011612
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Freecam",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Speed": 1.0000000149011612,
+      "Toggle Freecam": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Item Search",
+    "settings": {
+      "Armor Drop MF": 0.0,
+      "Base MF": 0.0,
+      "Inventory Panel": true,
+      "Keybind": "key.keyboard.unknown",
+      "Open Browser": "key.keyboard.unknown",
+      "Weapon Drop MF": 0.0
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Click GUI",
+    "settings": {
+      "Chat notifications": true,
+      "Color": {
+        "chroma": true,
+        "hex": "#3296DCFF"
+      },
+      "Keybind": "key.keyboard.unknown",
+      "OneConfig Menu Keys Migrated": true,
+      "Open GUI Key": "key.keyboard.right.shift",
+      "Panel Settings": {},
+      "Rounded Panel Bottoms": true
+    }
+  },
+  {
+    "enabled": false,
+    "name": "X-Ray",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Opacity": 0.30000000447034836,
+      "Opaque Blocks": {
+        "minecraft:black_stained_glass": true,
+        "minecraft:black_stained_glass_pane": true,
+        "minecraft:blue_stained_glass": true,
+        "minecraft:blue_stained_glass_pane": true,
+        "minecraft:brown_stained_glass": true,
+        "minecraft:brown_stained_glass_pane": true,
+        "minecraft:cyan_stained_glass": true,
+        "minecraft:cyan_stained_glass_pane": true,
+        "minecraft:glass": true,
+        "minecraft:glass_pane": true,
+        "minecraft:gray_stained_glass": true,
+        "minecraft:gray_stained_glass_pane": true,
+        "minecraft:green_stained_glass": true,
+        "minecraft:green_stained_glass_pane": true,
+        "minecraft:light_blue_stained_glass": true,
+        "minecraft:light_blue_stained_glass_pane": true,
+        "minecraft:light_gray_stained_glass": true,
+        "minecraft:light_gray_stained_glass_pane": true,
+        "minecraft:lime_stained_glass": true,
+        "minecraft:lime_stained_glass_pane": true,
+        "minecraft:magenta_stained_glass": true,
+        "minecraft:magenta_stained_glass_pane": true,
+        "minecraft:orange_stained_glass": true,
+        "minecraft:orange_stained_glass_pane": true,
+        "minecraft:pink_stained_glass": true,
+        "minecraft:pink_stained_glass_pane": true,
+        "minecraft:purple_stained_glass": true,
+        "minecraft:purple_stained_glass_pane": true,
+        "minecraft:red_stained_glass": true,
+        "minecraft:red_stained_glass_pane": true,
+        "minecraft:tinted_glass": true,
+        "minecraft:white_stained_glass": true,
+        "minecraft:white_stained_glass_pane": true,
+        "minecraft:yellow_stained_glass": true,
+        "minecraft:yellow_stained_glass_pane": true
+      },
+      "Toggle X-Ray": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Local Control",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Port": 38769.0
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Focus Loss Prevention",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Mod Hider",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Remove Fire Overlay",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Floyd GUI",
+    "settings": {
+      "Button Border Color": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Button Text Color": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "GUI Border Color": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Keybind": "key.keyboard.n"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Server ID Hider",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Panel Style",
+    "settings": {
+      "Calculator Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Calculator Blur": true,
+      "Calculator Blur Strength": 20.0,
+      "Calculator Blur Type": "Box",
+      "Calculator Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Calculator Border Enabled": true,
+      "Calculator Border Width": 2.0,
+      "Calculator Corner Radius": 4.0,
+      "Calculator Padding": 6.0,
+      "Configure Panel": "Scoreboard",
+      "Day Tracker Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Day Tracker Blur": true,
+      "Day Tracker Blur Strength": 20.0,
+      "Day Tracker Blur Type": "Box",
+      "Day Tracker Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Day Tracker Border Enabled": true,
+      "Day Tracker Border Width": 2.0,
+      "Day Tracker Corner Radius": 4.0,
+      "Day Tracker Padding": 6.0,
+      "ESP Overhead Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "ESP Overhead Blur": true,
+      "ESP Overhead Blur Strength": 20.0,
+      "ESP Overhead Blur Type": "Box",
+      "ESP Overhead Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "ESP Overhead Border Enabled": true,
+      "ESP Overhead Border Width": 2.0,
+      "ESP Overhead Corner Radius": 4.0,
+      "ESP Overhead Padding": 6.0,
+      "Full Chat Chroma": false,
+      "Gemstone Tracker Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Gemstone Tracker Blur": true,
+      "Gemstone Tracker Blur Strength": 20.0,
+      "Gemstone Tracker Blur Type": "Box",
+      "Gemstone Tracker Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Gemstone Tracker Border Enabled": true,
+      "Gemstone Tracker Border Width": 2.0,
+      "Gemstone Tracker Corner Radius": 4.0,
+      "Gemstone Tracker Padding": 6.0,
+      "Inventory HUD Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Inventory HUD Blur": true,
+      "Inventory HUD Blur Strength": 20.0,
+      "Inventory HUD Blur Type": "Box",
+      "Inventory HUD Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Inventory HUD Border Enabled": true,
+      "Inventory HUD Border Width": 2.0,
+      "Inventory HUD Corner Radius": 4.0,
+      "Inventory HUD Padding": 6.0,
+      "Keybind": "key.keyboard.unknown",
+      "Music Overlay Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Music Overlay Blur": true,
+      "Music Overlay Blur Strength": 20.0,
+      "Music Overlay Blur Type": "Box",
+      "Music Overlay Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Music Overlay Border Enabled": true,
+      "Music Overlay Border Width": 2.0,
+      "Music Overlay Corner Radius": 4.0,
+      "Music Overlay Padding": 6.0,
+      "Panel Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Panel Blur": true,
+      "Panel Blur Strength": 20.0,
+      "Panel Blur Type": "Box",
+      "Panel Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Panel Border Enabled": true,
+      "Panel Border Width": 2.0,
+      "Panel Corner Radius": 4.0,
+      "Panel Padding": 6.0,
+      "Per-Panel Style": false,
+      "Sack Tracker Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Sack Tracker Blur": true,
+      "Sack Tracker Blur Strength": 20.0,
+      "Sack Tracker Blur Type": "Box",
+      "Sack Tracker Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Sack Tracker Border Enabled": true,
+      "Sack Tracker Border Width": 2.0,
+      "Sack Tracker Corner Radius": 4.0,
+      "Sack Tracker Padding": 6.0,
+      "Scoreboard Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "Scoreboard Blur": true,
+      "Scoreboard Blur Strength": 20.0,
+      "Scoreboard Blur Type": "Box",
+      "Scoreboard Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "Scoreboard Border Enabled": true,
+      "Scoreboard Border Width": 2.0,
+      "Scoreboard Corner Radius": 4.0,
+      "Scoreboard Padding": 6.0,
+      "SkyBlock LVL 7 Guide Background": {
+        "chroma": false,
+        "hex": "#00000040"
+      },
+      "SkyBlock LVL 7 Guide Blur": true,
+      "SkyBlock LVL 7 Guide Blur Strength": 20.0,
+      "SkyBlock LVL 7 Guide Blur Type": "Box",
+      "SkyBlock LVL 7 Guide Border": {
+        "chroma": true,
+        "hex": "#FFFFFFFF"
+      },
+      "SkyBlock LVL 7 Guide Border Enabled": true,
+      "SkyBlock LVL 7 Guide Border Width": 2.0,
+      "SkyBlock LVL 7 Guide Corner Radius": 4.0,
+      "SkyBlock LVL 7 Guide Padding": 6.0
+    }
+  },
+  {
+    "enabled": true,
+    "name": "HUD",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "No Hurt Camera",
+    "settings": {
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Shared Cosmetics",
+    "settings": {
+      "Keybind": "key.keyboard.unknown",
+      "Share My Appearance": true,
+      "Show Other Players": true
+    }
+  },
+  {
+    "enabled": true,
+    "name": "Window",
+    "settings": {
+      "Borderless Window": false,
+      "Instance Title": "",
+      "Keybind": "key.keyboard.unknown"
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Auto Clicker",
+    "settings": {
+      "Allow Breaking Blocks": false,
+      "Block Dungeon Breaker": true,
+      "Enable Left Click": true,
+      "Enable Right Click": true,
+      "Keybind": "key.keyboard.unknown",
+      "Left Click": "key.keyboard.unknown",
+      "Left Whitelist Data": "[]",
+      "Maximum CPS": 8.0,
+      "Maximum Left CPS": 8.0,
+      "Maximum Right CPS": 8.0,
+      "Minimum CPS": 5.0,
+      "Minimum Left CPS": 5.0,
+      "Minimum Right CPS": 5.0,
+      "Right Click": "key.keyboard.unknown",
+      "Right Whitelist Data": "[]",
+      "Terminator Only": false,
+      "Whitelist Only": false
+    }
+  },
+  {
+    "enabled": false,
+    "name": "Font",
+    "settings": {
+      "Disable Text Shadow": false,
+      "Font": "",
+      "Font Size": 25.0,
+      "Global Custom Font": true,
+      "Keybind": "key.keyboard.unknown",
+      "Minecraft Font": true,
+      "Oringo Preset": ""
+    }
+  }
+]

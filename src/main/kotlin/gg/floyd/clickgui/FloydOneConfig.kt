@@ -5,6 +5,7 @@ import gg.floyd.Branding
 import gg.floyd.FloydAddonsMod.mc
 import gg.floyd.clickgui.settings.Setting
 import gg.floyd.clickgui.settings.impl.*
+import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.features.ModuleManager
 import gg.floyd.features.impl.render.LegacyClickGUIModule
@@ -140,6 +141,9 @@ object FloydOneConfig {
         "highlightAnimationFrames" to FloydSettingsNavigation.highlightAnimationFrames,
         "highlightTargetDp" to FloydSettingsNavigation.highlightTargetDp,
         "themeButtonOffsetDp" to FloydSettingsNavigation.themeButtonOffsetDp,
+        "sidebarCategoryScrollDp" to FloydSettingsNavigation.categoryScrollDp,
+        "sidebarCategoryMaxScrollDp" to FloydSettingsNavigation.categoryMaxScrollDp,
+        "sidebarCategoryViewportDp" to FloydSidebarLayout.CATEGORY_VIEWPORT_HEIGHT,
         "presetHighlightOffsetDp" to FloydSettingsNavigation.presetHighlightOffsetDp,
         "presetHighlightAnimationFrames" to FloydSettingsNavigation.presetHighlightAnimationFrames,
         "selectionAnimationMs" to 220,
@@ -182,11 +186,11 @@ object FloydOneConfig {
         tree.addMetadata("category", Config.Category.QOL)
         tree.addMetadata("custom_save", Runnable { ModuleManager.saveConfigurations() })
         tree.addMetadata("version", Branding.VERSION)
-        button(tree, "edit_hud", "Edit HUD", "Move and resize your HUD elements.") { mc.setScreen(HudManager) }
+        button(tree, "edit_hud", "Edit HUD", "Move and resize your HUD elements.", Category.HUD.name) { mc.setScreen(HudManager) }
         button(tree, "click_gui", "Click GUI", "Open the secondary panel menu (Right Shift).") { mc.setScreen(ClickGUI) }
         (LegacyClickGUIModule.settings["Keybind"] as? KeybindSetting)?.let { setting ->
             tree.put(adapt("open_oneconfig", setting, "Open Floyd Addons")!!.apply {
-                addMetadata("category", "Render")
+                addMetadata("category", Category.THEME.name)
                 addMetadata("subcategory", "Menus")
             })
         }
@@ -213,7 +217,7 @@ object FloydOneConfig {
             module.settings.values.forEach { setting ->
                 if (inlineCycler && (setting === previous || setting === next)) return@forEach
                 val prop = adapt("${prefix}_${slug(setting.name)}", setting) ?: return@forEach
-                if (module === gg.floyd.features.impl.pvp.FloydPlayerEsp && setting.name == "Color") {
+                if (module === gg.floyd.features.impl.render.FloydPlayerEsp && setting.name == "Color") {
                     prop.addMetadata("visualizer", FloydEspColorVisualizer())
                 }
                 if (module === gg.floyd.features.impl.render.FloydMobEsp && setting.name == "Default ESP Color") {
@@ -236,17 +240,17 @@ object FloydOneConfig {
         }
         // Keep this adapter private to Floyd's screen. Do not register a OneConfig mod/config.
         configTree = tree
-        themeTree = Tree("$ID.theme-editor", "Theme", null, null).also { editor ->
+        themeTree = Tree("$ID.theme-editor", "Theme Editor", null, null).also { editor ->
             FloydUiTheme.settings.values.filter { it.name != "Keybind" && it.name != "Preset" }.forEach { setting ->
                 val prop = adapt("ui_theme_${slug(setting.name)}", setting) ?: return@forEach
-                prop.addMetadata("category", "Theme")
+                prop.addMetadata("category", "Theme Editor")
                 prop.addMetadata("subcategory", "Custom Colors")
                 prop.addDisplayCondition { if (setting.isVisible) Property.Display.SHOWN else Property.Display.HIDDEN }
                 editor.put(prop)
                 if (setting is ColorSetting) addColorAnimation(editor, "ui_theme", FloydUiTheme, setting)
             }
             editor.map.values.forEach { node ->
-                node.addMetadata("category", "Theme")
+                node.addMetadata("category", "Theme Editor")
                 node.addMetadata("subcategory", "Custom Colors")
             }
         }
@@ -386,7 +390,7 @@ object FloydOneConfig {
         }
 
     private fun button(tree: Tree, id: String, title: String, description: String,
-        category: String = "Render", subcategory: String = "Menus", action: () -> Unit) {
+        category: String = Category.THEME.name, subcategory: String = "Menus", action: () -> Unit) {
         tree.put(actionProperty(id, title, description, action).apply {
             addMetadata("category", category)
             addMetadata("subcategory", subcategory)
