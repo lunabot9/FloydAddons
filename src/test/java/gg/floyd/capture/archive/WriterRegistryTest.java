@@ -55,7 +55,7 @@ class WriterRegistryTest {
         public void closed(WriterThread writer, String reason) {}
 
         @Override
-        public void failed(WriterThread writer, Exception failure) {}
+        public void failed(WriterThread writer, Throwable failure) {}
     }
 
     private static WriterThread writer(ByteArrayOutputStream sink, DropOldestRing<Queued> ring) {

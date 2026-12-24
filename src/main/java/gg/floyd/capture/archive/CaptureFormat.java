@@ -12,7 +12,7 @@ public final class CaptureFormat {
     /**
      * The registry baseline of schema 1: the allow-list and enum tables describe Minecraft 26.2, and schema-1 readers
      * require this exact value. Every supported game version writes the same wire format; block states are
-     * self-described by STATE_DEF frames, so the running game version never changes how an archive decodes.
+     * self-described by STATE_DEF frames. The actual running game version is part of recorderVersion in the header.
      */
     public static final String MINECRAFT_VERSION = "26.2";
     public static final byte[] MAGIC = {'S', 'K', 'Y', 'C', 'A', 'P', 0, 1};

@@ -17,6 +17,7 @@ import gg.floyd.features.ModuleManager
 import gg.floyd.utils.FloydPlatform
 import gg.floyd.utils.modComponent
 import net.minecraft.ChatFormatting
+import net.minecraft.SharedConstants
 import net.minecraft.client.gui.*
 import net.minecraft.network.chat.ClickEvent
 import net.minecraft.network.chat.Component
@@ -64,7 +65,8 @@ internal fun captureInvitation(): Component = Component.literal(
 ).append(Component.literal("click here to enable local capture").withStyle {
     it.withColor(ChatFormatting.AQUA).withUnderlined(true)
         .withClickEvent(ClickEvent.RunCommand(ENABLE_CAPTURE_COMMAND))
-}).append(". Recordings stay on your computer. Nothing is uploaded; sharing a file is up to you.")
+}).append(". Records movement, camera, inputs, held item and nearby blocks; never chat or player names. " +
+    "Stays on your PC. Nothing is uploaded.")
 
 internal fun markCaptureInvitationSeen(config: Path): Boolean = try {
     Files.createFile(config.resolve("capture-invitation-seen"))
@@ -85,7 +87,7 @@ internal class CaptureChat(private val say: (Component) -> Unit) : GameplayCaptu
         if (reason == USER_STOP) say(Component.literal("Saved capture (${formatSize(compressedBytes)}): ").append(fileLink(file)))
     }
 
-    override fun failed(file: Path, failure: Exception) {
+    override fun failed(file: Path, failure: Throwable) {
         say(Component.literal("§eCapture stopped: the file could not be saved. Details are in the game log."))
     }
 }
@@ -507,7 +509,8 @@ object FloydGameplayCapture : Module(
             say("§7Gameplay Capture is still loading. Press ${keyName(toggleKey)} again in a moment.")
             return
         }
-        val file = GameplayCapture.start(mc, capturesDirectory(), Branding.VERSION, listener) ?: return
+        val recorderVersion = "${Branding.VERSION}+${SharedConstants.getCurrentVersion().id()}"
+        val file = GameplayCapture.start(mc, capturesDirectory(), recorderVersion, listener) ?: return
         say("Recording ${file.fileName}. Press ${keyName(toggleKey)} to stop, ${keyName(bookmarkKey)} to bookmark.")
     }
 

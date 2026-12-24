@@ -25,7 +25,7 @@ public record ArchiveFile(Path file, StateCatalog catalog, String header) implem
         OutputStream stream = Files.newOutputStream(partial(), StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         try {
             return new ArchiveWriter(stream, catalog, header);
-        } catch (IOException | RuntimeException failure) {
+        } catch (Throwable failure) {
             try {
                 stream.close();
             } catch (IOException closeFailure) {
@@ -43,7 +43,7 @@ public record ArchiveFile(Path file, StateCatalog catalog, String header) implem
     }
 
     @Override
-    public void discard(Exception failure) {
+    public void discard(Throwable failure) {
         try {
             Files.deleteIfExists(partial());
         } catch (IOException cleanupFailure) {

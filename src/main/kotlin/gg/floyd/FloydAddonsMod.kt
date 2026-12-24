@@ -77,6 +77,9 @@ object FloydAddonsMod : ClientModInitializer {
         ClientPlayConnectionEvents.JOIN.register { _, _, _ ->
             FloydGameplayCapture.offerOptIn()
         }
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
+            gg.floyd.capture.GameplayCapture.stop("client_close")
+        }
         ClientLifecycleEvents.CLIENT_STOPPING.register {
             onClientStopping()
         }

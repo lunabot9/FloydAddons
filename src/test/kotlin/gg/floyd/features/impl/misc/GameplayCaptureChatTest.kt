@@ -35,6 +35,7 @@ class GameplayCaptureChatTest {
         assertFalse(markCaptureInvitationSeen(game))
         val invitation = captureInvitation()
         assertTrue(invitation.string.contains("Nothing is uploaded"))
+        assertTrue(invitation.string.contains("held item and nearby blocks; never chat or player names"))
         val click = invitation.siblings.single { it.style.clickEvent != null }.style.clickEvent
         assertEquals(ClickEvent.RunCommand(ENABLE_CAPTURE_COMMAND), click)
     }
@@ -60,13 +61,13 @@ class GameplayCaptureChatTest {
         val file = CaptureFiles.directory(game).resolve(CaptureFiles.fileName(Instant.now(), UUID.randomUUID()))
         val shown = mutableListOf<Component>()
         val chat = CaptureChat { shown += it }
-        val failure = CompletableFuture<Exception>()
+        val failure = CompletableFuture<Throwable>()
         // The same hand-off GameplayCapture makes from its writer thread.
         val writer = WriterThread(DropOldestRing(64), ArchiveFile(file, StateCatalog { error("no states") }, "{}"),
             System.nanoTime(), object : WriterThread.Listener {
                 override fun closed(writer: WriterThread, reason: String) {}
 
-                override fun failed(writer: WriterThread, error: Exception) {
+                override fun failed(writer: WriterThread, error: Throwable) {
                     chat.failed(file, error)
                     failure.complete(error)
                 }

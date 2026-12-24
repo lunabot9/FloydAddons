@@ -23,7 +23,7 @@ import org.junit.jupiter.api.io.TempDir;
 class WriterThreadTest {
     @TempDir Path directory;
 
-    private record Outcome(CompletableFuture<String> closed, CompletableFuture<Exception> failed) implements WriterThread.Listener {
+    private record Outcome(CompletableFuture<String> closed, CompletableFuture<Throwable> failed) implements WriterThread.Listener {
         Outcome() {
             this(new CompletableFuture<>(), new CompletableFuture<>());
         }
@@ -34,7 +34,7 @@ class WriterThreadTest {
         }
 
         @Override
-        public void failed(WriterThread writer, Exception failure) {
+        public void failed(WriterThread writer, Throwable failure) {
             failed.complete(failure);
         }
     }
@@ -183,6 +183,17 @@ class WriterThreadTest {
         assertEquals("read-only folder", outcome.failed().get(5, TimeUnit.SECONDS).getMessage());
         assertTrue(writer.await(5_000));
         assertEquals(0, writer.compressedBytes());
+    }
+
+    @Test
+    void anErrorOpeningTheArchiveEndsTheSessionThroughTheListener() throws Exception {
+        Outcome outcome = new Outcome();
+        OutOfMemoryError exhausted = new OutOfMemoryError("fixture");
+        WriterThread writer = new WriterThread(new DropOldestRing<>(64), () -> { throw exhausted; },
+            System.nanoTime(), outcome);
+        writer.start();
+        assertEquals(exhausted, outcome.failed().get(5, TimeUnit.SECONDS));
+        assertTrue(writer.await(5_000));
     }
 
     private static int readBookmarkIndex(ArchiveReader.Frame event) throws IOException {

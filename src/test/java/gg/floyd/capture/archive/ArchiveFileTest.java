@@ -22,7 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 class ArchiveFileTest {
     @TempDir Path game;
 
-    private record Outcome(CompletableFuture<String> closed, CompletableFuture<Exception> failed) implements WriterThread.Listener {
+    private record Outcome(CompletableFuture<String> closed, CompletableFuture<Throwable> failed) implements WriterThread.Listener {
         Outcome() {
             this(new CompletableFuture<>(), new CompletableFuture<>());
         }
@@ -33,7 +33,7 @@ class ArchiveFileTest {
         }
 
         @Override
-        public void failed(WriterThread writer, Exception failure) {
+        public void failed(WriterThread writer, Throwable failure) {
             failed.complete(failure);
         }
     }
@@ -68,7 +68,7 @@ class ArchiveFileTest {
         }
 
         @Override
-        public void discard(Exception failure) {
+        public void discard(Throwable failure) {
             file.discard(failure);
         }
     }
@@ -132,6 +132,24 @@ class ArchiveFileTest {
         assertFalse(outcome.closed().isDone());
         assertFalse(Files.exists(archive.partial()));
         assertFalse(Files.isRegularFile(file));
+        assertEquals(List.of(), CaptureFiles.list(folder));
+    }
+
+    @Test
+    void aWriterErrorStillReportsFailureAndRemovesThePartialFile() throws Exception {
+        Path folder = CaptureFiles.directory(game);
+        ArchiveFile archive = new ArchiveFile(capture(folder), new FakeStates(), TestArchives.HEADER);
+        OutOfMemoryError exhausted = new OutOfMemoryError("fixture");
+        DropOldestRing<Queued> ring = new DropOldestRing<>(64);
+        ring.offer(Queued.untagged(new Rec.SectionSnapshot(0, 0, 0, 0, () -> { throw exhausted; })));
+        Outcome outcome = new Outcome();
+        WriterThread writer = new WriterThread(ring, archive, System.nanoTime(), outcome);
+        writer.start();
+        writer.requestStop("user_toggle");
+
+        assertTrue(writer.await(5_000));
+        assertEquals(exhausted, outcome.failed().get(1, TimeUnit.SECONDS));
+        assertFalse(Files.exists(archive.partial()));
         assertEquals(List.of(), CaptureFiles.list(folder));
     }
 

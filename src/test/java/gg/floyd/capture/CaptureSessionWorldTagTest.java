@@ -44,7 +44,7 @@ class CaptureSessionWorldTagTest {
             new WriterThread.Listener() {
                 public void closed(WriterThread w, String reason) {}
 
-                public void failed(WriterThread w, Exception failure) {}
+                public void failed(WriterThread w, Throwable failure) {}
             });
         writer.start();
         writer.requestStop("user_toggle");

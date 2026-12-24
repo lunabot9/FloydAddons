@@ -24,14 +24,14 @@ public final class WriterThread {
         default void publish() throws IOException {}
 
         /** Runs when writing failed after {@link #open}: removes the unfinished archive, adding cleanup errors to {@code failure}. */
-        default void discard(Exception failure) {}
+        default void discard(Throwable failure) {}
     }
 
     /** Called on the writer thread exactly once. */
     public interface Listener {
         void closed(WriterThread writer, String reason);
 
-        void failed(WriterThread writer, Exception failure);
+        void failed(WriterThread writer, Throwable failure);
     }
 
     private final DropOldestRing<Queued> ring;
@@ -126,7 +126,7 @@ public final class WriterThread {
         ArchiveWriter open;
         try {
             open = opener.open();
-        } catch (IOException | RuntimeException failure) {
+        } catch (Throwable failure) {
             done = true;
             listener.failed(this, failure);
             return;
@@ -159,11 +159,14 @@ public final class WriterThread {
                 }
                 if (batch < BATCH) LockSupport.parkNanos(this, IDLE_PARK_NANOS);
             }
-        } catch (IOException | RuntimeException failure) {
-            open.abort();
-            opener.discard(failure);
-            done = true;
-            listener.failed(this, failure);
+        } catch (Throwable failure) {
+            try {
+                open.abort();
+                opener.discard(failure);
+            } finally {
+                done = true;
+                listener.failed(this, failure);
+            }
         }
     }
 

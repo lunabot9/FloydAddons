@@ -47,7 +47,7 @@ public final class GameplayCapture {
         /** The archive is complete. {@code reason} is the schema close reason. */
         void saved(Path file, long compressedBytes, String reason);
 
-        void failed(Path file, Exception failure);
+        void failed(Path file, Throwable failure);
     }
 
     /**
@@ -269,11 +269,11 @@ public final class GameplayCapture {
         }
 
         @Override
-        public void failed(WriterThread writer, Exception failure) {
-            LOGGER.error("Gameplay capture could not write {}", owner.file(), failure);
+        public void failed(WriterThread writer, Throwable failure) {
             Minecraft.getInstance().execute(() -> {
                 if (session == owner) session = null;
             });
+            LOGGER.error("Gameplay capture could not write {}", owner.file(), failure);
             listener.failed(owner.file(), failure);
         }
     }

@@ -46,7 +46,7 @@ class CaptureExportTest {
         Path folder = CaptureFiles.directory(game);
         long start = System.nanoTime();
         Path file = folder.resolve(CaptureFiles.fileName(Instant.parse("2026-12-10T12:00:00.000Z"), UUID.randomUUID()));
-        String header = SessionHeader.json("5.8", UUID.randomUUID(), Instant.now(), start, "Linux", "amd64", SETTINGS,
+        String header = SessionHeader.json("6.1+26.2", UUID.randomUUID(), Instant.now(), start, "Linux", "amd64", SETTINGS,
             WorldTracker.RADIUS, GameplayCapture.RING_CAPACITY);
         StateCatalog noStates = id -> {
             throw new AssertionError("no block state is described in this recording");
@@ -58,7 +58,7 @@ class CaptureExportTest {
                 closed.complete(reason);
             }
 
-            public void failed(WriterThread w, Exception failure) {
+            public void failed(WriterThread w, Throwable failure) {
                 closed.completeExceptionally(failure);
             }
         });
