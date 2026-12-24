@@ -13,6 +13,7 @@ import gg.floyd.clickgui.settings.impl.BooleanSetting
 import gg.floyd.clickgui.settings.impl.KeybindSetting
 import gg.floyd.features.Category
 import gg.floyd.features.Module
+import gg.floyd.features.ModuleManager
 import gg.floyd.utils.FloydPlatform
 import gg.floyd.utils.modComponent
 import net.minecraft.ChatFormatting
@@ -33,6 +34,7 @@ import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.lang.ProcessBuilder.Redirect.DISCARD
 import java.nio.file.Files
+import java.nio.file.FileAlreadyExistsException
 import java.nio.file.LinkOption
 import java.nio.file.Path
 import java.util.Locale
@@ -54,6 +56,25 @@ private val logger = LogUtils.getLogger()
  * close can neither drop nor wait for it.
  */
 internal const val OPEN_FOLDER_COMMAND = "/floyd capture open"
+
+internal const val ENABLE_CAPTURE_COMMAND = "/floyd capture enable"
+
+internal fun captureInvitation(): Component = Component.literal(
+    "We are working on a new project called Sky Agent. If you're open to recording gameplay to help build it, "
+).append(Component.literal("click here to enable local capture").withStyle {
+    it.withColor(ChatFormatting.AQUA).withUnderlined(true)
+        .withClickEvent(ClickEvent.RunCommand(ENABLE_CAPTURE_COMMAND))
+}).append(". Recordings stay on your computer. Nothing is uploaded; sharing a file is up to you.")
+
+internal fun markCaptureInvitationSeen(config: Path): Boolean = try {
+    Files.createFile(config.resolve("capture-invitation-seen"))
+    true
+} catch (_: FileAlreadyExistsException) {
+    false
+} catch (failure: IOException) {
+    logger.warn("Could not save the Gameplay Capture invitation state", failure)
+    false
+}
 
 /**
  * Chat for finished recordings. File errors name absolute paths under the account's home folder, so chat shows only
@@ -428,6 +449,7 @@ object FloydGameplayCapture : Module(
     private var shownSecond = -1L
     private var shownStep = -1L
     private var badgeLabel = ""
+    private var checkedInvitation = false
 
     init {
         HudSizeRegistry.register("Capture Badge") { badgeSize(badgeLabel.ifEmpty { badgeText(0L, 0L) }) }
@@ -455,6 +477,28 @@ object FloydGameplayCapture : Module(
 
     fun capturesDirectory(): Path = CaptureFiles.directory(mc.gameDirectory.toPath())
 
+
+    internal fun offerOptIn() {
+        if (checkedInvitation) return
+        checkedInvitation = true
+        if (!enabled && markCaptureInvitationSeen(FloydAddonsMod.configFile.toPath())) say(captureInvitation())
+    }
+
+    internal fun enableFromCommand() {
+        if (!enabled) {
+            toggle(notify = false)
+            ModuleManager.saveConfigurations()
+        }
+        say("Local Gameplay Capture is enabled. Press ${keyName(toggleKey)} to start or stop a recording. " +
+            "Files are saved in $CAPTURES_LABEL in your Minecraft instance. Nothing is uploaded.")
+    }
+
+    internal fun state() = mapOf(
+        "enabled" to enabled,
+        "recording" to GameplayCapture.recording(),
+        "file" to GameplayCapture.activeFile()?.fileName?.toString(),
+        "compressedBytes" to GameplayCapture.compressedBytes(),
+    )
     fun toggleRecording() {
         if (GameplayCapture.stop(USER_STOP)) return
         if (!GameplayCapture.ready()) {

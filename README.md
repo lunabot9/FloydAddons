@@ -24,7 +24,7 @@ Declared once in `Category.kt`; `ModuleCatalog.kt` assigns every module to its c
 order the settings screen, `/fa` sidebar and legacy GUI list them in. The secondary panel Click GUI
 keeps the category order but sorts each panel's modules by name width.
 
-- **Render** — X-Ray, Mob / Sparkling Critter / Floor Drop / Player ESP, Block Search, Custom Sky, Time Changer, Dark Mode, Animations, Crosshair Changer, 3rd Person Crosshair, Custom Hub Map, SkyBlock Pack Disabler
+- **Render** — X-Ray, Mob / Sparkling Critter / Floor Drop / Player ESP, Sven Solver, Block Search, Custom Sky, Time Changer, Dark Mode, Animations, Crosshair Changer, 3rd Person Crosshair, Custom Hub Map, SkyBlock Pack Disabler
 - **HUD** — HUD, Inventory HUD, Custom Scoreboard, Day Tracker, Music Overlay, Notifier, Fell Notification, Mining Ability Ready, Sack Tracker, Gemstone Tracker, SkyBlock LVL 7 Guide
 - **Theme** — UI Theme, Panel Style, Font, Click GUI, Custom Main Menu
 - **Hiders** — the visual hiders (including Hide Others Slayer Bosses), then the privacy group: Server ID Hider, Profile ID Hider, Nick Hider, Spoof Client Brand, Mod Hider, Hide Watchdog Messages
@@ -40,7 +40,7 @@ Renaming one needs an alias in `ModuleConfig` (`Neck Hider` loads into `Nick Hid
 
 ## Gameplay Capture
 
-Enable **Gameplay Capture** in the `Misc` category, then press **F9** to start or stop a recording and **F10**
+A one-time chat invitation offers to enable **Gameplay Capture**, or you can turn it on in **Misc**. Press **F9** to start or stop a recording and **F10**
 to drop a bookmark (both rebindable). A movable `REC` badge shows the elapsed time and file size. Finished
 captures are saved as `.skycap.gz` files in `<game directory>/floydaddons/captures/`; the chat confirmation links
 the folder, and the module's **Open Captures Folder** button opens it. `/floyd capture` shows the status, with

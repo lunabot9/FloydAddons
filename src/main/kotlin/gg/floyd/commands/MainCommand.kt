@@ -36,6 +36,7 @@ val mainCommand = Commodore("floydaddons", "floyd", "fa") {
     }
 
     literal("capture") {
+        literal("enable").runs { FloydGameplayCapture.enableFromCommand() }
         literal("toggle").runs { FloydGameplayCapture.toggleFromCommand() }
         literal("bookmark").runs { FloydGameplayCapture.bookmarkFromCommand() }
         literal("list").runs { FloydGameplayCapture.listCaptures() }

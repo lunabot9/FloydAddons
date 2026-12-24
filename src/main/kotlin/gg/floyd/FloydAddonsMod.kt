@@ -6,6 +6,7 @@ import gg.floyd.events.core.EventBus
 import gg.floyd.features.ModuleManager
 import gg.floyd.features.impl.misc.FloydDiscordPresence
 import gg.floyd.features.impl.misc.FloydLocalControl
+import gg.floyd.features.impl.misc.FloydGameplayCapture
 import gg.floyd.utils.IrisCompatability
 import gg.floyd.utils.font.MsdfPipelines
 import gg.floyd.utils.handlers.TickTasks
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 import net.fabricmc.api.ClientModInitializer
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.Minecraft
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
@@ -72,6 +74,9 @@ object FloydAddonsMod : ClientModInitializer {
             ModuleManager
         ).forEach { EventBus.subscribe(it) }
 
+        ClientPlayConnectionEvents.JOIN.register { _, _, _ ->
+            FloydGameplayCapture.offerOptIn()
+        }
         ClientLifecycleEvents.CLIENT_STOPPING.register {
             onClientStopping()
         }

@@ -6,6 +6,7 @@
       "modules": [
         {"name": "X-Ray", "visibleInGui": true},
         {"name": "Mob ESP", "visibleInGui": true},
+        {"name": "Sven Solver", "visibleInGui": true},
         {"name": "Sparkling Critter ESP", "visibleInGui": true},
         {"name": "Floor Drop ESP", "visibleInGui": true},
         {"name": "Player ESP", "visibleInGui": true},

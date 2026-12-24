@@ -1,9 +1,11 @@
 package gg.floyd.config
 
 import com.google.gson.Gson
+import com.google.gson.JsonElement
+import com.google.gson.JsonNull
 import com.google.gson.JsonParser
-import gg.floyd.Branding
 import gg.floyd.clickgui.settings.Saving
+import gg.floyd.clickgui.settings.Setting
 import gg.floyd.features.Module
 import gg.floyd.features.ModuleCatalog
 import gg.floyd.features.impl.cosmetic.FloydSkin
@@ -31,48 +33,44 @@ class ModuleCategoryConfigCompatTest {
     @TempDir
     lateinit var tempDir: Path
 
-    /** Every module name the previous release saved, exactly as it was written. */
-    private val previousReleaseModuleNames = listOf(
-        "Click GUI", Branding.LEGACY_GUI_NAME, "Sack Supercraft", "Sack Tracker", "Companion", "Font", "Panel Style",
-        "UI Theme", "Custom Sky", "Notifier", "X-Ray", "Animations", "HUD", "Inventory HUD", "Day Tracker",
-        "Custom Scoreboard", "Music Overlay", "SkyBlock LVL 7 Guide", "Time Changer", "Dark Mode", "Custom Hub Map",
-        "Mob ESP", "Sparkling Critter ESP", "Fell Notification", "Mining Ability Ready", "Floor Drop ESP",
-        "Block Search", "SkyBlock Pack Disabler", "Crosshair Changer", "China Hat", "No Hurt Camera",
-        "Remove Fire Overlay", "Disable Hunger Bar", "Hide Potion Effects", "3rd Person Crosshair", "Hide Entity Fire",
-        "Disable Arrows", "Remove Falling Blocks", "No Explosion Particles", "Remove Tab Ping", "Server ID Hider",
-        "Profile ID Hider", "Hide Watchdog Messages", "Mod Hider", "No Armor", "Neck Hider", "Player Size", "Freecam",
-        "Freelook", "F5 Customizer", "Custom Skin", "Custom Cape", "Cone Hat", "Player Model", "Shared Cosmetics",
-        "Loadout Swapper", "Auto Totem", "Auto Experiments", "Player ESP", "Auto Clicker", "Discord Presence",
-        "Local Control", "Calculator", "Item Search", "Spoof Client Brand", "Custom Main Menu", "Taskbar Icon",
-        "Update Checker", "Window", "Focus Loss Prevention", "Gemstone Tracker", "Hide Others Slayer Bosses",
-    )
-
-    /** Modules that did not exist in the previous release, so no saved config can mention them. */
-    private val addedSincePreviousRelease = listOf("Gameplay Capture")
+    private class SavedValue(name: String) : Setting<JsonElement>(name), Saving {
+        override val default: JsonElement = JsonNull.INSTANCE
+        override var value = default
+        override fun read(element: JsonElement, gson: Gson) { value = element }
+        override fun write(gson: Gson) = value
+    }
 
     @Test
-    fun `every module saved by the previous release still resolves to exactly one current module`() {
-        val standIns = ModuleCatalog.modules.associate { module ->
-            module.name.lowercase() to object : Module(name = module.name, category = module.category, description = "stand-in") {}
-        }
-        val entries = previousReleaseModuleNames.joinToString(",", "[", "]") { """{"name":"$it","enabled":true,"settings":{}}""" }
-        val file = tempDir.resolve("previous-release.json")
-        Files.writeString(file, entries)
-
+    fun `every module and saved setting from a real 6 dot 0 config survives the new layout`() {
+        // Written by a stock 6.0 client through its own config writer.
+        val original = javaClass.getResource("/config/floyd-6.0.json")!!.readText()
+        val file = tempDir.resolve("floydaddons-config.json")
+        Files.writeString(file, original)
         val config = ModuleConfig(file.toFile())
-        config.modules.putAll(standIns)
+        for (module in ModuleCatalog.modules) {
+            val standIn = object : Module(name = module.name, category = module.category, description = "") {}
+            for ((name, setting) in module.settings) {
+                if (setting is Saving) standIn.registerSetting(SavedValue(name))
+            }
+            if (module.key != null) standIn.registerSetting(SavedValue("Keybind"))
+            config.modules[module.name.lowercase()] = standIn
+        }
         config.load()
-
-        val missing = standIns.filter { (key, stand) ->
-            !stand.enabled && addedSincePreviousRelease.none { it.lowercase() == key }
-        }.keys
-        assertTrue(missing.isEmpty(), "Saved modules that no longer load anywhere: $missing")
-        assertEquals(
-            previousReleaseModuleNames.size + addedSincePreviousRelease.size,
-            ModuleCatalog.modules.size,
-            "A module was added or dropped",
-        )
-        assertTrue(ModuleCatalog.modules.map { it.name }.containsAll(addedSincePreviousRelease))
+        assertTrue(config.save())
+        val updated = JsonParser.parseString(Files.readString(file)).asJsonArray.associate {
+            val entry = it.asJsonObject
+            entry["name"].asString to entry
+        }
+        for (entry in JsonParser.parseString(original).asJsonArray.map { it.asJsonObject }) {
+            val previousName = entry["name"].asString
+            val name = if (previousName == "Neck Hider") "Nick Hider" else previousName
+            val migrated = updated.getValue(name)
+            assertEquals(entry["enabled"], migrated["enabled"], "$name enabled")
+            for ((key, value) in entry.getAsJsonObject("settings").entrySet()) {
+                assertEquals(value, migrated.getAsJsonObject("settings").get(key), "$name: $key")
+            }
+        }
+        assertFalse(updated.getValue("Gameplay Capture")["enabled"].asBoolean)
     }
 
     @Test

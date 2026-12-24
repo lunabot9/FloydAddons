@@ -72,6 +72,7 @@ import gg.floyd.features.impl.render.FloydTimeChanger
 import gg.floyd.features.impl.render.FloydUiTheme
 import gg.floyd.features.impl.render.FloydXray
 import gg.floyd.features.impl.render.LegacyClickGUIModule
+import gg.floyd.features.impl.render.SvenSolver
 import gg.floyd.supercraft.SackSupercraft
 
 /**
@@ -84,7 +85,7 @@ import gg.floyd.supercraft.SackSupercraft
 object ModuleCatalog {
     val modules: List<Module> = listOf(
         // Render: in-world visuals. Every ESP sits together; Pack Disabler/Hub Map are world assets.
-        FloydXray, FloydMobEsp, FloydSparklingCritterEsp, FloydFloorDropEsp, FloydPlayerEsp, FloydBlockSearch,
+        FloydXray, FloydMobEsp, SvenSolver, FloydSparklingCritterEsp, FloydFloorDropEsp, FloydPlayerEsp, FloydBlockSearch,
         FloydCustomSky, FloydTimeChanger, FloydDarkMode, FloydAnimations,
         FloydCrosshairChanger, FloydThirdPersonCrosshair, FloydHubMap, FloydSkyBlockPackDisabler,
 

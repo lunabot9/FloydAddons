@@ -29,6 +29,16 @@ class GameplayCaptureChatTest {
     @TempDir
     lateinit var game: Path
 
+    @Test
+    fun `invitation persists once and its link explicitly enables local capture`() {
+        assertTrue(markCaptureInvitationSeen(game))
+        assertFalse(markCaptureInvitationSeen(game))
+        val invitation = captureInvitation()
+        assertTrue(invitation.string.contains("Nothing is uploaded"))
+        val click = invitation.siblings.single { it.style.clickEvent != null }.style.clickEvent
+        assertEquals(ClickEvent.RunCommand(ENABLE_CAPTURE_COMMAND), click)
+    }
+
     /** [chat] is everything shown, including click and hover events; [failure] is the error the game hit. */
     private fun assertNoPath(chat: List<String>, failure: Throwable) {
         val home = game.toAbsolutePath().toString()

@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 class ModuleCategoryLayoutTest {
     private val expectedLayout: Map<String, List<String>> = linkedMapOf(
         "Render" to listOf(
-            "X-Ray", "Mob ESP", "Sparkling Critter ESP", "Floor Drop ESP", "Player ESP", "Block Search",
+            "X-Ray", "Mob ESP", "Sven Solver", "Sparkling Critter ESP", "Floor Drop ESP", "Player ESP", "Block Search",
             "Custom Sky", "Time Changer", "Dark Mode", "Animations",
             "Crosshair Changer", "3rd Person Crosshair", "Custom Hub Map", "SkyBlock Pack Disabler",
         ),
