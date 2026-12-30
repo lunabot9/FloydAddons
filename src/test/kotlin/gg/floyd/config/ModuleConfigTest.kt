@@ -7,6 +7,7 @@ import gg.floyd.clickgui.settings.impl.SelectorSetting
 import gg.floyd.features.Category
 import gg.floyd.features.Module
 import gg.floyd.utils.Color
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
 import kotlin.test.Test
@@ -40,9 +41,51 @@ class ModuleConfigTest {
         val config = ModuleConfig(configPath.toFile())
         config.modules["broken"] = module
         config.load()
-        config.save()
+        assertFalse(config.save())
         assertEquals(original, java.nio.file.Files.readString(configPath))
     }
+    private class ImageModule : Module(name = "Custom Cape", category = Category.COSMETIC, description = "Image test.") {
+        var image by gg.floyd.clickgui.settings.impl.StringSetting("Image", "", 96, desc = "Image.")
+    }
+
+    @Test
+    fun `a saved image name that no file matches and an empty one both survive a reload from disk`() {
+        for (saved in listOf("not-available.png", "")) {
+            val configPath = tempDir.resolve("image-${saved.length}.json")
+            val first = ImageModule()
+            first.image = "b.png"
+            ModuleConfig(configPath.toFile()).also { it.modules["custom cape"] = first }.save()
+            first.image = saved
+            ModuleConfig(configPath.toFile()).also { it.modules["custom cape"] = first }.save()
+
+            val reloaded = ImageModule()
+            ModuleConfig(configPath.toFile()).also { it.modules["custom cape"] = reloaded }.load()
+
+            assertEquals(saved, reloaded.image)
+        }
+    }
+
+    @Test
+    fun `a save to a read-only config file reports the failure and leaves the file as it was`() {
+        val configPath = tempDir.resolve("read-only.json")
+        val module = ImageModule()
+        module.image = "picked.png"
+        val config = ModuleConfig(configPath.toFile()).also { it.modules["custom cape"] = module }
+        assertTrue(config.save())
+        val saved = java.nio.file.Files.readString(configPath)
+        configPath.toFile().setWritable(false)
+        try {
+            // Permissions do not stop a superuser, whose write would succeed.
+            assumeFalse(java.nio.file.Files.isWritable(configPath))
+            module.image = "not-available.png"
+
+            assertFalse(config.save())
+            assertEquals(saved, java.nio.file.Files.readString(configPath))
+        } finally {
+            configPath.toFile().setWritable(true)
+        }
+    }
+
     @Test
     fun `legacy scoreboard larp text loads under scoreboard name`() {
         val module = object : Module(
@@ -55,25 +98,26 @@ class ModuleConfigTest {
     }
 
     @Test
-    fun `legacy Nick Hider config entries load into Floyd GUI Neck Hider module`() {
-        val module = LegacyNamedModule(name = "Neck Hider")
-        loadLegacyConfigEntry("Nick Hider", module)
+    fun `legacy Neck Hider config entries load into the Nick Hider module`() {
+        val module = LegacyNamedModule(name = "Nick Hider")
+        loadLegacyConfigEntry("Neck Hider", module)
 
-        // Neck Hider's inner "Enabled" was collapsed into the module toggle (the module IS the
+        // Nick Hider's inner "Enabled" was collapsed into the module toggle (the module IS the
         // nick-replacement switch now): the legacy "Enabled" folds into module.enabled via
         // migrateCollapsedEnabledToggles instead of landing on a separate setting.
         assertTrue(module.enabled)
         assertFalse(module.featureEnabled)
-        assertEquals("Neck Hider", module.name)
+        assertEquals("Nick Hider", module.name)
     }
 
     @Test
-    fun `legacy Neck Hider id toggles load into Floyd GUI Hiders module`() {
-        val neckHider = LegacyNeckHiderModule()
-        val hiders = LegacyHidersModule()
+    fun `legacy Neck Hider id toggles turn into the ID hider modules`() {
+        val nickHider = LegacyNickHiderModule()
+        val serverIdHider = IdHiderModule("Server ID Hider", toggled = false)
+        val profileIdHider = IdHiderModule("Profile ID Hider", toggled = true)
         loadLegacyConfigEntry(
             "Neck Hider",
-            listOf(neckHider, hiders),
+            listOf(nickHider, serverIdHider, profileIdHider),
             """
             {
               "Server ID Hider": true,
@@ -82,17 +126,18 @@ class ModuleConfigTest {
             """.trimIndent()
         )
 
-        assertTrue(hiders.serverIdHider)
-        assertEquals(false, hiders.profileIdHider)
+        assertTrue(serverIdHider.enabled)
+        assertFalse(profileIdHider.enabled)
     }
 
     @Test
-    fun `legacy Render id toggles load into Floyd GUI Hiders module`() {
+    fun `legacy Render id toggles turn into the ID hider modules`() {
         val general = LegacyGeneralModule()
-        val hiders = LegacyHidersModule()
+        val serverIdHider = IdHiderModule("Server ID Hider", toggled = false)
+        val profileIdHider = IdHiderModule("Profile ID Hider", toggled = true)
         loadLegacyConfigEntry(
             "Render",
-            listOf(general, hiders),
+            listOf(general, serverIdHider, profileIdHider),
             """
             {
               "Server ID Hider": true,
@@ -101,8 +146,36 @@ class ModuleConfigTest {
             """.trimIndent()
         )
 
-        assertTrue(hiders.serverIdHider)
-        assertEquals(false, hiders.profileIdHider)
+        assertTrue(serverIdHider.enabled)
+        assertFalse(profileIdHider.enabled)
+    }
+
+    @Test
+    fun `an ID hider module's own saved state wins over an old inner switch`() {
+        val configPath = tempDir.resolve("id-hider-saved.json")
+        java.nio.file.Files.writeString(
+            configPath,
+            """
+            [
+              {"name": "Server ID Hider", "enabled": false, "settings": {}},
+              {"name": "Neck Hider", "enabled": true, "settings": {"Server ID Hider": true, "Profile ID Hider": false}}
+            ]
+            """.trimIndent()
+        )
+        val serverIdHider = IdHiderModule("Server ID Hider", toggled = true)
+        val profileIdHider = IdHiderModule("Profile ID Hider", toggled = true)
+        val config = ModuleConfig(configPath.toFile())
+        for (module in listOf(LegacyNickHiderModule(), serverIdHider, profileIdHider)) config.modules[module.name.lowercase()] = module
+
+        config.load()
+        config.save()
+
+        assertFalse(serverIdHider.enabled)
+        assertFalse(profileIdHider.enabled)
+        val nickSettings = com.google.gson.JsonParser.parseString(jsonForModule(java.nio.file.Files.readString(configPath), "Nick Hider"))
+            .asJsonObject.getAsJsonObject("settings")
+        assertFalse(nickSettings.has("Server ID Hider"))
+        assertFalse(nickSettings.has("Profile ID Hider"))
     }
 
     @Test
@@ -276,10 +349,10 @@ class ModuleConfigTest {
 
     @Test
     fun `legacy player setting names load into Floyd GUI setting names`() {
-        val neckHider = LegacyNeckHiderModule()
+        val nickHider = LegacyNickHiderModule()
         loadLegacyConfigEntry(
             "Neck Hider",
-            neckHider,
+            nickHider,
             """
             {
               "Nickname": "Legacy Nick"
@@ -287,7 +360,7 @@ class ModuleConfigTest {
             """.trimIndent()
         )
 
-        assertEquals("Legacy Nick", neckHider.defaultNick)
+        assertEquals("Legacy Nick", nickHider.defaultNick)
 
         val playerSize = LegacyPlayerSizeModule()
         loadLegacyConfigEntry(
@@ -572,7 +645,7 @@ class ModuleConfigTest {
 
     private class LegacyNamedModule(name: String) : Module(
         name = name,
-        category = Category.PLAYER,
+        category = Category.HIDERS,
         description = "Test module for legacy config alias.",
         toggled = false
     ) {
@@ -673,9 +746,9 @@ class ModuleConfigTest {
         val color by ColorSetting("Color", Color(0xFFFFFFFF.toInt()), desc = "Test color.")
     }
 
-    private class LegacyNeckHiderModule : Module(
-        name = "Neck Hider",
-        category = Category.PLAYER,
+    private class LegacyNickHiderModule : Module(
+        name = "Nick Hider",
+        category = Category.HIDERS,
         description = "Test module for legacy hider setting aliases.",
         toggled = false
     ) {
@@ -690,14 +763,19 @@ class ModuleConfigTest {
     ) {
         val thirdPersonCrosshair by BooleanSetting("3rd Person Crosshair", false, desc = "Test crosshair.")
         val noExplosionParticles by BooleanSetting("No Explosion Particles", false, desc = "Test particles.")
-        val serverIdHider by BooleanSetting("Server ID Hider", false, desc = "Test server ID.")
-        val profileIdHider by BooleanSetting("Profile ID Hider", true, desc = "Test profile ID.")
         val target by SelectorSetting("Target", "Off", listOf("Off", "Self", "Others", "All"), desc = "Test target.")
     }
 
+    private class IdHiderModule(name: String, toggled: Boolean) : Module(
+        name = name,
+        category = Category.HIDERS,
+        description = "Test ID hider module.",
+        toggled = toggled
+    )
+
     private class LegacyPlayerSizeModule : Module(
         name = "Player Size",
-        category = Category.PLAYER,
+        category = Category.COSMETIC,
         description = "Test module for legacy player-size setting aliases.",
         toggled = false
     ) {

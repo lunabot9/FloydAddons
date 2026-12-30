@@ -34,7 +34,7 @@ import java.util.Optional
 
 object FloydSackTracker : Module(
     name = "Sack Tracker",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Shift-click items in a sack to toggle their counts on a movable HUD.",
     toggled = true,
 ) {

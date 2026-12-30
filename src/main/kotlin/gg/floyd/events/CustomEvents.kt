@@ -12,7 +12,8 @@ import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.Packet
 
-class InputEvent(val key: InputConstants.Key) : CancellableEvent() // better mixin is prob ideal no need for cancellable
+/** [repeat] is true for the keyboard's auto-repeat of a held key, see [gg.floyd.keybind.KeyRepeat]. */
+class InputEvent(val key: InputConstants.Key, val repeat: Boolean) : CancellableEvent() // better mixin is prob ideal no need for cancellable
 
 class ChatPacketEvent(val value: String, val component: Component) : Event // mixin instead of packet (still needs to run before vanilla processing for hideMessage()
 

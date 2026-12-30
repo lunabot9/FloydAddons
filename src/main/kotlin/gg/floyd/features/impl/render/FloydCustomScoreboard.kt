@@ -51,7 +51,7 @@ import kotlin.math.roundToInt
  */
 object FloydCustomScoreboard : Module(
     name = "Custom Scoreboard",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Replaces the vanilla scoreboard with Floyd's rounded, gradient-bordered HUD scoreboard.",
     toggled = false,
 ) {
@@ -483,7 +483,7 @@ object FloydCustomScoreboard : Module(
         styledText(text).segments
 
     private fun styledText(text: FormattedCharSequence, forcedColor: Int? = null, forcedColorAt: ((Int) -> Int)? = null): StyledScoreboardText {
-        // Apply Neck/Nick Hider + server/profile-id replacement to the scoreboard text up front. The
+        // Apply Nick Hider + server/profile-id replacement to the scoreboard text up front. The
         // draw path re-passes through FontMixin (Font.prepareText) where the replacement is idempotent,
         // but the LAYOUT widths are measured via MsdfFontMetrics/StringSplitter, which FontMixin does
         // not hook — so without this upfront pass the box would be sized for the unreplaced text.

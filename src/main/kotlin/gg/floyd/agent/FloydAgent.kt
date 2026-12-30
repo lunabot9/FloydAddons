@@ -23,7 +23,7 @@ import java.net.URI
 import java.util.concurrent.Executors
 import kotlin.math.*
 
-object FloydAgent : Module("Companion", category = Category.custom("Agent"),
+object FloydAgent : Module("Companion", category = Category.AGENT,
     description = "A personal AI companion with chat, voice, and a draggable pet.\nCredit: Kirk Client.") {
     private val providerSetting = SelectorSetting("Account Provider", "ChatGPT", listOf("ChatGPT", "Claude"), desc = "Sign in through the installed Codex CLI or Claude Code. No API key is needed; your provider's plan limits apply.").apply { hide() }
     val provider get() = providerSetting.value

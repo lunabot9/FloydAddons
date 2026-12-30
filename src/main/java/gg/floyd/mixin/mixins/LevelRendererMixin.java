@@ -31,8 +31,8 @@ public class LevelRendererMixin {
     //?}
     private net.minecraft.resources.Identifier floydaddons$cleanPlayerOutline(net.minecraft.resources.Identifier id) {
         if (id.equals(net.minecraft.resources.Identifier.withDefaultNamespace("entity_outline"))
-            && (gg.floyd.features.impl.pvp.FloydPlayerEsp.usesOutline() || gg.floyd.features.impl.render.FloydMobEsp.usesOutline())) {
-            return net.minecraft.resources.Identifier.fromNamespaceAndPath("floydaddons", gg.floyd.features.impl.pvp.FloydPlayerEsp.outlineEffect());
+            && (gg.floyd.features.impl.render.FloydPlayerEsp.usesOutline() || gg.floyd.features.impl.render.FloydMobEsp.usesOutline())) {
+            return net.minecraft.resources.Identifier.fromNamespaceAndPath("floydaddons", gg.floyd.features.impl.render.FloydPlayerEsp.outlineEffect());
         }
         return id;
     }

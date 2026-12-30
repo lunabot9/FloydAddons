@@ -16,9 +16,15 @@ fun modMessage(message: Any?, prefix: String = DEFAULT_PREFIX, chatStyle: Style?
 }
 
 fun modMessage(message: Component, prefix: String = DEFAULT_PREFIX, chatStyle: Style? = null) {
+    val text = modComponent(message, prefix, chatStyle)
+    mc.execute { mc.gui.chat.addClientSystemMessage(text) }
+}
+
+/** The line [modMessage] shows for [message], for callers that decide themselves when it is inserted. */
+fun modComponent(message: Component, prefix: String = DEFAULT_PREFIX, chatStyle: Style? = null): MutableComponent {
     val text = prefixComponent(prefix).append(message)
     chatStyle?.let { text.setStyle(chatStyle) }
-    mc.execute { mc.gui.chat.addClientSystemMessage(text) }
+    return text
 }
 
 /**

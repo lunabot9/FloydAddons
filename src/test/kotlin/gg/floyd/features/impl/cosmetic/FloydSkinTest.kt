@@ -1,6 +1,5 @@
 package gg.floyd.features.impl.cosmetic
 
-import gg.floyd.features.impl.player.FloydPlayerSizeControls
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse

@@ -3,6 +3,7 @@ package gg.floyd.mixin.mixins;
 import com.mojang.blaze3d.platform.InputConstants;
 import gg.floyd.events.InputEvent;
 import gg.floyd.features.impl.render.FloydRender;
+import gg.floyd.keybind.KeyRepeat;
 import gg.floyd.keybind.KeybindSync;
 import gg.floyd.mixin.accessors.KeyMappingAccessor;
 import net.minecraft.client.Minecraft;
@@ -24,7 +25,7 @@ public class KeyBindingMixin {
                 FloydRender.clearBorderlessWindowed(true);
             }
         }
-        if (new InputEvent(key).postAndCatch()) ci.cancel();
+        if (new InputEvent(key, KeyRepeat.getActive()).postAndCatch()) ci.cancel();
     }
 
     /**

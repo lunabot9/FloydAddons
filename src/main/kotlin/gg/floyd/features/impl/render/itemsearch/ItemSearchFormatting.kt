@@ -12,7 +12,7 @@ internal object ItemSearchFormatting {
         val tooltip get()=listOfNotNull(percentage,fraction?.let { "($it)" },conditions.takeIf { it.isNotBlank() }).joinToString(" ")
     }
     fun dropChance(raw:String):DropChance {
-        val clean=raw.replace(Regex("[Ã‚Â§\uFFFD][0-9A-FK-ORa-fk-or]"),"").trim()
+        val clean=raw.replace(Regex("[§\uFFFD][0-9A-FK-ORa-fk-or]"),"").trim()
         val match=Regex("^([0-9]+(?:\\.[0-9]+)?)%(.*)$").matchEntire(clean) ?: return DropChance(clean,null,"")
         val percent=match.groupValues[1].toBigDecimal()
         if(percent<BigDecimal.ZERO || percent>BigDecimal.valueOf(100))return DropChance(clean,null,"")

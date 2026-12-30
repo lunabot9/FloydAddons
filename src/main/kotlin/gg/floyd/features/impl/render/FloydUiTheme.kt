@@ -15,7 +15,7 @@ import gg.floyd.utils.Color
 @AlwaysActive
 object FloydUiTheme : Module(
     name = "UI Theme",
-    category = Category.RENDER,
+    category = Category.THEME,
     description = "Choose a Floyd UI palette or customize each color. Only affects the Floyd Addons menu.",
     toggled = true,
 ) {

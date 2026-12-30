@@ -1,0 +1,106 @@
+package gg.floyd.features.impl.cosmetic
+
+import gg.floyd.clickgui.ClickGUI
+import gg.floyd.clickgui.settings.Setting.Companion.withDependency
+import gg.floyd.clickgui.settings.impl.BooleanSetting
+import gg.floyd.clickgui.settings.impl.NumberSetting
+import gg.floyd.clickgui.settings.impl.SelectorSetting
+import gg.floyd.events.RenderEvent
+import gg.floyd.events.core.on
+import gg.floyd.features.Category
+import gg.floyd.features.Module
+import gg.floyd.features.impl.render.FloydXray
+import gg.floyd.utils.Color
+import gg.floyd.utils.render.ColoredTriangleData
+import gg.floyd.utils.render.drawLine
+import gg.floyd.utils.renderPos
+import java.awt.Color as AwtColor
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
+
+/** Oringo-style local cosmetic, using the modern deferred world geometry pass. */
+object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
+    description = "Translucent rotating hat with rainbow, gradient, single, and theme colors.") {
+    private val radius by NumberSetting("Radius", .7f, .5f, 1f, .01f, desc = "Hat brim radius.")
+    private val height by NumberSetting("Height", .3f, .1f, .7f, .01f, desc = "Height above the brim.")
+    private val firstPerson by BooleanSetting("Show in first person", false, desc = "Also renders the hat in first person.")
+    private val rotation by NumberSetting("Rotation", 5f, 0f, 5f, .1f, desc = "Rotation speed in degrees per tick.")
+    private val position by NumberSetting("Position", .1f, -.5f, .5f, .01f, desc = "Vertical offset above your head.")
+    private val angles by NumberSetting("Angles", 8, 4, 90, 1, desc = "Number of sides around the brim.")
+    private val shade by BooleanSetting("Shade", true, desc = "Smoothly blends the tip and brim colors.")
+    private val colorMode by SelectorSetting("Color mode", "Rainbow", listOf("Rainbow", "Gradient", "Single", "Theme"), desc = "Hat color style.")
+    private val red by NumberSetting("Red", 0, 0, 255, 1, desc = "Single color red.").withDependency { colorMode == 2 }
+    private val green by NumberSetting("Green", 80, 0, 255, 1, desc = "Single color green.").withDependency { colorMode == 2 }
+    private val blue by NumberSetting("Blue", 255, 0, 255, 1, desc = "Single color blue.").withDependency { colorMode == 2 }
+    private val red1 by NumberSetting("Red 1", 255, 0, 255, 1, desc = "Tip red.").withDependency { colorMode == 1 }
+    private val green1 by NumberSetting("Green 1", 0, 0, 255, 1, desc = "Tip green.").withDependency { colorMode == 1 }
+    private val blue1 by NumberSetting("Blue 1", 255, 0, 255, 1, desc = "Tip blue.").withDependency { colorMode == 1 }
+    private val red2 by NumberSetting("Red 2", 90, 0, 255, 1, desc = "Brim red.").withDependency { colorMode == 1 }
+    private val green2 by NumberSetting("Green 2", 10, 0, 255, 1, desc = "Brim green.").withDependency { colorMode == 1 }
+    private val blue2 by NumberSetting("Blue 2", 255, 0, 255, 1, desc = "Brim blue.").withDependency { colorMode == 1 }
+
+    private fun color(index: Int, tip: Boolean, alpha: Int): Int {
+        val rgb = when (colorMode) {
+            0 -> AwtColor.HSBtoRGB(index.toFloat() / angles, .65f, 1f)
+            1 -> if (tip) AwtColor(red1, green1, blue1).rgb else AwtColor(red2, green2, blue2).rgb
+            3 -> {
+                val base = AwtColor(ClickGUI.accent())
+                val wave = 1f - .3f * (sin(index.toDouble() / angles * PI)).toFloat()
+                AwtColor((base.red * wave).toInt(), (base.green * wave).toInt(), (base.blue * wave).toInt()).rgb
+            }
+            else -> AwtColor(red, green, blue).let { if (tip) it.darker().darker() else it }.rgb
+        }
+        return (rgb and 0xFFFFFF) or (alpha shl 24)
+    }
+
+    private inline fun faces(center: net.minecraft.world.phys.Vec3, yaw: Float,
+        emit: (ColoredTriangleData, Int, Int) -> Unit) {
+        val tip = center.add(0.0, height.toDouble(), 0.0)
+        val ticks = (mc.player?.tickCount ?: 0) + mc.deltaTracker.getGameTimeDeltaPartialTick(false)
+        val phase = Math.toRadians(ticks * rotation.toDouble() - 90.0 - yaw)
+        val brim = (0..angles).map { i ->
+            val angle = i.toDouble() / angles * 2 * PI + phase
+            center.add(cos(angle) * radius, 0.0, sin(angle) * radius)
+        }
+        for (i in 0 until angles) {
+            val a = color(i, false, 77)
+            val b = if (shade) color(i + 1, false, 77) else a
+            val top = if (shade) color(0, true, 204) else a
+            emit(ColoredTriangleData(tip, brim[i], brim[i + 1], top, a, b),
+                color(i, false, 128), color(i + 1, false, 128))
+        }
+    }
+
+    @JvmStatic
+    fun preview(stack: com.mojang.blaze3d.vertex.PoseStack, collector: net.minecraft.client.renderer.SubmitNodeCollector) {
+        stack.pushPose()
+        stack.scale(1f, -1f, 1f)
+        collector.submitCustomGeometry(stack, gg.floyd.utils.render.CustomRenderType.CHINA_HAT) { pose, out ->
+            fun vertex(v: net.minecraft.world.phys.Vec3, argb: Int, dy: Float = 0f) {
+                out.addVertex(pose, v.x.toFloat(), v.y.toFloat() + dy, v.z.toFloat()).setColor(argb)
+            }
+            faces(net.minecraft.world.phys.Vec3(0.0, .5 + position, 0.0), 0f) { tri, start, end ->
+                vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
+                vertex(tri.b, start); vertex(tri.c, end); vertex(tri.c, end, -.012f); vertex(tri.b, start, -.012f)
+            }
+        }
+        stack.popPose()
+    }
+
+    init {
+        on<RenderEvent.Extract> {
+            if (!enabled || (mc.options.cameraType.isFirstPerson && !firstPerson)) return@on
+            val player = mc.player ?: return@on
+            if (player.isInvisible || player.isSpectator) return@on
+            // X-Ray terrain still writes depth. Match the visible player instead of letting
+            // those translucent walls erase the hat's fill and brim.
+            val depth = !FloydXray.isActive()
+            val center = player.renderPos.add(0.0, player.bbHeight.toDouble() + position, 0.0)
+            faces(center, player.yBodyRot) { tri, start, end ->
+                consumer.coloredTriangles.add(if (depth) tri else tri.copy(depth = false))
+                drawLine(listOf(tri.b, tri.c), Color(start), Color(end), depth = depth, thickness = 2f)
+            }
+        }
+    }
+}

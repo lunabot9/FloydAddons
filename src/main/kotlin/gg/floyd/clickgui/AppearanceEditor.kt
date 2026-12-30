@@ -19,7 +19,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.FloydAddonsMod.mc
 import gg.floyd.clickgui.controls.*
-import gg.floyd.features.impl.render.FloydChinaHat
+import gg.floyd.features.impl.cosmetic.FloydChinaHat
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 import org.polyfrost.design.ui.components.Switch
 

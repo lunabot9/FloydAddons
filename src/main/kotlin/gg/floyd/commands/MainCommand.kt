@@ -9,8 +9,9 @@ import gg.floyd.clickgui.HudManager
 import gg.floyd.clickgui.FloydOneConfig
 import gg.floyd.config.FloydSidecarConfig
 import gg.floyd.features.ModuleManager
-import gg.floyd.features.impl.player.FloydNickHider
-import gg.floyd.features.impl.pvp.FloydPlayerEsp
+import gg.floyd.features.impl.hiders.FloydNickHider
+import gg.floyd.features.impl.render.FloydPlayerEsp
+import gg.floyd.features.impl.misc.FloydGameplayCapture
 import gg.floyd.features.impl.render.FloydBlockSearch
 import gg.floyd.features.impl.render.FloydMobEsp
 import gg.floyd.features.impl.render.ClickGUIModule
@@ -32,6 +33,16 @@ val mainCommand = Commodore("floydaddons", "floyd", "fa") {
 
     literal("items").runs {
         schedule(0) { gg.floyd.features.impl.render.FloydItemSearch.openBrowser() }
+    }
+
+    literal("capture") {
+        literal("enable").runs { FloydGameplayCapture.enableFromCommand() }
+        literal("toggle").runs { FloydGameplayCapture.toggleFromCommand() }
+        literal("bookmark").runs { FloydGameplayCapture.bookmarkFromCommand() }
+        literal("list").runs { FloydGameplayCapture.listCaptures() }
+        literal("export").runs { FloydGameplayCapture.exportLatest() }
+        literal("open").runs { FloydGameplayCapture.openCapturesFolder() }
+        runs { FloydGameplayCapture.status() }
     }
 
     literal("clickgui").runs {

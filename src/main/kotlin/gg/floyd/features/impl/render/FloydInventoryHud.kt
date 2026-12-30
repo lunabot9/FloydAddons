@@ -57,7 +57,7 @@ internal class InventoryHudCountTextCache(private val slotCount: Int = 27) {
  */
 object FloydInventoryHud : Module(
     name = "Inventory HUD",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Displays the main inventory in a movable Floyd HUD.",
     toggled = true,
 ) {
@@ -289,11 +289,13 @@ object FloydInventoryHud : Module(
 
     // Items whose GUI model is property-dispatched on live world/player state (needle/dial angle):
     // resolving once would freeze them, so they re-resolve every frame like the pre-cache path.
-    private val liveModelItems = setOf(
-        net.minecraft.world.item.Items.CLOCK,
-        net.minecraft.world.item.Items.COMPASS,
-        net.minecraft.world.item.Items.RECOVERY_COMPASS,
-    )
+    private val liveModelItems by lazy {
+        setOf(
+            net.minecraft.world.item.Items.CLOCK,
+            net.minecraft.world.item.Items.COMPASS,
+            net.minecraft.world.item.Items.RECOVERY_COMPASS,
+        )
+    }
 
     private fun trackingFor(slot: Int, stack: ItemStack): TrackingItemStackRenderState {
         val epoch = gg.floyd.utils.FloydFontProviders.fontEpoch()

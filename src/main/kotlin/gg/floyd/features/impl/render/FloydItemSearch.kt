@@ -22,7 +22,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen
 import org.lwjgl.glfw.GLFW
 import java.lang.ref.WeakReference
 
-object FloydItemSearch : Module("Item Search", category = Category.RENDER,
+object FloydItemSearch : Module("Item Search", category = Category.QOL,
     description = "Search all SkyBlock items without REI. Inventory sidebar, lore tooltips and crafting recipes. /fa items opens the browser.") {
     private val inventoryPanel by BooleanSetting("Inventory Panel", true, desc = "Show the item browser at the right edge of the screen in inventories and chests. Ctrl+F focuses search.")
     internal val baseFind by NumberSetting("Base MF", 0.0, 0, 500, 0.1, desc = "Fallback Magic Find before equipped armor and held item. Tab or Stats totals take priority.")

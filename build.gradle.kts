@@ -356,6 +356,8 @@ tasks {
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     workingDir = rootProject.projectDir
+    // The capture round-trip test leaves its archive here for external schema-1 readers to validate.
+    systemProperty("floydaddons.capture.fixtureDir", layout.buildDirectory.dir("capture-fixtures").get().asFile.absolutePath)
 }
 
 val verifyNoOneConfig by tasks.registering(Exec::class) {

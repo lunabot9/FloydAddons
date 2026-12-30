@@ -141,8 +141,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
     override fun compose() {
         val density = LocalDensity.current
         val window = LocalWindowInfo.current.containerSize
-        val scale = minOf(window.width * .95f / (1391f * density.density),
-            window.height * .95f / (700f * density.density), 1.0714286f).coerceAtLeast(.25f)
+        val scale = FloydSidebarLayout.shellScale(window.width, window.height, density.density)
         ProvidePolyTheme(FloydOneConfigTheme.theme) {
             val theme = LocalTheme.current
             CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale),
@@ -161,7 +160,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
                             .fillMaxHeight(), progress, editor)
                     }
                     val panel = Modifier.offset(x = ((w - rail) / 2 - inset) * progress)
-                        .size(1391.dp + (rail - 1391.dp) * progress, 700.dp + (h - inset * 2 - 700.dp) * progress)
+                        .size(FloydSidebarLayout.SHELL_WIDTH.dp + (rail - FloydSidebarLayout.SHELL_WIDTH.dp) * progress, FloydSidebarLayout.SHELL_HEIGHT.dp + (h - inset * 2 - FloydSidebarLayout.SHELL_HEIGHT.dp) * progress)
                     RetainedVisibility(visible = !closingRequested, enter = tween(250, easing = Easing { progress ->
                         if (progress >= 1f) 1f else 1f - 2f.pow(-10f * progress)
                     }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = panel) { alpha ->
@@ -177,7 +176,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
                                         AppearanceSettings(editor, progress)
                                     }
                                 }
-                            } else Row(Modifier.requiredSize(1391.dp, 700.dp).graphicsLayer {
+                            } else Row(Modifier.requiredSize(FloydSidebarLayout.SHELL_WIDTH.dp, FloydSidebarLayout.SHELL_HEIGHT.dp).graphicsLayer {
                                 val fraction = (progress / .4f).coerceIn(0f, 1f)
                                 this.alpha = 1f - fraction
                                 scaleX = 1f - .25f * fraction

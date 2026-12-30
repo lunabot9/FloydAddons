@@ -4,9 +4,22 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
+
+# The module browser panels the fake draws, in draw order, with the rows each one lists when expanded.
+BROWSER_PANELS = {
+    "Render": ("X-Ray", "Mob ESP", "Stalk Player"),
+    "HUD": ("Inventory HUD", "Custom Scoreboard"),
+    "Misc": ("Instance Name",),
+    "Camera": ("Freecam", "Freelook", "F5 Customizer"),
+    "Hiders": ("Nick Hider", "No Armor"),
+    "Cosmetic": ("Cape", "Cone Hat", "Custom Skin", "Player Size"),
+}
 
 
 def load_verifier() -> Any:
@@ -44,7 +57,13 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertEqual("Mob ESP", proof["mobEspRightClick"]["popup"])
         self.assertEqual(False, proof["mobEspRightClick"]["before"])
         self.assertEqual(False, proof["mobEspRightClick"]["after"])
-        self.assertEqual(["Tracers", "Hitboxes", "Star Mobs", "Default ESP Color"], proof["mobEspRightClick"]["entries"])
+        self.assertEqual(
+            [
+                "Tracers", "Highlight", "Outline Look", "Glow Strength", "Display", "Show Health", "Show Equipment",
+                "Overhead Scale", "Border = ESP Color", "Star Mobs", "Default ESP Color", "Tracer Color",
+            ],
+            proof["mobEspRightClick"]["entries"],
+        )
         self.assertEqual(["Edit Filters"], proof["mobEspRightClick"]["extras"])
         self.assertEqual(False, proof["mobEspRightClick"]["tracersPopupClick"]["before"])
         self.assertEqual(True, proof["mobEspRightClick"]["tracersPopupClick"]["after"])
@@ -132,12 +151,12 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertEqual(True, proof["stalkTargetExtraInput"]["tracerColorChromaClick"]["after"])
         self.assertEqual("FloydVerifierTarget", proof["stalkTargetExtraInput"]["after"])
         self.assertEqual("", FakeClient.latest.stalk_target)
-        self.assertEqual("Neck Hider", proof["neckHiderEditNamesExtraInput"]["popup"])
-        self.assertEqual("NAME_MAPPINGS", proof["neckHiderEditNamesExtraInput"]["expandedExtra"])
-        self.assertEqual("FloydVerifierReal", proof["neckHiderEditNamesExtraInput"]["realName"])
-        self.assertEqual("FloydVerifierFake", proof["neckHiderEditNamesExtraInput"]["fakeName"])
-        self.assertEqual("FloydVerifierFake", proof["neckHiderEditNamesExtraInput"]["afterAddValue"])
-        self.assertFalse(proof["neckHiderEditNamesExtraInput"]["afterRemoveContains"])
+        self.assertEqual("Nick Hider", proof["nickHiderEditNamesExtraInput"]["popup"])
+        self.assertEqual("NAME_MAPPINGS", proof["nickHiderEditNamesExtraInput"]["expandedExtra"])
+        self.assertEqual("FloydVerifierReal", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertEqual("FloydVerifierFake", proof["nickHiderEditNamesExtraInput"]["fakeName"])
+        self.assertEqual("FloydVerifierFake", proof["nickHiderEditNamesExtraInput"]["afterAddValue"])
+        self.assertFalse(proof["nickHiderEditNamesExtraInput"]["afterRemoveContains"])
         self.assertNotIn("FloydVerifierReal", FakeClient.latest.nick_name_mappings)
         self.assertEqual("Cape", proof["capeImageCycleAndAction"]["popup"])
         self.assertEqual(["Image", "Open Cape Folder"], proof["capeImageCycleAndAction"]["entries"])
@@ -192,8 +211,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertTrue(proof["renderPageTimeControls"]["rowsContainExpected"])
         self.assertTrue(proof["renderPageTimeControls"]["entriesContainExpected"])
         self.assertTrue(proof["renderPageTimeControls"]["renderClickHandled"])
-        self.assertTrue(proof["renderPageTimeControls"]["serverClickHandled"])
-        self.assertTrue(proof["renderPageTimeControls"]["profileClickHandled"])
+        self.assertTrue(proof["renderPageTimeControls"]["playerEspClickHandled"])
+        self.assertTrue(proof["renderPageTimeControls"]["crosshairClickHandled"])
         self.assertTrue(proof["renderPageTimeControls"]["xrayClickHandled"])
         self.assertTrue(proof["renderPageTimeControls"]["opacityClickHandled"])
         self.assertTrue(proof["renderPageTimeControls"]["reloadClickHandled"])
@@ -203,8 +222,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertTrue(proof["renderPageTimeControls"]["borderlessClickHandled"])
         self.assertEqual(
             {
-                "serverIdHider": False,
-                "profileIdHider": False,
+                "playerEspEnabled": False,
+                "thirdPersonCrosshair": False,
                 "xrayEnabled": False,
                 "xrayOpacity": 0.5,
                 "mobEnabled": False,
@@ -215,8 +234,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
             },
             proof["renderPageTimeControls"]["before"],
         )
-        self.assertEqual(True, proof["renderPageTimeControls"]["after"]["serverIdHider"])
-        self.assertEqual(True, proof["renderPageTimeControls"]["after"]["profileIdHider"])
+        self.assertEqual(True, proof["renderPageTimeControls"]["after"]["playerEspEnabled"])
+        self.assertEqual(True, proof["renderPageTimeControls"]["after"]["thirdPersonCrosshair"])
         self.assertEqual(True, proof["renderPageTimeControls"]["after"]["xrayEnabled"])
         self.assertEqual(True, proof["renderPageTimeControls"]["after"]["mobEnabled"])
         self.assertEqual(True, proof["renderPageTimeControls"]["after"]["timeEnabled"])
@@ -225,8 +244,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertNotEqual(50.0, proof["renderPageTimeControls"]["after"]["timeValue"])
         self.assertEqual(
             {
-                "serverIdHider": False,
-                "profileIdHider": False,
+                "playerEspEnabled": False,
+                "thirdPersonCrosshair": False,
                 "xrayEnabled": False,
                 "xrayOpacity": 0.5,
                 "mobEnabled": False,
@@ -237,8 +256,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
             },
             proof["renderPageTimeControls"]["restored"],
         )
-        self.assertFalse(FakeClient.latest.server_id_hider)
-        self.assertFalse(FakeClient.latest.profile_id_hider)
+        self.assertFalse(FakeClient.latest.player_esp_enabled)
+        self.assertFalse(FakeClient.latest.third_person_crosshair)
         self.assertFalse(FakeClient.latest.xray_enabled)
         self.assertAlmostEqual(0.5, FakeClient.latest.xray_opacity, places=2)
         self.assertFalse(FakeClient.latest.mob_enabled)
@@ -294,9 +313,10 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
                 "removeExplosionParticles": False,
                 "disableHungerBar": False,
                 "hidePotionEffects": False,
-                "thirdPersonCrosshair": False,
                 "removeFallingBlocks": False,
                 "removeTabPing": False,
+                "serverIdHider": False,
+                "profileIdHider": False,
                 "noArmorMode": "Off",
             },
             proof["hidersPageControls"]["before"],
@@ -308,7 +328,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertEqual(True, proof["hidersPageControls"]["after"]["removeExplosionParticles"])
         self.assertEqual(True, proof["hidersPageControls"]["after"]["disableHungerBar"])
         self.assertEqual(True, proof["hidersPageControls"]["after"]["hidePotionEffects"])
-        self.assertEqual(True, proof["hidersPageControls"]["after"]["thirdPersonCrosshair"])
+        self.assertEqual(True, proof["hidersPageControls"]["after"]["serverIdHider"])
+        self.assertEqual(True, proof["hidersPageControls"]["after"]["profileIdHider"])
         self.assertEqual(True, proof["hidersPageControls"]["after"]["removeFallingBlocks"])
         self.assertEqual(True, proof["hidersPageControls"]["after"]["removeTabPing"])
         self.assertNotEqual("Off", proof["hidersPageControls"]["after"]["noArmorMode"])
@@ -321,9 +342,10 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
                 "removeExplosionParticles": False,
                 "disableHungerBar": False,
                 "hidePotionEffects": False,
-                "thirdPersonCrosshair": False,
                 "removeFallingBlocks": False,
                 "removeTabPing": False,
+                "serverIdHider": False,
+                "profileIdHider": False,
                 "noArmorMode": "Off",
             },
             proof["hidersPageControls"]["restored"],
@@ -335,7 +357,8 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertFalse(FakeClient.latest.remove_explosion_particles)
         self.assertFalse(FakeClient.latest.disable_hunger_bar)
         self.assertFalse(FakeClient.latest.hide_potion_effects)
-        self.assertFalse(FakeClient.latest.third_person_crosshair)
+        self.assertFalse(FakeClient.latest.server_id_hider)
+        self.assertFalse(FakeClient.latest.profile_id_hider)
         self.assertFalse(FakeClient.latest.remove_falling_blocks)
         self.assertFalse(FakeClient.latest.remove_tab_ping)
         self.assertEqual("Off", FakeClient.latest.no_armor_target)
@@ -362,15 +385,15 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertAlmostEqual(0.0, FakeClient.latest.anim_pos_x, places=2)
         self.assertTrue(proof["mobEspPageControls"]["entriesContainExpected"])
         self.assertEqual(
-            {"tracers": False, "hitboxes": False, "starMobs": False, "defaultChroma": False, "stalkChroma": False},
+            {"tracers": False, "highlight": "Outline", "starMobs": False, "defaultChroma": False, "stalkChroma": False},
             proof["mobEspPageControls"]["before"],
         )
         self.assertEqual(True, proof["mobEspPageControls"]["after"]["tracers"])
-        self.assertEqual(True, proof["mobEspPageControls"]["after"]["hitboxes"])
+        self.assertEqual("Box", proof["mobEspPageControls"]["after"]["highlight"])
         self.assertEqual(True, proof["mobEspPageControls"]["after"]["starMobs"])
         self.assertEqual(True, proof["mobEspPageControls"]["after"]["defaultChroma"])
         self.assertEqual(True, proof["mobEspPageControls"]["after"]["stalkChroma"])
-        self.assertTrue(proof["mobEspPageControls"]["hitboxesClickHandled"])
+        self.assertTrue(proof["mobEspPageControls"]["highlightClickHandled"])
         self.assertTrue(proof["mobEspPageControls"]["defaultColorClickHandled"])
         self.assertTrue(proof["mobEspPageControls"]["defaultChromaClickHandled"])
         self.assertTrue(proof["mobEspPageControls"]["defaultApplyClickHandled"])
@@ -379,11 +402,11 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertTrue(proof["mobEspPageControls"]["tracerApplyClickHandled"])
         self.assertEqual("MOB_ESP_FILTERS", proof["mobEspPageControls"]["filtersPage"])
         self.assertEqual(
-            {"tracers": False, "hitboxes": False, "starMobs": False, "defaultChroma": False, "stalkChroma": False},
+            {"tracers": False, "highlight": "Outline", "starMobs": False, "defaultChroma": False, "stalkChroma": False},
             proof["mobEspPageControls"]["restored"],
         )
         self.assertFalse(FakeClient.latest.mob_tracers)
-        self.assertFalse(FakeClient.latest.mob_hitboxes)
+        self.assertEqual("Outline", FakeClient.latest.mob_highlight)
         self.assertFalse(FakeClient.latest.mob_star_mobs)
         self.assertFalse(FakeClient.latest.mob_default_chroma)
         self.assertFalse(FakeClient.latest.stalk_chroma)
@@ -479,11 +502,11 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
         self.assertNotIn("FloydPageReal", FakeClient.latest.nick_name_mappings)
         self.assertEqual("Inventory HUD", proof["hudEditLayoutExtra"]["inventoryHud"]["popup"])
         self.assertEqual(["Edit Layout"], proof["hudEditLayoutExtra"]["inventoryHud"]["extras"])
-        self.assertEqual("com.odtheking.odin.clickgui.HudManager", proof["hudEditLayoutExtra"]["inventoryHud"]["screen"])
+        self.assertEqual("gg.floyd.clickgui.HudManager", proof["hudEditLayoutExtra"]["inventoryHud"]["screen"])
         self.assertEqual("HUD Manager", proof["hudEditLayoutExtra"]["inventoryHud"]["screenTitle"])
         self.assertEqual("Custom Scoreboard", proof["hudEditLayoutExtra"]["customScoreboard"]["popup"])
         self.assertEqual(["Edit Layout"], proof["hudEditLayoutExtra"]["customScoreboard"]["extras"])
-        self.assertEqual("com.odtheking.odin.clickgui.HudManager", proof["hudEditLayoutExtra"]["customScoreboard"]["screen"])
+        self.assertEqual("gg.floyd.clickgui.HudManager", proof["hudEditLayoutExtra"]["customScoreboard"]["screen"])
         self.assertEqual("HUD Manager", proof["hudEditLayoutExtra"]["customScoreboard"]["screenTitle"])
 
     def test_rejects_mob_right_click_toggle_regression(self) -> None:
@@ -517,6 +540,49 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
             self.verifier.verify_legacy_clickgui(client)
 
         self.assertIn("X-Ray Opacity slider click did not change value", str(raised.exception))
+
+    def test_a_failed_check_puts_back_what_it_changed(self) -> None:
+        # X-Ray gets switched on before its Opacity slider check fails; Render was collapsed until the
+        # verifier expanded it to reach the X-Ray row.
+        client = FakeClient(ignore_slider=True, collapsed_panels=("Render",))
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+        self.assertIn("X-Ray Opacity slider click did not change value", str(raised.exception))
+        self.assertFalse(client.xray_enabled)
+        self.assertAlmostEqual(0.5, client.xray_opacity, places=2)
+        self.assertEqual({"Render"}, client.collapsed_panels)
+
+        # Mob ESP Tracers gets switched on before the chroma check fails.
+        client = FakeClient(ignore_color_chroma=True)
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+        self.assertIn("Mob ESP Default ESP Color chroma click did not toggle value", str(raised.exception))
+        self.assertFalse(client.mob_tracers)
+        self.assertFalse(client.mob_enabled)
+
+    def test_reaches_rows_in_collapsed_panels_and_collapses_them_again(self) -> None:
+        client = FakeClient(collapsed_panels=("Render", "Cosmetic"))
+
+        self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual({"Render", "Cosmetic"}, client.collapsed_panels)
+        self.assertEqual(["Render", "Cosmetic", "Render", "Cosmetic"], client.panel_toggles)
+
+    def test_rejects_an_x_ray_state_without_its_enabled_flag(self) -> None:
+        client = FakeClient()
+        production_state = client.state
+
+        def stale_state() -> dict[str, Any]:
+            state = production_state()
+            xray = state["render"]["xray"]
+            xray["xrayEnabled"] = xray.pop("enabled")
+            return state
+
+        client.state = stale_state  # type: ignore[method-assign]
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("X-Ray state expected enabled boolean", str(raised.exception))
 
     def test_rejects_xray_edit_blocks_regression(self) -> None:
         client = FakeClient(ignore_xray_block_add=True)
@@ -590,13 +656,13 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
 
         self.assertIn("Stalk Player Target input expected", str(raised.exception))
 
-    def test_rejects_neck_hider_edit_names_regression(self) -> None:
+    def test_rejects_nick_hider_edit_names_regression(self) -> None:
         client = FakeClient(ignore_name_mapping_save=True)
 
         with self.assertRaises(SystemExit) as raised:
             self.verifier.verify_legacy_clickgui(client)
 
-        self.assertIn("Neck Hider Edit Names add expected", str(raised.exception))
+        self.assertIn("Nick Hider Edit Names add expected", str(raised.exception))
 
     def test_rejects_hud_edit_layout_regression(self) -> None:
         client = FakeClient(ignore_hud_layout=True)
@@ -726,9 +792,640 @@ class LegacyClickGuiRuntimeVerifierTest(unittest.TestCase):
 
         self.assertIn("Player Size page module toggle did not change value", str(raised.exception))
 
+    def test_opens_the_legacy_gui_through_its_own_screen_routes(self) -> None:
+        self.verifier.verify_legacy_clickgui(FakeClient())
+
+        requests = FakeClient.latest.screen_requests
+        self.assertIn("legacyhub", requests)
+        self.assertIn("legacybrowser", requests)
+        self.assertNotIn("floyd", requests)
+
+    def test_rejects_a_client_whose_floyd_route_was_mocked_to_the_legacy_gui(self) -> None:
+        # The old fake answered /screen floyd with the legacy hub; the real bridge opens the
+        # settings screen there and only reaches the legacy GUI through legacyhub/legacybrowser.
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(OldFloydRouteClient())
+
+        self.assertIn("Expected legacy GUI screen gg.floyd.clickgui.LegacyFloydClickGUI", str(raised.exception))
+
+    def test_rejects_id_hiders_left_on_the_render_page(self) -> None:
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(IdHidersOnRenderClient())
+
+        self.assertIn("Render page still lists the ID hiders", str(raised.exception))
+
+    def test_rejects_a_hiders_page_without_the_id_hiders(self) -> None:
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(IdHidersMissingFromHidersClient())
+
+        self.assertIn("Could not find Hiders page entry TOGGLE/Server ID Hider", str(raised.exception))
+
+    def test_a_failed_hiders_page_check_leaves_every_hiders_setting_off(self) -> None:
+        # The page check toggles the nine Hiders switches before it fails on the missing ID hiders.
+        client = IdHidersMissingFromHidersClient()
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("Could not find Hiders page entry TOGGLE/Server ID Hider", str(raised.exception))
+        self.assertEqual(
+            {
+                "no_hurt_camera": False, "remove_fire_overlay": False, "hide_entity_fire": False,
+                "disable_attached_arrows": False, "remove_explosion_particles": False, "disable_hunger_bar": False,
+                "hide_potion_effects": False, "remove_falling_blocks": False, "remove_tab_ping": False,
+            },
+            {name: getattr(client, name) for name in (
+                "no_hurt_camera", "remove_fire_overlay", "hide_entity_fire", "disable_attached_arrows",
+                "remove_explosion_particles", "disable_hunger_bar", "hide_potion_effects", "remove_falling_blocks",
+                "remove_tab_ping",
+            )},
+        )
+        self.assertFalse(client.server_id_hider)
+        self.assertFalse(client.profile_id_hider)
+        self.assertEqual("Off", client.no_armor_target)
+
+    def test_x_ray_checks_keep_a_barrier_the_user_already_listed(self) -> None:
+        client = FakeClient()
+        client.xray_opaque_blocks = ["minecraft:barrier", "minecraft:glass"]
+
+        self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual(["minecraft:barrier", "minecraft:glass"], sorted(client.xray_opaque_blocks))
+
+    def test_a_later_failed_check_still_gives_back_the_listed_barrier(self) -> None:
+        # Both X-Ray checks take the listed barrier out to prepare; the Hiders page check fails after them.
+        client = FakeClient(ignore_hiders_page=True)
+        client.xray_opaque_blocks = ["minecraft:barrier", "minecraft:glass"]
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("Hiders", str(raised.exception))
+        self.assertEqual(["minecraft:barrier", "minecraft:glass"], sorted(client.xray_opaque_blocks))
+
+    def test_a_failed_f5_check_gives_back_the_freelook_distance_it_changed(self) -> None:
+        # The Freelook popup check moves Distance from 4.0 before the F5 Camera Distance check fails.
+        client = FakeClient()
+        client.ignore_f5_distance = True
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("F5 Camera Distance slider click did not change value", str(raised.exception))
+        self.assertAlmostEqual(4.0, client.freelook_distance, places=2)
+
+    def test_checks_use_names_the_user_has_no_entry_for_and_leave_their_entries_alone(self) -> None:
+        # Taking a listed filter or mapping out and putting it back would lose its color, chroma flag or place.
+        client = FakeClient()
+        client.user_entries = {"FloydVerifierMob", "FloydPageMob", "FloydVerifierReal", "FloydPageReal"}
+        client.mob_name_filters = ["FloydPageMob", "FloydVerifierMob"]
+        client.nick_name_mappings = {"FloydVerifierReal": "UserFake", "FloydPageReal": "UserPageFake"}
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("FloydVerifierMob2", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierReal2", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertEqual(
+            {"FloydVerifierMob2", "FloydPageMob2", "FloydVerifierReal2", "FloydPageReal2"}, set(client.removed_entries)
+        )
+        self.assertEqual(["FloydPageMob", "FloydVerifierMob"], client.mob_name_filters)
+        self.assertEqual({"FloydVerifierReal": "UserFake", "FloydPageReal": "UserPageFake"}, client.nick_name_mappings)
+
+    def test_removes_the_suffixed_filter_and_mapping_rows_that_are_out_of_view(self) -> None:
+        # Twelve earlier entries and the user's own verifier-named one push the new FloydVerifierMob2 and
+        # FloydVerifierReal2 rows out of the popup's visible rows, so both are reached by filtering to them.
+        earlier = [f"Aa{number:02d}" for number in range(12)]
+        client = FakeClient()
+        client.mob_long_list = True
+        client.mapping_long_list = True
+        client.user_entries = {"FloydVerifierMob", "FloydVerifierReal"}
+        client.mob_name_filters = sorted([*earlier, "FloydVerifierMob"], key=str.lower)
+        client.nick_name_mappings = {**{name: "Fake" for name in earlier}, "FloydVerifierReal": "UserFake"}
+        original_filters = list(client.mob_name_filters)
+        original_mappings = dict(client.nick_name_mappings)
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("FloydVerifierMob2", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierReal2", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertIn("FloydVerifierMob2", client.removed_entries)
+        self.assertIn("FloydVerifierReal2", client.removed_entries)
+        self.assertEqual(original_filters, client.mob_name_filters)
+        self.assertEqual(original_mappings, client.nick_name_mappings)
+
+    def test_rollback_removes_the_suffixed_filter_and_mapping_rows_that_are_out_of_view(self) -> None:
+        # The checks' own remove clicks are ignored, so only the rollback can take the rows out.
+        for ignore in ("ignore_mob_remove", "ignore_nick_remove"):
+            with self.subTest(ignore=ignore):
+                client = FakeClient()
+                client.mob_long_list = True
+                client.mapping_long_list = True
+                client.user_entries = {"FloydVerifierMob", "FloydVerifierReal"}
+                client.mob_name_filters = ["FloydVerifierMob"]
+                client.nick_name_mappings = {"FloydVerifierReal": "UserFake"}
+                setattr(client, ignore, 1)
+
+                with self.assertRaises(SystemExit) as raised:
+                    self.verifier.verify_legacy_clickgui(client)
+
+                self.assertIn("remove expected", str(raised.exception))
+                self.assertEqual(["FloydVerifierMob"], client.mob_name_filters)
+                self.assertEqual({"FloydVerifierReal": "UserFake"}, client.nick_name_mappings)
+
+    def test_names_the_temporary_filter_and_mapping_so_that_no_entry_contains_it(self) -> None:
+        # Nineteen entries have FloydVerifierMob2 / FloydVerifierReal2 inside them and sort before it, so filtering
+        # to either name would list the row past the popup's twelve visible rows.
+        client = FakeClient()
+        client.mob_long_list = True
+        client.mapping_long_list = True
+        client.user_entries = {"FloydVerifierMob", "FloydVerifierReal"}
+        client.mob_name_filters = sorted(
+            [f"Aa{number:02d}FloydVerifierMob2" for number in range(19)] + ["FloydVerifierMob"], key=str.lower
+        )
+        client.nick_name_mappings = {
+            **{f"Aa{number:02d}FloydVerifierReal2": "Fake" for number in range(19)},
+            "FloydVerifierReal": "UserFake",
+        }
+        original_filters = list(client.mob_name_filters)
+        original_mappings = dict(client.nick_name_mappings)
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertNotIn("FloydVerifierMob2", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierMob3", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierReal3", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertEqual(original_filters, client.mob_name_filters)
+        self.assertEqual(original_mappings, client.nick_name_mappings)
+
+    def test_counts_a_name_the_client_equals_ignoring_case_as_taken(self) -> None:
+        # The client upper-cases and then lower-cases each character: ı and İ match i, ſ matches s, K matches k.
+        for base, taken, expected in (
+            ("FloydVerifierReal", ["FloydVerıfierReal"], "FloydVerifierReal2"),
+            ("FloydVerifierReal", ["FLOYDVERİFİERREAL"], "FloydVerifierReal2"),
+            ("FloydVerifierReal", ["xFloydVerıfierRealx", "FloydVerıfierReal2"], "FloydVerifierReal3"),
+            ("FloydVerifierReal", ["FloydVerifierRéal"], "FloydVerifierReal"),
+            ("Kiss", ["\u212aiſſ"], "Kiss2"),
+        ):
+            with self.subTest(taken=taken):
+                self.assertEqual(expected, self.verifier.unused_name(base, taken))
+
+    def test_leaves_the_users_dotless_i_filter_and_mapping_alone(self) -> None:
+        # To the client FloydVerıfierMob and FloydVerıfierReal (dotless ı) equal FloydVerifierMob and FloydVerifierReal,
+        # and taking out a row by either of those names takes out the user's.
+        client = FakeClient()
+        client.mob_name_filters = ["FloydVerıfierMob"]
+        client.nick_name_mappings = {"FloydVerıfierReal": "UserFake"}
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("FloydVerifierMob2", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierReal2", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertNotIn("FloydVerıfierMob", client.removed_entries)
+        self.assertNotIn("FloydVerıfierReal", client.removed_entries)
+        self.assertEqual(["FloydVerıfierMob"], client.mob_name_filters)
+        self.assertEqual({"FloydVerıfierReal": "UserFake"}, client.nick_name_mappings)
+
+    def test_leaves_no_temporary_row_beside_nineteen_dotless_i_names_that_contain_its_name(self) -> None:
+        # Nineteen entries sort first and, to the client, contain FloydVerifierMob / FloydVerifierReal, so filtering the
+        # popup to either name would list the verifier's own row past the twelve rows the popup shows.
+        client = FakeClient()
+        client.mob_long_list = True
+        client.mapping_long_list = True
+        client.mob_name_filters = sorted(
+            [f"Aa{number:02d}FloydVerıfierMob" for number in range(19)] + ["FloydVerıfierMob"], key=str.lower
+        )
+        client.nick_name_mappings = {
+            **{f"Aa{number:02d}FloydVerıfierReal": "Fake" for number in range(19)},
+            "FloydVerıfierReal": "UserFake",
+        }
+        original_filters = list(client.mob_name_filters)
+        original_mappings = dict(client.nick_name_mappings)
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("FloydVerifierMob2", proof["mobEspEditFiltersExtraInput"]["name"])
+        self.assertEqual("FloydVerifierReal2", proof["nickHiderEditNamesExtraInput"]["realName"])
+        self.assertEqual(original_filters, client.mob_name_filters)
+        self.assertEqual(original_mappings, client.nick_name_mappings)
+        self.assertEqual([], [name for name in client.removed_entries if name in original_filters or name in original_mappings])
+
+    def test_dedicated_pages_scroll_to_their_own_rows_past_nineteen_earlier_entries(self) -> None:
+        # Nineteen filters and mappings sort before FloydPageMob and FloydPageReal, so the Mob ESP Filters and Name
+        # Mappings pages give those rows only once the wheel has scrolled to them, and the color picker the Color click
+        # opens under its row is further down still.
+        earlier = [f"Aa{number:02d}" for number in range(19)]
+        client = FakeClient()
+        client.mob_name_filters = list(earlier)
+        client.nick_name_mappings = {name: "Fake" for name in earlier}
+        wheel_pages: list[str] = []
+        post = client.post
+
+        def recording_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
+            if payload.get("event") == "scroll":
+                wheel_pages.append(client.page)
+            return post(path, payload)
+
+        client.post = recording_post  # type: ignore[method-assign]
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        filters_page = proof["mobEspFiltersPageControls"]
+        mappings_page = proof["nameMappingsPageControls"]
+        self.assertEqual({"key": "FloydPageMob", "isName": True}, filters_page["expandedColor"])
+        self.assertTrue(filters_page["chromaClickHandled"])
+        self.assertTrue(filters_page["removeClickHandled"])
+        self.assertFalse(filters_page["afterRemoveContains"])
+        self.assertTrue(mappings_page["revealClickHandled"])
+        self.assertTrue(mappings_page["removeClickHandled"])
+        self.assertFalse(mappings_page["afterRemoveContains"])
+        self.assertIn("MOB_ESP_FILTERS", wheel_pages)
+        self.assertIn("NAME_MAPPINGS", wheel_pages)
+        self.assertEqual(earlier, client.mob_name_filters)
+        self.assertEqual({name: "Fake" for name in earlier}, client.nick_name_mappings)
+        self.assertEqual({"FloydPageMob", "FloydPageReal"}, set(client.removed_entries) - {"FloydVerifierMob", "FloydVerifierReal"})
+
+    def test_scrolls_a_page_row_the_list_cuts_off_wholly_into_view_before_clicking_it(self) -> None:
+        # The row's top is in the list area and its bottom below it: its middle is outside the list.
+        client = ListPageClient(row_top=90, scroll=0, max_scroll=120)
+
+        entry = self.verifier.reveal_name_mapping_page_entry(client, client.get("/state"), "REMOVE", real_name="Target")
+
+        self.assertEqual([-1], client.wheel)
+        self.assertEqual({"left": 260, "top": 130, "right": 280, "bottom": 150}, entry["bounds"])
+
+    def test_turns_the_wheel_back_up_to_a_page_row_the_list_was_scrolled_past(self) -> None:
+        client = ListPageClient(row_top=0, scroll=120, max_scroll=120)
+
+        entry = self.verifier.reveal_name_mapping_page_entry(client, client.get("/state"), "REMOVE", real_name="Target")
+
+        self.assertEqual([-1, 1, 1], client.wheel)
+        self.assertEqual(100, entry["bounds"]["top"])
+
+    @staticmethod
+    def compact_xray_page() -> CompactListPageClient:
+        return CompactListPageClient("xrayEditor", {"left": 47, "top": 22, "right": 379, "bottom": 262}, 4, 20, lambda index, y: [
+            {"blockId": f"minecraft:block_{index:02d}", "add": False, "bounds": {"left": 359, "top": y + 2, "right": 377, "bottom": y + 18}},
+        ])
+
+    def test_clicks_page_rows_only_where_a_compact_screen_shows_them(self) -> None:
+        # 70 entries on a 427x240 screen (854x480 at GUI scale 2). Each page's list area runs past the screen's bottom
+        # edge, and at scroll 0 the row is in it but below the screen: the X-Ray remove button spans y=228-244, the
+        # Mob ESP filter's color square is centred at y=260 and the mapping's name at y=247.5.
+        mob_page = CompactListPageClient("mobFilterEditor", {"left": 37, "top": 22, "right": 389, "bottom": 282}, 48, 20, lambda index, y: [
+            {"kind": "REMOVE_NAME", "key": f"Mob{index:02d}", "bounds": {"left": 369, "top": y + 2, "right": 387, "bottom": y + 18}},
+            {"kind": "COLOR", "key": f"Mob{index:02d}", "bounds": {"left": 59, "top": y + 5, "right": 69, "bottom": y + 15}},
+        ])
+        mapping_page = CompactListPageClient("nameMappingEditor", {"left": 41, "top": 22, "right": 385, "bottom": 266}, 38, 18, lambda index, y: [
+            {"kind": "REMOVE", "realName": f"Real{index:02d}", "bounds": {"left": 367, "top": y + 1, "right": 381, "bottom": y + 15}},
+            {"kind": "REVEAL", "realName": f"Real{index:02d}", "bounds": {"left": 55, "top": y + 3, "right": 363, "bottom": y + 12}},
+        ])
+        pages: dict[str, tuple[CompactListPageClient, Callable[[Any, dict[str, Any]], dict[str, Any]], dict[str, int]]] = {
+            "X-Ray remove": (
+                self.compact_xray_page(),
+                lambda client, state: self.verifier.reveal_xray_page_entry(client, state, "minecraft:block_10", add=False),
+                {"left": 359, "top": 228, "right": 377, "bottom": 244},
+            ),
+            "Mob ESP COLOR": (
+                mob_page,
+                lambda client, state: self.verifier.reveal_mob_filter_page_entry(client, state, "COLOR", key="Mob09"),
+                {"left": 59, "top": 255, "right": 69, "bottom": 265},
+            ),
+            "Name Mappings REVEAL": (
+                mapping_page,
+                lambda client, state: self.verifier.reveal_name_mapping_page_entry(client, state, "REVEAL", real_name="Real10"),
+                {"left": 55, "top": 243, "right": 363, "bottom": 252},
+            ),
+        }
+        for page, (client, reveal, below_the_screen) in pages.items():
+            with self.subTest(page=page):
+                self.assertIn(below_the_screen, [entry["bounds"] for entry in client.get("/state")["legacyGui"][client.editor]["entries"]])
+
+                entry = reveal(client, client.get("/state"))
+                client.post("/mouse", self.verifier.mouse_payload(entry["bounds"], button=0))
+
+                self.assertGreater(client.wheel_turns, 0)
+                self.assertGreaterEqual(entry["bounds"]["top"], 0)
+                self.assertLessEqual(entry["bounds"]["bottom"], 240)
+
+    def test_reports_a_page_row_the_wheel_cannot_bring_onto_a_compact_screen(self) -> None:
+        # The list scrolls only until its last row reaches the bottom of its list area, below the screen's edge, so
+        # the last X-Ray block never reaches the screen.
+        client = self.compact_xray_page()
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.reveal_xray_page_entry(client, client.get("/state"), "minecraft:block_69", add=False)
+
+        self.assertIn("Could not find X-Ray page entry 'minecraft:block_69'", str(raised.exception))
+
+    def test_compact_page_bridge_lets_a_drag_or_release_leave_the_screen(self) -> None:
+        # The bridge checks only presses and wheel turns: a drag or release on the right edge or below the screen
+        # reaches the page.
+        client = self.compact_xray_page()
+
+        for event in ("drag", "up", "release"):
+            for x, y in ((427, 100), (209, 260)):
+                with self.subTest(event=event, x=x, y=y):
+                    result = client.post("/mouse", {"event": event, "x": x, "y": y, "coordinateSpace": "gui", "button": 0})
+
+                    self.assertEqual({"ok": True, "handled": True}, result)
+
+    def test_compact_page_bridge_scales_window_pixels_to_the_gui_before_checking_a_click(self) -> None:
+        # At GUI scale 2, window pixel (853, 479) is GUI point (426.5, 239.5), on the screen's last pixel.
+        client = self.compact_xray_page()
+
+        self.assertEqual({"ok": True, "handled": True}, client.post("/mouse", {"event": "click", "x": 853, "y": 479, "button": 0}))
+
+    def test_compact_page_bridge_refuses_a_click_past_the_window_edge_as_the_bridge_answers(self) -> None:
+        # Window pixel (854, 480) is GUI point (427, 240), just past the screen's right and bottom edges.
+        client = self.compact_xray_page()
+
+        with self.assertRaises(SystemExit) as raised:
+            client.post("/mouse", {"event": "click", "x": 854, "y": 480, "button": 0})
+
+        prefix = "POST /mouse failed with HTTP 400: "
+        self.assertTrue(str(raised.exception).startswith(prefix), str(raised.exception))
+        self.assertEqual({"ok": False, "error": "point_off_screen"}, json.loads(str(raised.exception)[len(prefix):]))
+
+    def test_compact_page_bridge_turns_the_list_for_a_wheel_event_as_for_a_scroll(self) -> None:
+        scrolled, wheeled = self.compact_xray_page(), self.compact_xray_page()
+
+        scrolled.post("/mouse", {"event": "scroll", "x": 209, "y": 120, "coordinateSpace": "gui", "verticalAmount": -1})
+        wheeled.post("/mouse", {"event": "wheel", "x": 209, "y": 120, "coordinateSpace": "gui", "verticalAmount": -1})
+
+        self.assertEqual(60, wheeled.scroll)
+        self.assertEqual(1, wheeled.wheel_turns)
+        self.assertEqual(scrolled.get("/state"), wheeled.get("/state"))
+
+    def test_puts_back_an_empty_saved_cape_cone_hat_and_skin_name(self) -> None:
+        client = FakeClient()
+        client.cape_selected = ""
+        client.cone_selected = ""
+        client.skin_selected = ""
+
+        self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("", client.cape_selected)
+        self.assertEqual("", client.cone_selected)
+        self.assertEqual("", client.skin_selected)
+
+    def test_puts_the_restored_cape_cone_hat_and_skin_names_into_the_config_file(self) -> None:
+        # The picker clicks save each name they pick, so the restore has to save the one it puts back.
+        for saved in ("not-available.png", ""):
+            with self.subTest(saved=saved):
+                client = FakeClient()
+                client.cape_selected = saved
+                client.cone_selected = saved
+                client.skin_selected = saved
+
+                self.verifier.verify_legacy_clickgui(client)
+
+                self.assertEqual(
+                    {"cape_selected": saved, "cone_selected": saved, "skin_selected": saved},
+                    client.config_on_disk,
+                )
+
+    def test_x_ray_page_scrolls_past_sixty_four_wheel_events_to_a_block_on_a_long_list(self) -> None:
+        client = FakeClient()
+        client.xray_long_list = True
+        client.xray_page_scroll_max = 240
+        client.xray_page_barrier_scroll = 220
+        client.xray_opaque_blocks = [f"minecraft:acacia_{number}" for number in range(220)]
+        listed = list(client.xray_opaque_blocks)
+
+        proof = self.verifier.verify_legacy_clickgui(client)
+
+        self.assertFalse(proof["xrayEditBlocksExtraInput"]["afterRemoveContains"])
+        self.assertEqual(sorted(listed), sorted(client.xray_opaque_blocks))
+
+    def test_x_ray_page_scroll_stops_at_both_ends_when_the_wheel_no_longer_moves_the_list(self) -> None:
+        client = FakeClient()
+        client.xray_long_list = True
+        client.xray_page_scroll_max = 150
+        client.xray_page_barrier_scroll = 10_000
+        wheel_events = 0
+        post = client.post
+
+        def counting_post(path: str, payload: dict[str, Any]) -> dict[str, Any]:
+            nonlocal wheel_events
+            wheel_events += payload.get("event") == "scroll"
+            return post(path, payload)
+
+        client.post = counting_post  # type: ignore[method-assign]
+        state = client.get("/state")
+        client.page = "XRAY"
+        state = client.get("/state")
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.reveal_xray_page_entry(client, state, "minecraft:barrier", add=False)
+
+        self.assertIn("Could not find X-Ray page entry", str(raised.exception))
+        # A turn at each of the list's 151 scroll positions on the way down (the last no longer moves it), then as many up.
+        self.assertEqual(302, wheel_events)
+
+    def test_x_ray_checks_reach_a_block_past_the_rows_the_popup_and_page_show(self) -> None:
+        listed = [f"minecraft:acacia_{name}" for name in range(17)]
+        client = FakeClient()
+        client.xray_long_list = True
+        client.xray_opaque_blocks = list(listed)
+
+        self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual(sorted(listed), sorted(client.xray_opaque_blocks))
+
+    def test_a_failed_check_gives_back_a_listed_barrier_past_the_rows_the_popup_shows(self) -> None:
+        listed = [f"minecraft:acacia_{name}" for name in range(17)] + ["minecraft:barrier"]
+        client = FakeClient(ignore_hiders_page=True)
+        client.xray_long_list = True
+        client.xray_opaque_blocks = list(listed)
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("Hiders", str(raised.exception))
+        self.assertEqual(sorted(listed), sorted(client.xray_opaque_blocks))
+
+    def test_collapses_the_panels_it_expanded_after_putting_the_settings_back(self) -> None:
+        # The Nick Hider mapping stays when the check's own remove click is ignored, so putting the settings
+        # back has to reach the Nick Hider row again, in the Hiders panel the check had expanded.
+        client = FakeClient(collapsed_panels=("Hiders",))
+        client.ignore_nick_remove = 1
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("Nick Hider Edit Names remove expected", str(raised.exception))
+        self.assertEqual({}, client.nick_name_mappings)
+        self.assertEqual({"Hiders"}, client.collapsed_panels)
+
+    def test_writes_the_image_fixtures_where_the_client_lists_them_and_takes_only_those_out(self) -> None:
+        class WatchingClient(FakeClient):
+            """Notes every file in the config folder whenever the verifier asks for the state."""
+
+            def __init__(self, config_dir: Path) -> None:
+                super().__init__(ignore_slider=ignore_slider)
+                self.config_dir = config_dir
+                self.seen: set[str] = set()
+
+            def get(self, path: str) -> dict[str, Any]:
+                self.seen |= {file.relative_to(self.config_dir).as_posix() for file in self.config_dir.rglob("*") if file.is_file()}
+                return super().get(path)
+
+        for ignore_slider in (False, True):
+            with self.subTest(ignore_slider=ignore_slider), tempfile.TemporaryDirectory() as folder:
+                config_dir = Path(folder)
+                (config_dir / "images").mkdir()
+                (config_dir / "images" / "mine.png").write_bytes(b"mine")
+                (config_dir / "images" / "zz_floyd_verify_a.png").write_bytes(b"also mine")
+                client = WatchingClient(config_dir)
+
+                try:
+                    self.verifier.verify_legacy_clickgui(client, config_dir / "config.json")
+                except SystemExit:
+                    self.assertTrue(ignore_slider)
+
+                self.assertEqual(
+                    {
+                        "images/zz_floyd_verify_a.png", "images/zz_floyd_verify_b.png",
+                        "images/zz_floyd_cone_verify_a.png", "images/zz_floyd_cone_verify_b.png",
+                        "images/mine.png", "skins/zz_floyd_skin_verify_a.png", "skins/zz_floyd_skin_verify_b.png",
+                    },
+                    client.seen,
+                )
+                self.assertEqual(
+                    {"images/mine.png", "images/zz_floyd_verify_a.png"},
+                    {file.relative_to(config_dir).as_posix() for file in config_dir.rglob("*") if file.is_file()},
+                )
+                self.assertEqual(b"also mine", (config_dir / "images" / "zz_floyd_verify_a.png").read_bytes())
+
+    def test_puts_back_a_saved_skin_cape_and_cone_image_the_pickers_no_longer_list(self) -> None:
+        client = FakeClient()
+        client.skin_selected = "not-available.png"
+        client.cape_selected = "gone-cape.png"
+        client.cone_selected = "gone-cone.png"
+
+        self.verifier.verify_legacy_clickgui(client)
+
+        self.assertEqual("not-available.png", client.skin_selected)
+        self.assertEqual("gone-cape.png", client.cape_selected)
+        self.assertEqual("gone-cone.png", client.cone_selected)
+
+    def test_rejects_a_cape_previous_button_that_does_nothing_from_a_saved_name_the_picker_lacks(self) -> None:
+        client = FakeClient()
+        client.cape_selected = "gone-cape.png"
+        client.ignore_cape_previous = True
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.verify_legacy_clickgui(client)
+
+        self.assertIn("Cape page Previous click expected the cape before", str(raised.exception))
+        self.assertEqual("gone-cape.png", client.cape_selected)
+
+    def test_checks_cape_previous_against_the_cape_next_selected_and_restores_the_saved_name(self) -> None:
+        client = FakeClient()
+        client.cape_selected = "gone-cape.png"
+        self.verifier.open_cape_page(client, "floyd-verify-cape-page")
+
+        proof = self.verifier.verify_cape_page_controls(client)
+
+        self.assertEqual("gone-cape.png", proof["before"]["selected"])
+        self.assertEqual("zz_floyd_verify_a.png", proof["afterNext"]["selected"])
+        self.assertEqual("zz_floyd_verify_b.png", proof["afterPrevious"]["selected"])
+        self.assertEqual("gone-cape.png", proof["restored"]["selected"])
+        self.assertEqual("gone-cape.png", client.cape_selected)
+
+    def test_a_failed_fixture_write_leaves_no_partial_file_behind(self) -> None:
+        real_open = Path.open
+
+        class FailingHandle:
+            def __init__(self, handle: Any) -> None:
+                self.handle = handle
+
+            def __enter__(self) -> "FailingHandle":
+                return self
+
+            def __exit__(self, *exc: Any) -> None:
+                self.handle.close()
+
+            def write(self, data: bytes) -> int:
+                self.handle.write(data[:3])
+                self.handle.flush()
+                raise OSError("disk full")
+
+        def flaky_open(path: Path, mode: str = "r", *args: Any, **kwargs: Any) -> Any:
+            handle = real_open(path, mode, *args, **kwargs)
+            return FailingHandle(handle) if path.name == "zz_floyd_verify_b.png" else handle
+
+        with tempfile.TemporaryDirectory() as folder:
+            config_dir = Path(folder)
+            client = FakeClient()
+
+            with unittest.mock.patch.object(Path, "open", flaky_open), self.assertRaises(OSError):
+                self.verifier.verify_legacy_clickgui(client, config_dir / "config.json")
+
+            self.assertEqual([], [file for file in config_dir.rglob("*") if file.is_file()])
+
+    def test_leaves_a_fixture_the_user_already_has_alone_and_notes_only_the_ones_it_made(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            config_dir = Path(folder)
+            (config_dir / "images").mkdir()
+            (config_dir / "images" / "zz_floyd_verify_a.png").write_bytes(b"mine")
+            created: list[Path] = []
+
+            self.verifier.prepare_cape_verifier_assets(config_dir / "config.json", created)
+
+            self.assertNotIn(config_dir / "images" / "zz_floyd_verify_a.png", created)
+            self.assertEqual(b"mine", (config_dir / "images" / "zz_floyd_verify_a.png").read_bytes())
+            self.assertEqual(5, len(created))
+            self.assertTrue(all(path.read_bytes().startswith(b"\x89PNG") for path in created))
+
+    def test_clicks_an_expanded_panel_row_where_no_later_panel_covers_it(self) -> None:
+        # At 427x240 Theme's header is drawn over the lower part of the expanded Render panel: the middle
+        # of its X-Ray row, (82.5, 64), is Theme's header.
+        client = StockCompactBrowserClient()
+        state = client.get("/state")
+        self.assertEqual(("Theme", "header", None), client.hit(82.5, 64.0))
+
+        result = self.verifier.click_browser_entry(client, state, "X-Ray", button=0)
+
+        self.assertTrue(result["handled"])
+        self.assertEqual(1, len(client.clicks))
+        click = client.clicks[0]
+        self.assertEqual(("Render", "row", "X-Ray"), client.hit(click["x"], click["y"]))
+        self.assertEqual(0, click["button"])
+
+    def test_scrolls_a_panel_over_a_point_no_later_panel_covers(self) -> None:
+        client = StockCompactBrowserClient()
+        state = client.get("/state")
+        render_header = state["legacyGui"]["moduleBrowser"]["headers"][0]
+
+        wheel = self.verifier.browser_wheel_payload(state, "Render", render_header["bounds"], 1)
+
+        self.assertEqual("scroll", wheel["event"])
+        self.assertEqual(("Render", "header", None), client.hit(wheel["x"], wheel["y"]))
+
+    def test_refuses_to_click_a_row_that_later_panels_fully_cover(self) -> None:
+        client = StockCompactBrowserClient()
+        state = client.get("/state")
+        # A Theme panel as wide as the screen, drawn over every Render row.
+        state["legacyGui"]["moduleBrowser"]["headers"][2]["bounds"] = {"left": 0, "top": 54, "right": 427, "bottom": 100}
+
+        with self.assertRaises(SystemExit) as raised:
+            self.verifier.click_browser_entry(client, state, "X-Ray", button=0)
+
+        self.assertIn("covered by the panels drawn above it", str(raised.exception))
+        self.assertEqual([], client.clicks)
+
 
 class FakeClient:
     latest: "FakeClient"
+    # Settings whose value the client keeps in its config file: the picker clicks save it, the bridge's setSetting
+    # only when the request says "persist".
+    SAVED_SELECTIONS = ("cape_selected", "cone_selected", "skin_selected")
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        object.__setattr__(self, name, value)
+        if name in self.SAVED_SELECTIONS and not self.__dict__.get("bridge_write", False):
+            self.config_on_disk[name] = value
 
     def __init__(
         self,
@@ -762,9 +1459,37 @@ class FakeClient:
         ignore_cape_page: bool = False,
         ignore_cone_page: bool = False,
         ignore_player_size_page: bool = False,
+        collapsed_panels: tuple[str, ...] = (),
     ) -> None:
         FakeClient.latest = self
-        self.screen = "com.odtheking.odin.clickgui.LegacyFloydClickGUI"
+        self.config_on_disk: dict[str, str] = {}
+        self.bridge_write = False
+        # Entries the user already had: the verifier's own rows never list or remove these, and a removal that
+        # is logged here would have lost their color or place.
+        self.user_entries: set[str] = set()
+        self.removed_entries: list[str] = []
+        self.ignore_nick_remove = 0
+        self.ignore_mob_remove = 0
+        self.ignore_f5_distance = False
+        # A long X-Ray block list: the barrier's row is listed only while the Add Block field is filtered to
+        # it (popup) or once the page has been scrolled to it (page).
+        self.xray_long_list = False
+        self.xray_page_scroll = 0
+        # How far the X-Ray page's wheel can scroll, and the scroll position that brings the barrier's row into view.
+        self.xray_page_scroll_max = 3
+        self.xray_page_barrier_scroll = 2
+        # Long mob filter and name mapping lists: the verifier's own row is out of view, and the popup lists it
+        # only while the Add Name (or Original) field is focused and holds a part of the name.
+        self.mob_long_list = False
+        self.mapping_long_list = False
+        # How far the Mob ESP Filters and Name Mappings pages' lists are scrolled, and the filter whose color picker
+        # the Mob ESP Filters page has open under its row.
+        self.mob_page_scroll = 0
+        self.mapping_page_scroll = 0
+        self.mob_page_expanded: str | None = None
+        # The cape page's Previous button reports a click that it handled without changing the selection.
+        self.ignore_cape_previous = False
+        self.screen = "gg.floyd.clickgui.LegacyFloydClickGUI"
         self.screen_title: str | None = None
         self.page = "HUB"
         self.xray_enabled = False
@@ -773,7 +1498,7 @@ class FakeClient:
         self.expanded_xray_blocks = False
         self.mob_enabled = False
         self.mob_tracers = False
-        self.mob_hitboxes = False
+        self.mob_highlight = "Outline"
         self.mob_star_mobs = False
         self.mob_default_chroma = False
         self.mob_name_filters: list[str] = []
@@ -783,6 +1508,8 @@ class FakeClient:
         self.editing_string = False
         self.server_id_hider = False
         self.profile_id_hider = False
+        self.player_esp_enabled = False
+        self.screen_requests: list[str] = []
         self.borderless_windowed = False
         self.camera_speed = 1.0
         self.freelook_distance = 4.0
@@ -854,6 +1581,8 @@ class FakeClient:
         self.active_action_input: str | None = None
         self.action_input_buffer = ""
         self.popup: dict[str, Any] | None = None
+        self.collapsed_panels = set(collapsed_panels)
+        self.panel_toggles: list[str] = []
         self.toggle_mob_on_right_click = toggle_mob_on_right_click
         self.omit_xray_extra = omit_xray_extra
         self.ignore_popup_toggle = ignore_popup_toggle
@@ -885,6 +1614,54 @@ class FakeClient:
         self.ignore_cone_page = ignore_cone_page
         self.ignore_player_size_page = ignore_player_size_page
 
+    def temp_entry(self, names: Any, prefix: str) -> str | None:
+        """The entry the verifier added under `prefix`, never one of the user's."""
+        return next((name for name in names if name.startswith(prefix) and name not in self.user_entries), None)
+
+    def remove_temp_entry(self, names: Any, prefix: str) -> None:
+        """A click on the remove button of the verifier's own row."""
+        name = self.temp_entry(names, prefix)
+        if name is None:
+            return
+        if isinstance(names, dict):
+            self.remove_mapping(name)
+        else:
+            self.remove_mob_filter(name)
+
+    def remove_mob_filter(self, name: str) -> None:
+        """FloydMobEsp.removeNameFilter: takes out every filter equal to `name` ignoring case."""
+        removed = [entry for entry in self.mob_name_filters if java_equals_ignore_case(entry, name)]
+        self.mob_name_filters[:] = [entry for entry in self.mob_name_filters if entry not in removed]
+        self.removed_entries.extend(removed)
+
+    def remove_mapping(self, real_name: str) -> None:
+        """FloydNickHider.removeNameMapping: takes out the first mapping whose name equals `real_name` ignoring case."""
+        key = next((key for key in self.nick_name_mappings if java_equals_ignore_case(key, real_name)), None)
+        if key is not None:
+            self.nick_name_mappings.pop(key)
+            self.removed_entries.append(key)
+
+    # The popups show this many rows of the entries that contain what was typed in their input.
+    POPUP_VISIBLE_ROWS = 12
+
+    def mob_row_listed(self, name: str) -> bool:
+        query = self.action_input_buffer.strip()
+        if not self.mob_long_list:
+            return True
+        matching = sorted((n for n in self.mob_name_filters if java_contains_ignore_case(n, query)), key=str.lower)
+        return self.active_action_input == "MOB_ADD_NAME" and query != "" and name in matching[: self.POPUP_VISIBLE_ROWS]
+
+    def mapping_row_listed(self, name: str) -> bool:
+        query = self.mapping_original_buffer.strip()
+        if not self.mapping_long_list:
+            return True
+        matching = sorted((n for n in self.nick_name_mappings if java_contains_ignore_case(n, query)), key=str.lower)
+        return self.mapping_focused_field == "ORIGINAL" and query != "" and name in matching[: self.POPUP_VISIBLE_ROWS]
+
+    def xray_row_listed(self, block_id: str) -> bool:
+        query = self.action_input_buffer.strip().lower()
+        return not self.xray_long_list or (self.active_action_input == "XRAY_ADD_BLOCK" and query != "" and query in block_id)
+
     def get(self, path: str) -> dict[str, Any]:
         if path != "/state":
             raise AssertionError(path)
@@ -892,7 +1669,7 @@ class FakeClient:
 
     def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
         if path == "/action":
-            return {"ok": True}
+            return self.action(payload)
         if path == "/screenshot":
             return {"ok": True, "path": payload.get("fileName", "fake.png"), "screen": self.screen}
         if path == "/type":
@@ -954,22 +1731,29 @@ class FakeClient:
                 self.popup = self.xray_popup()
             elif self.popup is not None and self.popup.get("displayName") == "Mob ESP":
                 self.popup = self.mob_popup()
-            elif self.popup is not None and self.popup.get("displayName") == "Neck Hider":
-                self.popup = self.neck_hider_popup()
+            elif self.popup is not None and self.popup.get("displayName") == "Nick Hider":
+                self.popup = self.nick_hider_popup()
             elif self.page == "CONE_HAT":
                 self.popup = None
             else:
                 self.popup = self.instance_popup()
             return {"ok": True, "handled": handled}
         if path == "/screen":
-            if payload.get("screen") == "close":
+            name = payload.get("screen")
+            self.screen_requests.append(name)
+            if name == "close":
                 self.screen = ""
                 self.screen_title = None
                 self.popup = None
-            else:
-                self.screen = "com.odtheking.odin.clickgui.LegacyFloydClickGUI"
+            elif name in ("floyd", "floydaddons", "legacy", "legacygui", "oldgui"):
+                # Same as /fa: the primary settings screen, not the legacy GUI.
+                self.screen = "gg.floyd.clickgui.FloydSettingsScreen"
                 self.screen_title = None
-                self.page = "HUB"
+                self.popup = None
+            elif name in ("legacyhub", "legacybrowser"):
+                self.screen = "gg.floyd.clickgui.LegacyFloydClickGUI"
+                self.screen_title = None
+                self.page = "HUB" if name == "legacyhub" else "MODULE_BROWSER"
                 self.popup = None
                 self.expanded_xray_blocks = False
                 self.expanded_mob_filters = False
@@ -983,6 +1767,11 @@ class FakeClient:
                 self.action_input_buffer = ""
                 self.text_editor_title = None
                 self.pending_mapping_real = None
+                self.mob_page_scroll = 0
+                self.mapping_page_scroll = 0
+                self.mob_page_expanded = None
+            else:
+                return {"ok": False, "error": "unknown_screen"}
             return {"ok": True}
         if path != "/mouse":
             raise AssertionError(path)
@@ -991,8 +1780,28 @@ class FakeClient:
         y = payload["y"]
         button = payload["button"]
         handled = False
-        if self.page == "HUB" and inside(x, y, self.hub_button()):
-            self.page = "CLICK_GUI"
+        if self.screen != "gg.floyd.clickgui.LegacyFloydClickGUI":
+            return {"ok": True, "handled": False}
+        if payload.get("event") == "scroll":
+            amount = int(payload["verticalAmount"])
+            if self.page == "XRAY":
+                self.xray_page_scroll = max(0, min(self.xray_page_scroll_max, self.xray_page_scroll - amount))
+            elif self.page == "MOB_ESP_FILTERS":
+                step = self.PAGE_WHEEL_ROWS * self.MOB_PAGE_ROW
+                self.mob_page_scroll = max(0, min(self.mob_page_max_scroll(), self.mob_page_scroll - amount * step))
+            elif self.page == "NAME_MAPPINGS":
+                step = self.PAGE_WHEEL_ROWS * self.MAPPING_PAGE_ROW
+                self.mapping_page_scroll = max(0, min(self.mapping_page_max_scroll(), self.mapping_page_scroll - amount * step))
+            else:
+                return {"ok": True, "handled": False}
+            return {"ok": True, "handled": True}
+        header = self.browser_header_at(x, y) if self.page == "MODULE_BROWSER" and button == 1 else None
+        if header is not None:
+            self.collapsed_panels ^= {header}
+            self.panel_toggles.append(header)
+            handled = True
+        elif self.page == "HUB" and inside(x, y, self.hub_button()):
+            self.screen = "gg.floyd.clickgui.ClickGUI"
             handled = True
         elif self.page == "HUB" and inside(x, y, self.hub_edit_ui_button()):
             self.page = "GUI_STYLE"
@@ -1006,7 +1815,7 @@ class FakeClient:
         elif self.page == "HUB" and inside(x, y, self.hub_cosmetic_label()):
             self.page = "COSMETIC"
             handled = True
-        elif self.page == "HUB" and inside(x, y, self.hub_neck_hider_label()):
+        elif self.page == "HUB" and inside(x, y, self.hub_nick_hider_label()):
             self.page = "NICK_HIDER"
             handled = True
         elif self.page == "NICK_HIDER" and inside(x, y, self.nick_hider_player_size_bounds()):
@@ -1015,13 +1824,11 @@ class FakeClient:
         elif self.page == "NICK_HIDER" and inside(x, y, self.nick_hider_edit_names_bounds()):
             self.page = "NAME_MAPPINGS"
             handled = True
-        elif self.page == "NAME_MAPPINGS" and inside(x, y, self.name_mapping_page_add_manual_bounds()):
-            self.text_editor_title = "Map Real Name"
-            handled = True
-        elif self.page == "NAME_MAPPINGS" and inside(x, y, self.name_mapping_page_reveal_bounds()):
-            handled = True
-        elif self.page == "NAME_MAPPINGS" and inside(x, y, self.name_mapping_page_remove_bounds()):
-            self.nick_name_mappings.pop("FloydPageReal", None)
+        elif self.page == "NAME_MAPPINGS" and (hit := self.page_hit(self.name_mapping_page_entries(), self.MAPPING_PAGE_VIEWPORT, x, y)):
+            if hit["kind"] == "ADD_MANUAL":
+                self.text_editor_title = "Map Real Name"
+            elif hit["kind"] == "REMOVE":
+                self.remove_mapping(hit["realName"])
             handled = True
         elif self.page == "PLAYER_SIZE" and inside(x, y, self.player_size_page_toggle_bounds()):
             if not self.ignore_player_size_page:
@@ -1102,9 +1909,13 @@ class FakeClient:
             if not self.ignore_hiders_page:
                 self.hide_potion_effects = not self.hide_potion_effects
             handled = True
-        elif self.page == "HIDERS" and inside(x, y, self.hiders_third_person_crosshair_bounds()):
+        elif self.page == "HIDERS" and inside(x, y, self.hiders_server_id_bounds()):
             if not self.ignore_hiders_page:
-                self.third_person_crosshair = not self.third_person_crosshair
+                self.server_id_hider = not self.server_id_hider
+            handled = True
+        elif self.page == "HIDERS" and inside(x, y, self.hiders_profile_id_bounds()):
+            if not self.ignore_hiders_page:
+                self.profile_id_hider = not self.profile_id_hider
             handled = True
         elif self.page == "HIDERS" and inside(x, y, self.hiders_remove_falling_blocks_bounds()):
             if not self.ignore_hiders_page:
@@ -1152,9 +1963,10 @@ class FakeClient:
             if not self.ignore_mob_esp_page:
                 self.mob_tracers = not self.mob_tracers
             handled = True
-        elif self.page == "MOB_ESP" and inside(x, y, self.mob_esp_hitboxes_page_bounds()):
+        elif self.page == "MOB_ESP" and inside(x, y, self.mob_esp_highlight_page_bounds()):
             if not self.ignore_mob_esp_page:
-                self.mob_hitboxes = not self.mob_hitboxes
+                highlights = ["Outline", "Box", "None"]
+                self.mob_highlight = highlights[(highlights.index(self.mob_highlight) + 1) % len(highlights)]
             handled = True
         elif self.page == "MOB_ESP" and inside(x, y, self.mob_esp_star_page_bounds()):
             if not self.ignore_mob_esp_page:
@@ -1173,16 +1985,15 @@ class FakeClient:
         elif self.page == "MOB_ESP" and inside(x, y, self.mob_esp_edit_filters_page_bounds()):
             self.page = "MOB_ESP_FILTERS"
             handled = True
-        elif self.page == "MOB_ESP_FILTERS" and inside(x, y, self.mob_filter_page_add_name_bounds()):
-            self.text_editor_title = "Add Mob Name Filter"
-            handled = True
-        elif self.page == "MOB_ESP_FILTERS" and inside(x, y, self.mob_filter_page_color_bounds()):
-            handled = True
-        elif self.page == "MOB_ESP_FILTERS" and inside(x, y, self.mob_filter_page_chroma_bounds()):
-            handled = True
-        elif self.page == "MOB_ESP_FILTERS" and inside(x, y, self.mob_filter_page_remove_bounds()):
-            if "FloydPageMob" in self.mob_name_filters:
-                self.mob_name_filters.remove("FloydPageMob")
+        elif self.page == "MOB_ESP_FILTERS" and (hit := self.page_hit(self.mob_filter_page_entries(), self.MOB_PAGE_VIEWPORT, x, y)):
+            if hit["kind"] == "ADD_MANUAL_NAME":
+                self.text_editor_title = "Add Mob Name Filter"
+            elif hit["kind"] == "COLOR":
+                self.mob_page_expanded = None if self.mob_page_expanded == hit["key"] else hit["key"]
+            elif hit["kind"] == "REMOVE_NAME":
+                self.remove_mob_filter(hit["key"])
+                if self.mob_page_expanded is not None and java_equals_ignore_case(self.mob_page_expanded, hit["key"]):
+                    self.mob_page_expanded = None
             handled = True
         elif self.page == "COSMETIC" and inside(x, y, self.cosmetic_custom_skin_bounds()):
             if not self.ignore_cosmetic_page:
@@ -1219,7 +2030,7 @@ class FakeClient:
                 self.cape_selected = self.cape_available[(index + 1) % len(self.cape_available)]
             handled = True
         elif self.page == "CAPE" and inside(x, y, self.cape_page_previous_bounds()):
-            if not self.ignore_cape_page:
+            if not self.ignore_cape_page and not self.ignore_cape_previous:
                 index = self.cape_available.index(self.cape_selected) if self.cape_selected in self.cape_available else 0
                 self.cape_selected = self.cape_available[(index - 1) % len(self.cape_available)]
             handled = True
@@ -1295,11 +2106,12 @@ class FakeClient:
                 bounds = self.render_time_bounds()
                 self.render_time_value = ((x - bounds["left"]) / (bounds["right"] - bounds["left"])) * 100.0
             handled = True
-        elif self.page == "RENDER" and inside(x, y, self.render_server_id_bounds()):
-            self.server_id_hider = not self.server_id_hider
+        elif self.page == "RENDER" and inside(x, y, self.render_player_esp_bounds()):
+            if not self.ignore_render_page_time:
+                self.player_esp_enabled = not self.player_esp_enabled
             handled = True
-        elif self.page == "RENDER" and inside(x, y, self.render_profile_id_bounds()):
-            self.profile_id_hider = not self.profile_id_hider
+        elif self.page == "RENDER" and inside(x, y, self.render_crosshair_bounds()):
+            self.third_person_crosshair = not self.third_person_crosshair
             handled = True
         elif self.page == "RENDER" and inside(x, y, self.render_xray_toggle_bounds()):
             self.xray_enabled = not self.xray_enabled
@@ -1315,6 +2127,7 @@ class FakeClient:
             handled = True
         elif self.page == "RENDER" and inside(x, y, self.render_edit_blocks_bounds()):
             self.page = "XRAY"
+            self.xray_page_scroll = 0
             handled = True
         elif self.page == "RENDER" and inside(x, y, self.render_hiders_bounds()):
             self.page = "HIDERS"
@@ -1358,7 +2171,7 @@ class FakeClient:
         elif self.color_picker_open and inside(x, y, self.color_picker_apply_bounds()):
             self.color_picker_open = False
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.xray_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.xray_bounds()):
             if button == 0:
                 self.xray_enabled = not self.xray_enabled
             self.expanded_xray_blocks = False
@@ -1366,7 +2179,7 @@ class FakeClient:
             self.action_input_buffer = ""
             self.popup = self.xray_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.mob_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.mob_bounds()):
             if button == 0 or self.toggle_mob_on_right_click:
                 self.mob_enabled = not self.mob_enabled
             self.expanded_mob_filters = False
@@ -1375,7 +2188,7 @@ class FakeClient:
             self.action_input_buffer = ""
             self.popup = self.mob_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.stalk_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.stalk_bounds()):
             if button == 0:
                 self.stalk_target = ""
             self.expanded_stalk_target = False
@@ -1384,29 +2197,29 @@ class FakeClient:
             self.action_input_buffer = ""
             self.popup = self.stalk_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.inventory_hud_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.inventory_hud_bounds()):
             self.popup = self.inventory_hud_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.custom_scoreboard_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.custom_scoreboard_bounds()):
             self.popup = self.custom_scoreboard_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.neck_hider_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.nick_hider_bounds()):
             self.expanded_name_mappings = False
             self.mapping_focused_field = None
             self.mapping_original_buffer = ""
             self.mapping_fake_buffer = ""
-            self.popup = self.neck_hider_popup()
+            self.popup = self.nick_hider_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.cape_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.cape_bounds()):
             self.popup = self.cape_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.cone_hat_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.cone_hat_bounds()):
             self.popup = self.cone_hat_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.custom_skin_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.custom_skin_bounds()):
             self.popup = self.custom_skin_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.player_size_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.player_size_bounds()):
             self.popup = self.player_size_popup()
             handled = True
         elif self.popup is not None and self.popup.get("displayName") == "X-Ray" and inside(x, y, self.opacity_bounds()):
@@ -1471,26 +2284,31 @@ class FakeClient:
             self.active_action_input = "MOB_ADD_NAME"
             self.popup = self.mob_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Mob ESP" and self.expanded_mob_filters and inside(x, y, self.mob_verifier_remove_bounds()):
-            if "FloydVerifierMob" in self.mob_name_filters:
-                self.mob_name_filters.remove("FloydVerifierMob")
+        elif self.popup is not None and self.popup.get("displayName") == "Mob ESP" and self.expanded_mob_filters and inside(x, y, self.mob_verifier_remove_bounds()) and (
+            self.temp_entry(self.mob_name_filters, "FloydVerifierMob") is None
+            or self.mob_row_listed(self.temp_entry(self.mob_name_filters, "FloydVerifierMob"))
+        ):
+            if self.ignore_mob_remove > 0:
+                self.ignore_mob_remove -= 1
+            else:
+                self.remove_temp_entry(self.mob_name_filters, "FloydVerifierMob")
             self.popup = self.mob_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.instance_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.instance_bounds()):
             if button == 0:
                 self.instance_title = ""
             self.popup = self.instance_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.freecam_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.freecam_bounds()):
             self.popup = self.freecam_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.freelook_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.freelook_bounds()):
             self.popup = self.freelook_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.f5_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.f5_bounds()):
             self.popup = self.f5_popup()
             handled = True
-        elif self.page == "CLICK_GUI" and inside(x, y, self.no_armor_bounds()):
+        elif self.page == "MODULE_BROWSER" and inside(x, y, self.no_armor_bounds()):
             if button == 0 and not self.ignore_selector:
                 self.no_armor_target = "Self" if self.no_armor_target == "Off" else "Off"
             self.popup = self.no_armor_popup()
@@ -1532,7 +2350,7 @@ class FakeClient:
             self.popup = self.f5_popup()
             handled = True
         elif self.popup is not None and self.popup.get("displayName") == "F5 Customizer" and inside(x, y, self.f5_distance_bounds()):
-            if not self.ignore_camera_slider:
+            if not self.ignore_camera_slider and not self.ignore_f5_distance:
                 bounds = self.f5_distance_bounds()
                 self.f5_distance = 1.0 + ((x - (bounds["left"] + 8)) / (bounds["right"] - bounds["left"] - 16)) * 19.0
             self.popup = self.f5_popup()
@@ -1592,19 +2410,19 @@ class FakeClient:
             self.expanded_stalk_color = True
             self.popup = self.stalk_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Neck Hider" and inside(x, y, self.name_mappings_extra_bounds()):
+        elif self.popup is not None and self.popup.get("displayName") == "Nick Hider" and inside(x, y, self.name_mappings_extra_bounds()):
             self.expanded_name_mappings = not self.expanded_name_mappings
-            self.popup = self.neck_hider_popup()
+            self.popup = self.nick_hider_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Neck Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_original_bounds()):
+        elif self.popup is not None and self.popup.get("displayName") == "Nick Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_original_bounds()):
             self.mapping_focused_field = "ORIGINAL"
-            self.popup = self.neck_hider_popup()
+            self.popup = self.nick_hider_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Neck Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_fake_bounds()):
+        elif self.popup is not None and self.popup.get("displayName") == "Nick Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_fake_bounds()):
             self.mapping_focused_field = "FAKE"
-            self.popup = self.neck_hider_popup()
+            self.popup = self.nick_hider_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Neck Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_save_bounds()):
+        elif self.popup is not None and self.popup.get("displayName") == "Nick Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_save_bounds()):
             real = self.mapping_original_buffer.strip()
             fake = self.mapping_fake_buffer.strip()
             if real and fake and not self.ignore_name_mapping_save:
@@ -1612,11 +2430,17 @@ class FakeClient:
             self.mapping_original_buffer = ""
             self.mapping_fake_buffer = ""
             self.mapping_focused_field = "ORIGINAL"
-            self.popup = self.neck_hider_popup()
+            self.popup = self.nick_hider_popup()
             handled = True
-        elif self.popup is not None and self.popup.get("displayName") == "Neck Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_remove_bounds()):
-            self.nick_name_mappings.pop("FloydVerifierReal", None)
-            self.popup = self.neck_hider_popup()
+        elif self.popup is not None and self.popup.get("displayName") == "Nick Hider" and self.expanded_name_mappings and inside(x, y, self.name_mapping_remove_bounds()) and (
+            self.temp_entry(self.nick_name_mappings, "FloydVerifierReal") is None
+            or self.mapping_row_listed(self.temp_entry(self.nick_name_mappings, "FloydVerifierReal"))
+        ):
+            if self.ignore_nick_remove > 0:
+                self.ignore_nick_remove -= 1
+            else:
+                self.remove_temp_entry(self.nick_name_mappings, "FloydVerifierReal")
+            self.popup = self.nick_hider_popup()
             handled = True
         elif self.popup is not None and self.popup.get("displayName") == "Cape" and inside(x, y, self.cape_image_bounds()):
             if not self.ignore_cape_cycle:
@@ -1668,22 +2492,45 @@ class FakeClient:
             and inside(x, y, self.inventory_hud_layout_bounds())
         ):
             if not self.ignore_hud_layout:
-                self.screen = "com.odtheking.odin.clickgui.HudManager"
+                self.screen = "gg.floyd.clickgui.HudManager"
                 self.screen_title = "HUD Manager"
                 self.popup = None
             handled = True
         return {"ok": True, "handled": handled}
+
+    def action(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """The bridge's setModuleEnabled/setSetting actions for the modules the verifier restores."""
+        if payload.get("action") == "setModuleEnabled":
+            field = {"x-ray": "xray_enabled", "mob esp": "mob_enabled"}[payload["module"]]
+            setattr(self, field, bool(payload["enabled"]))
+        elif payload.get("action") == "setSetting":
+            field = {
+                ("x-ray", "Opacity"): "xray_opacity",
+                ("mob esp", "Tracers"): "mob_tracers",
+                ("freelook", "Distance"): "freelook_distance",
+                ("custom cape", "Image"): "cape_selected",
+                ("cone hat", "Image"): "cone_selected",
+                ("custom skin", "Skin"): "skin_selected",
+            }[(payload["module"], payload["setting"])]
+            self.bridge_write = True
+            setattr(self, field, payload["value"])
+            self.bridge_write = False
+            if payload.get("persist") and field in self.SAVED_SELECTIONS:
+                self.config_on_disk[field] = payload["value"]
+        return {"ok": True}
 
     def state(self) -> dict[str, Any]:
         return {
             "screen": self.screen,
             "screenTitle": self.screen_title,
             "render": {
-                "xray": {"xrayEnabled": self.xray_enabled, "opacity": self.xray_opacity, "opaqueBlocks": list(self.xray_opaque_blocks)},
+                "xray": {"enabled": self.xray_enabled, "opacity": self.xray_opacity, "opaqueBlocks": list(self.xray_opaque_blocks)},
+                "playerEsp": {"enabled": self.player_esp_enabled},
                 "mobEsp": {
                     "enabled": self.mob_enabled,
                     "tracers": self.mob_tracers,
-                    "hitboxes": self.mob_hitboxes,
+                    "highlight": self.mob_highlight,
+                    "hitboxes": self.mob_highlight == "Box",
                     "starMobs": self.mob_star_mobs,
                     "nameFilters": list(self.mob_name_filters),
                     "typeFilters": [],
@@ -1795,21 +2642,33 @@ class FakeClient:
             },
             "legacyGui": {
                 "page": self.page,
+                "panel": {"left": 0, "top": 0, "right": 1920, "bottom": 1080} if self.page == "MODULE_BROWSER" else None,
+                "screen": {"left": 0, "top": 0, "right": 1920, "bottom": 1080},
                 "labels": {
                     "Render": self.hub_render_label(),
                     "Camera": self.hub_camera_label(),
                     "Cosmetic": self.hub_cosmetic_label(),
-                    "Neck Hider": self.hub_neck_hider_label(),
+                    "Nick Hider": self.hub_nick_hider_label(),
                 },
                 "rows": self.page_rows(),
                 "textEditor": self.text_editor_title,
                 "renderEditor": {"entries": self.render_page_entries() if self.page == "RENDER" else [], "activeSlider": None, "titleFocused": self.editing_string},
-                "xrayEditor": {"entries": self.xray_page_entries() if self.page == "XRAY" else []},
+                "xrayEditor": {
+                    "entries": self.xray_page_entries() if self.page == "XRAY" else [],
+                    "scroll": self.xray_page_scroll,
+                    "viewport": dict(self.XRAY_PAGE_VIEWPORT) if self.page == "XRAY" else None,
+                },
                 "mobFilterEditor": {
                     "entries": self.mob_filter_page_entries() if self.page == "MOB_ESP_FILTERS" else [],
-                    "expandedColor": {"key": "FloydPageMob", "isName": True} if self.page == "MOB_ESP_FILTERS" and "FloydPageMob" in self.mob_name_filters else None,
+                    "scroll": self.mob_page_scroll,
+                    "viewport": dict(self.MOB_PAGE_VIEWPORT) if self.page == "MOB_ESP_FILTERS" else None,
+                    "expandedColor": {"key": self.mob_page_expanded, "isName": True} if self.page == "MOB_ESP_FILTERS" and self.mob_page_expanded else None,
                 },
-                "nameMappingEditor": {"entries": self.name_mapping_page_entries() if self.page == "NAME_MAPPINGS" else []},
+                "nameMappingEditor": {
+                    "entries": self.name_mapping_page_entries() if self.page == "NAME_MAPPINGS" else [],
+                    "scroll": self.mapping_page_scroll,
+                    "viewport": dict(self.MAPPING_PAGE_VIEWPORT) if self.page == "NAME_MAPPINGS" else None,
+                },
                 "animationsEditor": {"entries": self.animations_page_entries() if self.page == "ANIMATIONS" else []},
                 "mobEspEditor": {"entries": self.mob_esp_page_entries() if self.page == "MOB_ESP" else []},
                 "cameraEditor": {"entries": self.camera_page_entries() if self.page == "CAMERA" else []},
@@ -1848,27 +2707,53 @@ class FakeClient:
                     ]
                 },
                 "moduleBrowser": {
+                    "headers": [
+                        {"category": category, "bounds": self.browser_header_bounds(index), "collapsed": category in self.collapsed_panels, "scroll": 0}
+                        for index, category in enumerate(BROWSER_PANELS)
+                    ],
                     "entries": [
-                        {"displayName": "X-Ray", "bounds": self.xray_bounds()},
-                        {"displayName": "Mob ESP", "bounds": self.mob_bounds()},
-                        {"displayName": "Stalk Player", "bounds": self.stalk_bounds()},
-                        {"displayName": "Inventory HUD", "bounds": self.inventory_hud_bounds()},
-                        {"displayName": "Custom Scoreboard", "bounds": self.custom_scoreboard_bounds()},
-                        {"displayName": "Instance Name", "bounds": self.instance_bounds()},
-                        {"displayName": "Freecam", "bounds": self.freecam_bounds()},
-                        {"displayName": "Freelook", "bounds": self.freelook_bounds()},
-                        {"displayName": "F5 Customizer", "bounds": self.f5_bounds()},
-                        {"displayName": "Neck Hider", "bounds": self.neck_hider_bounds()},
-                        {"displayName": "No Armor", "bounds": self.no_armor_bounds()},
-                        {"displayName": "Cape", "bounds": self.cape_bounds()},
-                        {"displayName": "Cone Hat", "bounds": self.cone_hat_bounds()},
-                        {"displayName": "Custom Skin", "bounds": self.custom_skin_bounds()},
-                        {"displayName": "Player Size", "bounds": self.player_size_bounds()},
-                    ]
+                        {"category": category, **entry}
+                        for category, rows in BROWSER_PANELS.items()
+                        if category not in self.collapsed_panels
+                        for entry in self.browser_entries()
+                        if entry["displayName"] in rows
+                    ],
                 },
                 "modulePopup": self.popup,
             },
         }
+
+    def browser_entries(self) -> list[dict[str, Any]]:
+        return [
+            {"displayName": "X-Ray", "bounds": self.xray_bounds()},
+            {"displayName": "Mob ESP", "bounds": self.mob_bounds()},
+            {"displayName": "Stalk Player", "bounds": self.stalk_bounds()},
+            {"displayName": "Inventory HUD", "bounds": self.inventory_hud_bounds()},
+            {"displayName": "Custom Scoreboard", "bounds": self.custom_scoreboard_bounds()},
+            {"displayName": "Instance Name", "bounds": self.instance_bounds()},
+            {"displayName": "Freecam", "bounds": self.freecam_bounds()},
+            {"displayName": "Freelook", "bounds": self.freelook_bounds()},
+            {"displayName": "F5 Customizer", "bounds": self.f5_bounds()},
+            {"displayName": "Nick Hider", "bounds": self.nick_hider_bounds()},
+            {"displayName": "No Armor", "bounds": self.no_armor_bounds()},
+            {"displayName": "Cape", "bounds": self.cape_bounds()},
+            {"displayName": "Cone Hat", "bounds": self.cone_hat_bounds()},
+            {"displayName": "Custom Skin", "bounds": self.custom_skin_bounds()},
+            {"displayName": "Player Size", "bounds": self.player_size_bounds()},
+        ]
+
+    @staticmethod
+    def browser_header_bounds(index: int) -> dict[str, int]:
+        # Off to the right of every clickable fake control, above every browser row.
+        return {"left": 1700 + 110 * index, "top": 20, "right": 1800 + 110 * index, "bottom": 44}
+
+    def browser_header_at(self, x: float, y: float) -> str | None:
+        return next((category for index, category in enumerate(BROWSER_PANELS) if inside(x, y, self.browser_header_bounds(index))), None)
+
+    @staticmethod
+    def unclicked_bounds(index: int) -> dict[str, int]:
+        # Popup rows the verifier only reads, stacked where no fake control can catch a stray click.
+        return {"left": 1400, "top": 100 + 20 * index, "right": 1650, "bottom": 118 + 20 * index}
 
     @staticmethod
     def hub_button() -> dict[str, int]:
@@ -1891,15 +2776,19 @@ class FakeClient:
         return {"left": 907, "top": 532, "right": 1013, "bottom": 555}
 
     @staticmethod
-    def hub_neck_hider_label() -> dict[str, int]:
+    def hub_nick_hider_label() -> dict[str, int]:
         return {"left": 893, "top": 600, "right": 1027, "bottom": 623}
 
     @staticmethod
-    def render_server_id_bounds() -> dict[str, int]:
-        return {"left": 360, "top": 56, "right": 600, "bottom": 74}
+    def render_player_esp_bounds() -> dict[str, int]:
+        return {"left": 360, "top": 56, "right": 526, "bottom": 74}
 
     @staticmethod
-    def render_profile_id_bounds() -> dict[str, int]:
+    def render_player_esp_config_bounds() -> dict[str, int]:
+        return {"left": 530, "top": 56, "right": 596, "bottom": 74}
+
+    @staticmethod
+    def render_crosshair_bounds() -> dict[str, int]:
         return {"left": 360, "top": 79, "right": 600, "bottom": 97}
 
     @staticmethod
@@ -1963,8 +2852,9 @@ class FakeClient:
 
     def render_page_entries(self) -> list[dict[str, Any]]:
         return [
-            {"kind": "BOOLEAN_TOGGLE", "settingName": "Server ID Hider", "bounds": self.render_server_id_bounds()},
-            {"kind": "BOOLEAN_TOGGLE", "settingName": "Profile ID Hider", "bounds": self.render_profile_id_bounds()},
+            {"kind": "MODULE_TOGGLE", "settingName": "Player ESP", "bounds": self.render_player_esp_bounds()},
+            {"kind": "NAV_PLAYER_ESP", "settingName": "Config", "bounds": self.render_player_esp_config_bounds()},
+            {"kind": "MODULE_TOGGLE", "settingName": "3rd Person Crosshair", "bounds": self.render_crosshair_bounds()},
             {"kind": "XRAY_TOGGLE", "settingName": "X-Ray", "bounds": self.render_xray_toggle_bounds()},
             {"kind": "SLIDER", "settingName": "Opacity", "bounds": self.render_opacity_bounds()},
             {"kind": "NAV_XRAY", "settingName": "Edit Blocks", "bounds": self.render_edit_blocks_bounds()},
@@ -1982,25 +2872,29 @@ class FakeClient:
 
     def render_page_rows(self) -> list[dict[str, Any]]:
         return [
-            {"label": f"Server ID Hider: {'ON' if self.server_id_hider else 'OFF'}", "kind": "BUTTON", "bounds": self.render_server_id_bounds()},
-            {"label": f"Profile ID Hider: {'ON' if self.profile_id_hider else 'OFF'}", "kind": "BUTTON", "bounds": self.render_profile_id_bounds()},
             {"label": "X-Ray", "kind": "HEADER", "bounds": {"left": 360, "top": 102, "right": 600, "bottom": 120}},
             {"label": f"X-Ray: {'ON' if self.xray_enabled else 'OFF'}", "kind": "BUTTON", "bounds": self.render_xray_toggle_bounds()},
             {"label": f"X-Ray Opacity: {round(self.xray_opacity * 100)}%", "kind": "BUTTON", "bounds": self.render_opacity_bounds()},
             {"label": "Edit Blocks", "kind": "BUTTON", "bounds": self.render_edit_blocks_bounds()},
             {"label": "Reload Blocks", "kind": "BUTTON", "bounds": self.render_reload_blocks_bounds()},
-            {"label": "Mob ESP", "kind": "HEADER", "bounds": {"left": 360, "top": 194, "right": 600, "bottom": 212}},
+            {"label": "ESP", "kind": "HEADER", "bounds": {"left": 360, "top": 194, "right": 600, "bottom": 212}},
             {"label": f"Mob ESP: {'ON' if self.mob_enabled else 'OFF'}", "kind": "BUTTON", "bounds": self.render_mob_toggle_bounds()},
             {"label": "Config", "kind": "BUTTON", "bounds": self.render_mob_config_bounds()},
+            {"label": f"Player ESP: {'ON' if self.player_esp_enabled else 'OFF'}", "kind": "BUTTON", "bounds": self.render_player_esp_bounds()},
+            {"label": "Config", "kind": "BUTTON", "bounds": self.render_player_esp_config_bounds()},
             {"label": "Other", "kind": "HEADER", "bounds": {"left": 360, "top": 240, "right": 600, "bottom": 258}},
             {"label": "Hiders", "kind": "BUTTON", "bounds": self.render_hiders_bounds()},
             {"label": "Attack Animation", "kind": "BUTTON", "bounds": self.render_animations_bounds()},
             {"label": f"Time Changer: {'ON' if self.render_custom_time else 'OFF'}", "kind": "BUTTON", "bounds": self.render_time_changer_bounds()},
             {"label": f"Time: {round(self.render_time_value)}%", "kind": "BUTTON", "bounds": self.render_time_bounds()},
+            {"label": f"3rd Person Crosshair: {'ON' if self.third_person_crosshair else 'OFF'}", "kind": "BUTTON", "bounds": self.render_crosshair_bounds()},
             {"label": "Stalk", "kind": "BUTTON", "bounds": self.render_stalk_bounds()},
             {"label": f"Borderless Window: {'ON' if self.borderless_windowed else 'OFF'}", "kind": "BUTTON", "bounds": self.render_borderless_bounds()},
             {"label": f"Instance Title: {self.instance_title}", "kind": "BUTTON", "bounds": self.render_title_bounds()},
         ]
+
+    # The X-Ray page's list area, which holds every row the fake X-Ray page gives.
+    XRAY_PAGE_VIEWPORT = {"left": 560, "top": 60, "right": 700, "bottom": 340}
 
     @staticmethod
     def xray_page_barrier_remove_bounds() -> dict[str, int]:
@@ -2008,7 +2902,9 @@ class FakeClient:
 
     def xray_page_entries(self) -> list[dict[str, Any]]:
         entries: list[dict[str, Any]] = []
-        if "minecraft:barrier" in self.xray_opaque_blocks:
+        if self.xray_long_list:
+            entries.append({"block": "minecraft:acacia_0", "add": False, "bounds": {"left": 676, "top": 300, "right": 694, "bottom": 316}})
+        if "minecraft:barrier" in self.xray_opaque_blocks and (not self.xray_long_list or self.xray_page_scroll >= self.xray_page_barrier_scroll):
             entries.append({"block": "minecraft:barrier", "add": False, "bounds": self.xray_page_barrier_remove_bounds()})
         return entries
 
@@ -2061,7 +2957,7 @@ class FakeClient:
         return {"left": 850, "top": 508, "right": 1070, "bottom": 528}
 
     @staticmethod
-    def mob_esp_hitboxes_page_bounds() -> dict[str, int]:
+    def mob_esp_highlight_page_bounds() -> dict[str, int]:
         return {"left": 850, "top": 534, "right": 1070, "bottom": 554}
 
     @staticmethod
@@ -2080,38 +2976,53 @@ class FakeClient:
     def mob_esp_edit_filters_page_bounds() -> dict[str, int]:
         return {"left": 850, "top": 664, "right": 1070, "bottom": 684}
 
-    @staticmethod
-    def mob_filter_page_add_name_bounds() -> dict[str, int]:
-        return {"left": 794, "top": 472, "right": 959, "bottom": 488}
+    # The Mob ESP Filters and Name Mappings pages list every filter or mapping, sorted, in a list area of the
+    # client's height. They give the rows wholly or partly in that area, and the wheel moves the list three rows.
+    MOB_PAGE_VIEWPORT = {"left": 790, "top": 468, "right": 1132, "bottom": 728}
+    MOB_PAGE_ROW = 20
+    MOB_PAGE_PICKER = 110
+    MAPPING_PAGE_VIEWPORT = {"left": 812, "top": 399, "right": 1088, "bottom": 643}
+    MAPPING_PAGE_ROW = 18
+    PAGE_WHEEL_ROWS = 3
 
     @staticmethod
-    def mob_filter_page_color_bounds() -> dict[str, int]:
-        return {"left": 816, "top": 518, "right": 826, "bottom": 528}
+    def page_row_shown(viewport: dict[str, int], top: int, height: int) -> bool:
+        return top + height >= viewport["top"] and top <= viewport["bottom"]
 
     @staticmethod
-    def mob_filter_page_chroma_bounds() -> dict[str, int]:
-        return {"left": 1040, "top": 626, "right": 1128, "bottom": 638}
+    def page_hit(entries: list[dict[str, Any]], viewport: dict[str, int], x: float, y: float) -> dict[str, Any] | None:
+        """The page entry a click lands on. A click outside the list area reaches none of its rows."""
+        if not inside(x, y, viewport):
+            return None
+        return next((entry for entry in entries if inside(x, y, entry["bounds"])), None)
 
-    @staticmethod
-    def mob_filter_page_remove_bounds() -> dict[str, int]:
-        return {"left": 1110, "top": 510, "right": 1128, "bottom": 526}
+    def mob_page_max_scroll(self) -> int:
+        picker = self.MOB_PAGE_PICKER if self.mob_page_expanded in self.mob_name_filters else 0
+        height = 44 + self.MOB_PAGE_ROW * len(self.mob_name_filters) + picker + 60
+        return max(0, height - (self.MOB_PAGE_VIEWPORT["bottom"] - self.MOB_PAGE_VIEWPORT["top"]))
 
     def mob_filter_page_entries(self) -> list[dict[str, Any]]:
-        entries: list[dict[str, Any]] = [
-            {"kind": "ADD_MANUAL_NAME", "key": "", "bounds": self.mob_filter_page_add_name_bounds()},
-        ]
-        if "FloydPageMob" in self.mob_name_filters:
-            entries.extend([
-                {"kind": "REMOVE_NAME", "key": "FloydPageMob", "bounds": self.mob_filter_page_remove_bounds()},
-                {"kind": "COLOR", "key": "FloydPageMob", "bounds": self.mob_filter_page_color_bounds()},
-                {"kind": "PICKER_CHROMA", "key": "FloydPageMob", "bounds": self.mob_filter_page_chroma_bounds()},
-            ])
+        viewport = self.MOB_PAGE_VIEWPORT
+        top = viewport["top"] - self.mob_page_scroll
+        entries: list[dict[str, Any]] = []
+        if self.page_row_shown(viewport, top + 4, 16):
+            entries.append({"kind": "ADD_MANUAL_NAME", "key": "", "bounds": {"left": 794, "top": top + 4, "right": 959, "bottom": top + 20}})
+        y = top + 44
+        for name in sorted(self.mob_name_filters, key=str.lower):
+            if self.page_row_shown(viewport, y, self.MOB_PAGE_ROW):
+                entries.append({"kind": "REMOVE_NAME", "key": name, "bounds": {"left": 1110, "top": y + 2, "right": 1128, "bottom": y + 18}})
+                entries.append({"kind": "COLOR", "key": name, "bounds": {"left": 816, "top": y + 5, "right": 826, "bottom": y + 15}})
+            y += self.MOB_PAGE_ROW
+            if name == self.mob_page_expanded:
+                if self.page_row_shown(viewport, y, self.MOB_PAGE_PICKER):
+                    entries.append({"kind": "PICKER_CHROMA", "key": name, "bounds": {"left": 1040, "top": y + 88, "right": 1128, "bottom": y + 100}})
+                y += self.MOB_PAGE_PICKER
         return entries
 
     def mob_esp_page_entries(self) -> list[dict[str, Any]]:
         return [
             {"kind": "TOGGLE", "settingName": "Tracers", "bounds": self.mob_esp_tracers_page_bounds()},
-            {"kind": "TOGGLE", "settingName": "Hitboxes", "bounds": self.mob_esp_hitboxes_page_bounds()},
+            {"kind": "TOGGLE", "settingName": "Highlight", "bounds": self.mob_esp_highlight_page_bounds()},
             {"kind": "TOGGLE", "settingName": "Star Mobs", "bounds": self.mob_esp_star_page_bounds()},
             {"kind": "COLOR_PICK", "settingName": "Default ESP Color", "bounds": self.mob_esp_default_color_page_bounds()},
             {"kind": "COLOR_PICK", "settingName": "Tracer Color", "bounds": self.mob_esp_tracer_color_page_bounds()},
@@ -2147,8 +3058,12 @@ class FakeClient:
         return {"left": 850, "top": 656, "right": 1090, "bottom": 676}
 
     @staticmethod
-    def hiders_third_person_crosshair_bounds() -> dict[str, int]:
+    def hiders_server_id_bounds() -> dict[str, int]:
         return {"left": 850, "top": 680, "right": 1090, "bottom": 700}
+
+    @staticmethod
+    def hiders_profile_id_bounds() -> dict[str, int]:
+        return {"left": 850, "top": 776, "right": 1090, "bottom": 796}
 
     @staticmethod
     def hiders_remove_falling_blocks_bounds() -> dict[str, int]:
@@ -2175,7 +3090,8 @@ class FakeClient:
             ("No Explosion Particles", self.hiders_no_explosion_particles_bounds()),
             ("Disable Hunger Bar", self.hiders_disable_hunger_bar_bounds()),
             ("Hide Potion Effects", self.hiders_hide_potion_effects_bounds()),
-            ("3rd Person Crosshair", self.hiders_third_person_crosshair_bounds()),
+            ("Server ID Hider", self.hiders_server_id_bounds()),
+            ("Profile ID Hider", self.hiders_profile_id_bounds()),
             ("Remove Falling Blocks", self.hiders_remove_falling_blocks_bounds()),
             ("Remove Tab Ping", self.hiders_remove_tab_ping_bounds()),
         ]
@@ -2455,7 +3371,7 @@ class FakeClient:
         return {"left": 10, "top": 194, "right": 138, "bottom": 214}
 
     @staticmethod
-    def neck_hider_bounds() -> dict[str, int]:
+    def nick_hider_bounds() -> dict[str, int]:
         return {"left": 430, "top": 54, "right": 558, "bottom": 74}
 
     @staticmethod
@@ -2713,25 +3629,22 @@ class FakeClient:
             {"kind": "PLAYER_SIZE", "bounds": self.nick_hider_player_size_bounds()},
         ]
 
-    @staticmethod
-    def name_mapping_page_add_manual_bounds() -> dict[str, int]:
-        return {"left": 816, "top": 399, "right": 1084, "bottom": 417}
-
-    @staticmethod
-    def name_mapping_page_reveal_bounds() -> dict[str, int]:
-        return {"left": 830, "top": 433, "right": 1030, "bottom": 442}
-
-    @staticmethod
-    def name_mapping_page_remove_bounds() -> dict[str, int]:
-        return {"left": 1062, "top": 426, "right": 1078, "bottom": 442}
+    def mapping_page_max_scroll(self) -> int:
+        height = 38 + self.MAPPING_PAGE_ROW * len(self.nick_name_mappings) + 46
+        return max(0, height - (self.MAPPING_PAGE_VIEWPORT["bottom"] - self.MAPPING_PAGE_VIEWPORT["top"]))
 
     def name_mapping_page_entries(self) -> list[dict[str, Any]]:
-        entries: list[dict[str, Any]] = [
-            {"kind": "ADD_MANUAL", "realName": "", "bounds": self.name_mapping_page_add_manual_bounds()},
-        ]
-        if "FloydPageReal" in self.nick_name_mappings:
-            entries.append({"kind": "REMOVE", "realName": "FloydPageReal", "bounds": self.name_mapping_page_remove_bounds()})
-            entries.append({"kind": "REVEAL", "realName": "FloydPageReal", "bounds": self.name_mapping_page_reveal_bounds()})
+        viewport = self.MAPPING_PAGE_VIEWPORT
+        top = viewport["top"] - self.mapping_page_scroll
+        entries: list[dict[str, Any]] = []
+        if self.page_row_shown(viewport, top, 16):
+            entries.append({"kind": "ADD_MANUAL", "realName": "", "bounds": {"left": 816, "top": top, "right": 1084, "bottom": top + 16}})
+        y = top + 38
+        for real_name in sorted(self.nick_name_mappings, key=str.lower):
+            if self.page_row_shown(viewport, y, 16):
+                entries.append({"kind": "REMOVE", "realName": real_name, "bounds": {"left": 1062, "top": y, "right": 1078, "bottom": y + 16}})
+                entries.append({"kind": "REVEAL", "realName": real_name, "bounds": {"left": 830, "top": y + 4, "right": 1030, "bottom": y + 13}})
+            y += self.MAPPING_PAGE_ROW
         return entries
 
     @staticmethod
@@ -2775,7 +3688,7 @@ class FakeClient:
                 {"block": "", "add": True, "action": "XRAY_ADD_BLOCK", "submit": False, "bounds": self.xray_input_bounds()},
                 {"block": "", "add": True, "action": "XRAY_ADD_BLOCK", "submit": True, "bounds": self.xray_submit_bounds()},
             ])
-            if "minecraft:barrier" in self.xray_opaque_blocks:
+            if "minecraft:barrier" in self.xray_opaque_blocks and self.xray_row_listed("minecraft:barrier"):
                 xray_entries.append({"block": "minecraft:barrier", "add": False, "action": None, "submit": False, "bounds": self.xray_barrier_remove_bounds()})
         return {
             "displayName": "X-Ray",
@@ -2796,8 +3709,9 @@ class FakeClient:
                 {"key": "", "kind": "ADD_MANUAL_TYPE", "submit": False, "bounds": self.mob_type_input_bounds()},
                 {"key": "", "kind": "ADD_MANUAL_TYPE", "submit": True, "bounds": self.mob_type_submit_bounds()},
             ])
-            if "FloydVerifierMob" in self.mob_name_filters:
-                mob_entries.append({"key": "FloydVerifierMob", "kind": "REMOVE_NAME", "submit": False, "bounds": self.mob_verifier_remove_bounds()})
+            verifier_mob = self.temp_entry(self.mob_name_filters, "FloydVerifierMob")
+            if verifier_mob is not None and self.mob_row_listed(verifier_mob):
+                mob_entries.append({"key": verifier_mob, "kind": "REMOVE_NAME", "submit": False, "bounds": self.mob_verifier_remove_bounds()})
         return {
             "displayName": "Mob ESP",
             "expandedExtra": "MOB_FILTERS" if self.expanded_mob_filters else None,
@@ -2805,14 +3719,22 @@ class FakeClient:
             "actionInputBuffer": self.action_input_buffer if self.active_action_input is not None else None,
             "entries": [
                 {"settingName": "Tracers", "value": self.mob_tracers, "bounds": self.tracers_bounds()},
-                {"settingName": "Hitboxes", "value": False, "bounds": {"left": 142, "top": 112, "right": 392, "bottom": 130}},
-                {"settingName": "Star Mobs", "value": False, "bounds": {"left": 142, "top": 130, "right": 392, "bottom": 148}},
+                {"settingName": "Highlight", "value": self.mob_highlight, "options": ["Outline", "Box", "None"], "bounds": self.unclicked_bounds(0)},
+                {"settingName": "Outline Look", "value": "Glow", "bounds": self.unclicked_bounds(1)},
+                {"settingName": "Glow Strength", "value": 1.0, "bounds": self.unclicked_bounds(2)},
+                {"settingName": "Display", "value": "Overhead", "bounds": self.unclicked_bounds(3)},
+                {"settingName": "Show Health", "value": True, "bounds": self.unclicked_bounds(4)},
+                {"settingName": "Show Equipment", "value": False, "bounds": self.unclicked_bounds(5)},
+                {"settingName": "Overhead Scale", "value": 1.0, "bounds": self.unclicked_bounds(6)},
+                {"settingName": "Border = ESP Color", "value": False, "bounds": self.unclicked_bounds(7)},
+                {"settingName": "Star Mobs", "value": False, "bounds": self.unclicked_bounds(8)},
                 {
                     "settingName": "Default ESP Color",
                     "value": "#FFFFFFFF",
                     "chroma": self.mob_default_chroma,
                     "bounds": self.default_color_bounds(),
                 },
+                {"settingName": "Tracer Color", "value": "#FFFFFFFF", "chroma": self.stalk_chroma, "bounds": self.unclicked_bounds(9)},
             ],
             "extraEntries": [{"label": "Edit Filters", "bounds": self.mob_filters_extra_bounds()}],
             "mobFilterEntries": mob_entries,
@@ -2839,7 +3761,7 @@ class FakeClient:
             ] if self.expanded_stalk_target else [],
         }
 
-    def neck_hider_popup(self) -> dict[str, Any]:
+    def nick_hider_popup(self) -> dict[str, Any]:
         name_entries = []
         if self.expanded_name_mappings:
             name_entries.extend([
@@ -2847,10 +3769,11 @@ class FakeClient:
                 {"realName": "", "kind": "ADD_MANUAL_FAKE", "bounds": self.name_mapping_fake_bounds()},
                 {"realName": "", "kind": "ADD_MANUAL_SAVE", "bounds": self.name_mapping_save_bounds()},
             ])
-            if "FloydVerifierReal" in self.nick_name_mappings:
-                name_entries.append({"realName": "FloydVerifierReal", "kind": "REMOVE", "bounds": self.name_mapping_remove_bounds()})
+            verifier_real = self.temp_entry(self.nick_name_mappings, "FloydVerifierReal")
+            if verifier_real is not None and self.mapping_row_listed(verifier_real):
+                name_entries.append({"realName": verifier_real, "kind": "REMOVE", "bounds": self.name_mapping_remove_bounds()})
         return {
-            "displayName": "Neck Hider",
+            "displayName": "Nick Hider",
             "expandedExtra": "NAME_MAPPINGS" if self.expanded_name_mappings else None,
             "mappingInput": {
                 "original": self.mapping_original_buffer,
@@ -3046,8 +3969,208 @@ class FakeClient:
         }
 
 
+class OldFloydRouteClient(FakeClient):
+    """The pre-fix fake: /screen floyd opened the legacy hub and the legacy routes did not exist."""
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        if path == "/screen" and payload.get("screen") in ("legacyhub", "legacybrowser"):
+            return {"ok": False, "error": "unknown_screen"}
+        if path == "/screen" and payload.get("screen") == "floyd":
+            result = super().post(path, {"screen": "legacyhub"})
+            self.screen = "com.odtheking.odin.clickgui.LegacyFloydClickGUI"
+            return result
+        return super().post(path, payload)
+
+
+class IdHidersOnRenderClient(FakeClient):
+    """A Render page that still draws the ID hider switches it used to."""
+
+    def render_page_entries(self) -> list[dict[str, Any]]:
+        return super().render_page_entries() + [
+            {"kind": "BOOLEAN_TOGGLE", "settingName": "Server ID Hider", "bounds": {"left": 360, "top": 400, "right": 600, "bottom": 418}},
+            {"kind": "BOOLEAN_TOGGLE", "settingName": "Profile ID Hider", "bounds": {"left": 360, "top": 423, "right": 600, "bottom": 441}},
+        ]
+
+
+class IdHidersMissingFromHidersClient(FakeClient):
+    """A Hiders page that lacks the ID hider modules."""
+
+    def hiders_page_entries(self) -> list[dict[str, Any]]:
+        return [entry for entry in super().hiders_page_entries() if entry["settingName"] not in ("Server ID Hider", "Profile ID Hider")]
+
+
+class ListPageClient:
+    """A Name Mappings page with one row, Target's, `row_top` pixels below the top of its 100-pixel list area at
+    scroll 0. The page gives the row while any of it is in the list area; the wheel moves the list 60 pixels, as far
+    as `max_scroll`."""
+
+    VIEWPORT = {"left": 0, "top": 100, "right": 300, "bottom": 200}
+
+    def __init__(self, row_top: int, scroll: int, max_scroll: int) -> None:
+        self.row_top = row_top
+        self.scroll = scroll
+        self.max_scroll = max_scroll
+        self.wheel: list[int] = []
+
+    def get(self, path: str) -> dict[str, Any]:
+        top = self.VIEWPORT["top"] + self.row_top - self.scroll
+        shown = top + 20 >= self.VIEWPORT["top"] and top <= self.VIEWPORT["bottom"]
+        bounds = {"left": 260, "top": top, "right": 280, "bottom": top + 20}
+        entries = [{"kind": "REMOVE", "realName": "Target", "bounds": bounds}] if shown else []
+        return {
+            "legacyGui": {
+                "screen": {"left": 0, "top": 0, "right": 1920, "bottom": 1080},
+                "nameMappingEditor": {"entries": entries, "scroll": self.scroll, "viewport": dict(self.VIEWPORT)},
+            }
+        }
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        amount = int(payload["verticalAmount"])
+        self.wheel.append(amount)
+        self.scroll = max(0, min(self.max_scroll, self.scroll - amount * 60))
+        return {"ok": True, "handled": True}
+
+
+class CompactListPageClient:
+    """A list page on a 427x240 screen (854x480 at GUI scale 2), laid out as the client laid it out before it cut its
+    lists to the screen: the panel is taller than the screen, so the list area it reports runs past the screen's
+    bottom edge. The page lists `rows` rows `row_spacing` pixels apart, the first `first_row` pixels below the top of
+    the list area at scroll 0, and gives a row's entries (from `row_entries`) while any of the row is in the list
+    area. The wheel moves the list three rows, until the last row reaches the bottom of the list area. Like the
+    bridge, it scales a point in window pixels (854x480) to the GUI and refuses a press or wheel turn off the screen."""
+
+    SCREEN = {"left": 0, "top": 0, "right": 427, "bottom": 240}
+    WINDOW = {"width": 854, "height": 480}
+    PRESS_EVENTS = ("click", "down", "press", "scroll", "wheel")
+
+    def __init__(
+        self,
+        editor: str,
+        viewport: dict[str, int],
+        first_row: int,
+        row_spacing: int,
+        row_entries: Callable[[int, int], list[dict[str, Any]]],
+        rows: int = 70,
+    ) -> None:
+        self.editor = editor
+        self.viewport = viewport
+        self.first_row = first_row
+        self.row_spacing = row_spacing
+        self.row_entries = row_entries
+        self.rows = rows
+        self.scroll = 0
+        self.wheel_turns = 0
+
+    def max_scroll(self) -> int:
+        return max(0, self.first_row + self.rows * self.row_spacing - (self.viewport["bottom"] - self.viewport["top"]))
+
+    def get(self, path: str) -> dict[str, Any]:
+        entries: list[dict[str, Any]] = []
+        for index in range(self.rows):
+            y = self.viewport["top"] + self.first_row + index * self.row_spacing - self.scroll
+            if y + self.row_spacing >= self.viewport["top"] and y <= self.viewport["bottom"]:
+                entries.extend(self.row_entries(index, y))
+        return {
+            "legacyGui": {
+                "screen": dict(self.SCREEN),
+                self.editor: {"entries": entries, "scroll": self.scroll, "viewport": dict(self.viewport)},
+            }
+        }
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        # As the bridge does: a point not given in GUI coordinates is in window pixels and is scaled to the GUI, and
+        # only a press or wheel turn has to be on the screen, which ends before its right and bottom edges.
+        event = "click" if payload.get("event") is None else payload["event"]
+        space = payload.get("coordinateSpace") if payload.get("coordinateSpace") is not None else payload.get("space")
+        x, y = float(payload["x"]), float(payload["y"])
+        if str(space).lower() not in ("gui", "scaled"):
+            x, y = x * self.SCREEN["right"] / self.WINDOW["width"], y * self.SCREEN["bottom"] / self.WINDOW["height"]
+        if event in self.PRESS_EVENTS and not (0 <= x < self.SCREEN["right"] and 0 <= y < self.SCREEN["bottom"]):
+            body = json.dumps({"ok": False, "error": "point_off_screen"}, indent=2)
+            raise SystemExit(f"POST {path} failed with HTTP 400: {body}")
+        if event in ("scroll", "wheel"):
+            self.wheel_turns += 1
+            step = 3 * self.row_spacing * int(payload["verticalAmount"])
+            self.scroll = max(0, min(self.max_scroll(), self.scroll - step))
+        return {"ok": True, "handled": True}
+
+
+class StockCompactBrowserClient:
+    """The module browser at 427x240 (854x480 at GUI scale 2): Render is expanded and Theme's header, drawn
+    after it, covers the lower part of Render's rows."""
+
+    PANELS = {
+        # category: (header bounds, collapsed, rows)
+        "Render": ({"left": 10, "top": 30, "right": 155, "bottom": 54}, False, ("X-Ray", "Mob ESP")),
+        "HUD": ({"left": 165, "top": 30, "right": 300, "bottom": 54}, True, ()),
+        "Theme": ({"left": 10, "top": 60, "right": 126, "bottom": 84}, True, ()),
+    }
+
+    def __init__(self) -> None:
+        self.clicks: list[dict[str, Any]] = []
+
+    def get(self, path: str) -> dict[str, Any]:
+        assert path == "/state"
+        headers = [{"category": name, "bounds": bounds, "collapsed": collapsed, "scroll": 0} for name, (bounds, collapsed, _rows) in self.PANELS.items()]
+        entries = [
+            {"category": name, "displayName": label, "bounds": self.row_bounds(name, index)}
+            for name, (_bounds, collapsed, rows) in self.PANELS.items()
+            if not collapsed
+            for index, label in enumerate(rows)
+        ]
+        return {"legacyGui": {"moduleBrowser": {"headers": headers, "entries": entries}}}
+
+    def post(self, path: str, payload: dict[str, Any]) -> dict[str, Any]:
+        assert path == "/mouse"
+        self.clicks.append(payload)
+        return {"ok": True, "handled": True}
+
+    def row_bounds(self, category: str, index: int) -> dict[str, int]:
+        header = self.PANELS[category][0]
+        return {"left": header["left"], "top": header["bottom"] + 20 * index, "right": header["right"], "bottom": header["bottom"] + 20 * (index + 1)}
+
+    def hit(self, x: float, y: float) -> tuple[str, str, str | None] | None:
+        """What the legacy browser gives a click at (x, y): the panel drawn last whose area holds the point."""
+        for name in reversed(list(self.PANELS)):
+            header, collapsed, rows = self.PANELS[name]
+            bottom = header["bottom"] + (0 if collapsed else 20 * len(rows))
+            if header["left"] <= x <= header["right"] and header["top"] <= y <= bottom:
+                if y <= header["bottom"]:
+                    return name, "header", None
+                return name, "row", rows[int((y - header["bottom"]) // 20)]
+        return None
+
+
 def inside(x: float, y: float, rect: dict[str, int]) -> bool:
     return rect["left"] <= x <= rect["right"] and rect["top"] <= y <= rect["bottom"]
+
+
+def java_upper(char: str) -> str:
+    """Character.toUpperCase: the one-character uppercase, or the character itself when it has none."""
+    upper = char.upper()
+    return upper if len(upper) == 1 else char
+
+
+def java_lower(char: str) -> str:
+    """Character.toLowerCase. Only İ lower-cases to two characters (i and a combining dot); its one-character
+    lowercase is i."""
+    if char == "\u0130":
+        return "i"
+    lower = char.lower()
+    return lower if len(lower) == 1 else char
+
+
+def java_equals_ignore_case(first: str, second: str) -> bool:
+    """String.equalsIgnoreCase, as Kotlin's equals and contains with ignoreCase compare each pair of characters:
+    equal, equal upper-cased, or equal lower-cased after that."""
+    return len(first) == len(second) and all(
+        a == b or java_upper(a) == java_upper(b) or java_lower(java_upper(a)) == java_lower(java_upper(b))
+        for a, b in zip(first, second)
+    )
+
+
+def java_contains_ignore_case(text: str, part: str) -> bool:
+    return any(java_equals_ignore_case(text[start:start + len(part)], part) for start in range(len(text) - len(part) + 1))
 
 
 if __name__ == "__main__":

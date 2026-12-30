@@ -1,12 +1,21 @@
 package gg.floyd.config
 
-import gg.floyd.features.impl.player.FloydNickHider
+import com.google.gson.JsonObject
+import gg.floyd.clickgui.settings.impl.StringSetting
+import gg.floyd.features.Category
+import gg.floyd.features.Module
+import gg.floyd.features.impl.hiders.FloydNickHider
+import gg.floyd.features.impl.misc.ConfigNotSavedException
+import gg.floyd.features.impl.misc.FloydLocalControlJson
 import gg.floyd.features.impl.render.FloydMobEsp
+import org.junit.jupiter.api.Assumptions.assumeFalse
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class FloydSidecarConfigTest {
@@ -63,6 +72,54 @@ class FloydSidecarConfigTest {
                 assertTrue(savedNames.contains("Pig"))
                 assertTrue(savedMobEsp.contains("Shadow Assassin"))
                 assertTrue(savedMobEsp.contains("minecraft:ghast"))
+            }
+        } finally {
+            FloydNickHider.clearNameMappings()
+            FloydMobEsp.clearFilters()
+        }
+    }
+
+    private class ImageModule : Module(name = "Custom Cape", category = Category.COSMETIC, description = "Save test.") {
+        var image by StringSetting("Image", "", 96, desc = "Image.")
+    }
+
+    @Test
+    fun `a sidecar that cannot be written fails the save and the bridge answers config_not_saved`() {
+        FloydNickHider.clearNameMappings()
+        FloydMobEsp.clearFilters()
+        try {
+            // Only name-mappings.json read-only, then both it and the main config.
+            for (mainReadOnly in listOf(false, true)) {
+                val dir = Files.createDirectories(configDir.resolve(if (mainReadOnly) "both-read-only" else "sidecar-read-only"))
+                val mainPath = dir.resolve("floydaddons-config.json")
+                val namesPath = dir.resolve("name-mappings.json")
+                val module = ImageModule().apply { image = "picked.png" }
+                val config = ModuleConfig(mainPath.toFile()).also { it.modules["custom cape"] = module }
+                val save = { saveConfigFiles(listOf(config), FloydSidecarConfig::saveSidecars) }
+                FloydSidecarConfig.withConfigDirForTest(dir) {
+                    FloydSidecarConfig.loadExistingSidecars()
+                    FloydNickHider.addNameMapping("Technoblade", "Pig")
+                    assertTrue(save())
+                    val savedNames = Files.readString(namesPath)
+                    val savedMain = Files.readString(mainPath)
+                    val readOnly = listOfNotNull(namesPath, mainPath.takeIf { mainReadOnly })
+                    readOnly.forEach { it.toFile().setWritable(false) }
+                    try {
+                        // Permissions do not stop a superuser, whose writes would succeed.
+                        assumeFalse(Files.isWritable(namesPath))
+                        FloydNickHider.addNameMapping("Dream", "Hidden")
+                        module.image = "not-available.png"
+
+                        assertFalse(save())
+                        assertEquals(savedNames, Files.readString(namesPath))
+                        if (mainReadOnly) assertEquals(savedMain, Files.readString(mainPath))
+                        val persist = JsonObject().apply { addProperty("persist", true) }
+                        val failure = assertFailsWith<ConfigNotSavedException> { FloydLocalControlJson.persistIfRequested(persist, save) }
+                        assertEquals(500 to mapOf("ok" to false, "error" to "config_not_saved"), FloydLocalControlJson.failureResponse(failure))
+                    } finally {
+                        readOnly.forEach { it.toFile().setWritable(true) }
+                    }
+                }
             }
         } finally {
             FloydNickHider.clearNameMappings()

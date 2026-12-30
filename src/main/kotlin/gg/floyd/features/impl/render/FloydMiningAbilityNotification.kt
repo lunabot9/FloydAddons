@@ -28,7 +28,7 @@ import kotlin.math.roundToInt
 
 object FloydMiningAbilityNotification : Module(
     name = "Mining Ability Ready",
-    category = Category.RENDER,
+    category = Category.HUD,
     description = "Fades a yellow Mining Ability Ready! alert onto the screen when chat or the tab list reports readiness.",
     toggled = false,
 ) {
