@@ -70,7 +70,7 @@ def main():
     mouse(all_items["x"] + 15, all_items["y"] + 70, event="scroll", amount=-1)
     shot("page-two")
     assert panel()["page"] == 1
-    for skin in ["PET_SKIN_SCATHA_MECHA", "PET_SKIN_REINDEER_ELEMENTAL", "ICE_KNIGHT_PERSONALITY",
+    for skin in ["GOLD_GOLEM_PET_BLUEPRINT", "PET_SKIN_PENGUIN_SLED", "PET_SKIN_SCATHA_MECHA", "PET_SKIN_REINDEER_ELEMENTAL", "ICE_KNIGHT_PERSONALITY",
                  "CLOVER_CROWN", "COPPER_PICKAXE", "STARRED_POOCH_SWORD", "FISH_AFFINITY_RELIC", "AUTOSTEP_TALISMAN"]:
         result = query("@" + skin, skin.lower())
         assert result["matches"] == 1 and result["tiles"][0]["id"] == skin
@@ -241,8 +241,8 @@ def main():
     assert detail["mobDyeColors"]["CHEST"] == 255
     assert detail["dropChancesBelowIcons"] and detail["dropChancesOnHover"]
     assert detail["dropLabelFormat"] == "fraction" and detail["dropHoverFormat"] == "percentage_and_fraction"
-    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["chance"] == "2.5%" for d in detail["drops"])
-    assert any(d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET" and d["percentage"] == "2.5%" and d["fraction"] == "1/40" and "1/40" in d["tooltip"] for d in detail["drops"])
+    assert any(d["item"].split(":")[0] == "ENCHANTED_LAPIS_LAZULI" and d["chance"] == "1%" for d in detail["drops"])
+    assert any(d["item"].split(":")[0] == "ENCHANTED_LAPIS_LAZULI" and d["percentage"] == "1%" and d["fraction"] == "1/100" and "1/100" in d["tooltip"] for d in detail["drops"])
     assert any(d["item"].split(":")[0] == "ROTTEN_FLESH" for d in detail["drops"])
     for offset, mode in [(22, "base"), (57, "mf")]:
         mouse(detail["x"] + offset, detail["y"] + 116)
@@ -250,11 +250,11 @@ def main():
         switched = request("/state")["itemSearch"]["detail"]
         assert switched["dropMode"] == mode
         assert switched["page"] == detail["page"] and switched["scroll"] == detail["scroll"]
-        helmet = next(d for d in switched["drops"] if d["item"].split(":")[0] == "LAPIS_ARMOR_HELMET")
+        lapis = next(d for d in switched["drops"] if d["item"].split(":")[0] == "ENCHANTED_LAPIS_LAZULI")
         if mode == "base":
-            assert helmet["caption"] == "1/40" and helmet.get("magicFind") is None
+            assert lapis["caption"] == "1/100" and lapis.get("magicFind") is None
         else:
-            assert "/" in helmet["caption"] and "%" not in helmet["caption"]
+            assert "/" in lapis["caption"] and "%" not in lapis["caption"]
     final = request("/state")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(dict(scaffold=final["scaffold"], server=final["server"], itemSearch=final["itemSearch"], katViews=kat_views, purchaseViews=purchase_views, screenshots=screenshots), indent=2), encoding="utf-8")

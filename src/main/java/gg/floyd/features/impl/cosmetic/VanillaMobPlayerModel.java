@@ -38,7 +38,7 @@ public final class VanillaMobPlayerModel {
     private static final Identifier MINION_TEXTURE = Identifier.fromNamespaceAndPath("floydaddons", "textures/entity/player_model/minion_copper_golem.png");
     private static final Map<Integer, CachedMob> CACHE = new HashMap<>();
     private static final Set<Entity> MINION_ENTITIES = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
-    private static final Set<EntityRenderState> MINION_RENDER_STATES = java.util.Collections.newSetFromMap(new IdentityHashMap<>());
+    private static final Set<EntityRenderState> MINION_RENDER_STATES = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private static String lastRequestedMobId;
     private static String lastCreatedEntityType;
     private static String lastFailure;
@@ -46,7 +46,13 @@ public final class VanillaMobPlayerModel {
 
     private VanillaMobPlayerModel() {}
 
+    public static void releasePreview(AbstractClientPlayer player) {
+        CachedMob cached = CACHE.remove(player.getId());
+        if (cached != null) MINION_ENTITIES.remove(cached.entity);
+    }
+
     public static LivingEntity previewEntityFor(AbstractClientPlayer player) {
+        if (!FloydPlayerModel.isActiveFor(player.getId())) return player;
         String mobId = FloydPlayerModel.selectedVanillaMobIdFor(player.getId());
         if (mobId == null) return player;
 

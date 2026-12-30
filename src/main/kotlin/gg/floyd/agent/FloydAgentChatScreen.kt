@@ -16,8 +16,6 @@ import net.minecraft.client.input.CharacterEvent
 import net.minecraft.client.input.MouseButtonEvent
 import net.minecraft.network.chat.Component
 import net.minecraft.client.sounds.SoundManager
-import org.polyfrost.oneconfig.internal.ui.sound.UiSounds
-import org.polyfrost.oneconfig.internal.ui.sound.UiSoundEvent
 
 /** A local chat surface: messages never go through Minecraft/server chat. */
 class FloydAgentChatScreen(private val parent: Screen?, private var openingKey: Int? = null, private val embedded: Boolean = false) : Screen(Component.literal("${FloydAgent.petName} Chat")) {
@@ -55,7 +53,7 @@ class FloydAgentChatScreen(private val parent: Screen?, private var openingKey: 
     private fun button(label: String, bx: Int, by: Int, bw: Int, bh: Int, accent: Boolean = false, click: () -> Unit): Button {
         return addRenderableWidget(object : Button(bx, by, bw, bh, Component.literal(label), { click() }, { it.get() }) {
             override fun playDownSound(soundManager: SoundManager) {
-                UiSounds.play(UiSoundEvent.CLICK)
+                super.playDownSound(soundManager)
                 buttonSoundCount++
             }
             override fun extractContents(g: GuiGraphicsExtractor, mouseX: Int, mouseY: Int, partialTick: Float) {

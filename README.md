@@ -38,6 +38,9 @@ attribution). Behavior runs against official Mojang mappings.
 
 The built jar requires Fabric Loader, Fabric API, and Fabric Language Kotlin
 (see `fabric.mod.json` for pinned versions).
+The settings menu runs without OneConfig. PolyCompose and the standalone design
+kit are bundled for rendering; Floyd owns the settings controls and configuration.
+Check distribution contents with `python scripts/verify-no-oneconfig.py <jar>`.
 Build outputs are under `versions/<minecraft>/build/libs/`; use the runtime JAR
 matching your Minecraft version. Minecraft 26.1 is no longer built; its final public
 build remains available in older GitHub releases.

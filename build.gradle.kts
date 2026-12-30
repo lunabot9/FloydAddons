@@ -75,27 +75,30 @@ repositories {
     maven("https://api.modrinth.com/maven")
 }
 
-val oneConfigApi by configurations.creating { isTransitive = false }
 val polyComposeApi by configurations.creating { isTransitive = false }
 
 dependencies {
-    // OneConfig draws with PolyCompose, a separate mod since OneConfig 1.9. Nest both upstream
-    // distributions for every supported release line and compile against the exact jars they ship;
-    // the distributions supply the same classes at runtime.
-    val (oneConfigRelease, polyComposeRelease) = when {
-        minecraftVersion.startsWith("26.1") -> "Qd6LmysD" to "63MnQ87z" // OneConfig 1.11.2, PolyCompose 3.1.5
-        minecraftVersion == "26.2" -> "QcUFSVTn" to "UjZKepCk"
-        else -> "bLwmVvHA" to "m4uSNYKb"
+    // Floyd owns its settings model and controls. Only the rendering library and
+    // standalone design kit are shipped; no OneConfig mod or bootstrap is needed.
+    val polyComposeRelease = when {
+        minecraftVersion.startsWith("26.1") -> "63MnQ87z"
+        minecraftVersion == "26.2" -> "UjZKepCk"
+        else -> "m4uSNYKb"
     }
-    val oneConfigDistribution = "maven.modrinth:oneconfig:$oneConfigRelease"
     val polyComposeDistribution = "maven.modrinth:polycompose:$polyComposeRelease"
-    add(oneConfigApi.name, oneConfigDistribution)
     add(polyComposeApi.name, polyComposeDistribution)
-    val oneConfigModules = listOf("config", "config-impl", "ui", "ui-compat", "internal", "utils", "hud", "events",
-        "design-ui", "design-tokens").map { "META-INF/jars/$it-*.jar" }
-    compileOnly(files(provider {
-        listOf(oneConfigApi.singleFile) + zipTree(oneConfigApi.singleFile).matching { include(oneConfigModules) }.files
-    }))
+    listOf(
+        "org.polyfrost.design:design-ui:0.1.0",
+        "org.polyfrost.design:design-tokens:0.1.0",
+        "net.kyori:adventure-api:4.25.0",
+        "net.kyori:adventure-key:4.25.0",
+        "net.kyori:adventure-text-serializer-plain:4.25.0",
+        "net.kyori:examination-api:1.3.0",
+        "net.kyori:examination-string:1.3.0",
+    ).forEach { library ->
+        implementation(library) { isTransitive = false }
+        include(library) { isTransitive = false }
+    }
     // PolyCompose's own platform classes, polycompose-core and the Compose runtime it carries.
     val composeApis = files(provider {
         listOf(polyComposeApi.singleFile) + zipTree(polyComposeApi.singleFile).matching {
@@ -105,7 +108,7 @@ dependencies {
     })
     compileOnly(composeApis)
     testImplementation(composeApis)
-    listOf(oneConfigDistribution, polyComposeDistribution).forEach { distribution ->
+    listOf(polyComposeDistribution).forEach { distribution ->
         runtimeOnly(distribution) { isTransitive = false }
         include(distribution) { isTransitive = false }
     }
@@ -354,6 +357,19 @@ tasks.withType<Test>().configureEach {
     useJUnitPlatform()
     workingDir = rootProject.projectDir
 }
+
+val verifyNoOneConfig by tasks.registering(Exec::class) {
+    group = "verification"
+    description = "Reject OneConfig code or dependencies anywhere in the runtime JAR"
+    val jar = tasks.named<Jar>("jar")
+    dependsOn(jar)
+    inputs.file(jar.flatMap { it.archiveFile })
+    inputs.file(rootProject.file("scripts/verify-no-oneconfig.py"))
+    doFirst {
+        commandLine("python", rootProject.file("scripts/verify-no-oneconfig.py"), jar.get().archiveFile.get().asFile)
+    }
+}
+tasks.named("check") { dependsOn(verifyNoOneConfig) }
 
 // Candidate compatibility artifact: keep the normal distribution available until
 // the private UI stack has also passed the Nebula client integration check.

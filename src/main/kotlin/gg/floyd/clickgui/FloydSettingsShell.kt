@@ -16,11 +16,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.layout.LazyLayoutCacheWindow
 import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.rememberScrollbarAdapter
-import org.polyfrost.oneconfig.internal.ui.search.ConfigListEntry
-import org.polyfrost.oneconfig.internal.ui.search.SettingNode
-import org.polyfrost.oneconfig.internal.ui.search.flattenEntries
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Tree
+import gg.floyd.clickgui.controls.ConfigListEntry
+import gg.floyd.clickgui.controls.SettingNode
+import gg.floyd.clickgui.controls.flattenEntries
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Tree
 import java.util.function.Consumer
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -42,13 +42,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.Branding
-import org.polyfrost.oneconfig.internal.ui.components.Text
+import gg.floyd.clickgui.controls.Text
 import org.polyfrost.design.ui.components.IconButton
-import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
-import org.polyfrost.oneconfig.internal.ui.screens.ConfigListRow
-import org.polyfrost.oneconfig.internal.ui.search.buildCategories
-import org.polyfrost.oneconfig.internal.ui.search.flattenSearchEntries
-import org.polyfrost.oneconfig.internal.ui.search.filterHiddenNodes
+import gg.floyd.clickgui.controls.LocalCloseRequest
+import gg.floyd.clickgui.controls.ConfigListRow
+import gg.floyd.clickgui.controls.buildCategories
+import gg.floyd.clickgui.controls.flattenSearchEntries
+import gg.floyd.clickgui.controls.filterHiddenNodes
 import gg.floyd.clickgui.FloydOneConfigTheme.accent as Accent
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
@@ -229,7 +229,7 @@ fun FloydSettingsPanel() {
 
 /** Prepare nearby rows before the wheel reveals them, and reuse controls by type. */
 @Composable
-internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
+internal fun visibleEntries(tree: Tree, search: Boolean): List<ConfigListEntry> {
     val categories = remember(tree) { buildCategories(tree) }
     var displayRevision by remember(tree) { mutableIntStateOf(0) }
     DisposableEffect(tree) {
@@ -242,6 +242,12 @@ internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
         val visible = categories.mapNotNull { filterHiddenNodes(it) }
         if (search) flattenSearchEntries(visible) else visible.flatMap { flattenEntries(it) }
     }
+    return entries
+}
+
+@Composable
+internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
+    val entries = visibleEntries(tree, search)
     if (entries.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("No settings match \"$page\"", color = LocalTheme.current.textColorSecondary)
@@ -250,8 +256,12 @@ internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
     }
     val sections = remember(entries) { moduleSections(entries) }
     key(page) {
-        val list = rememberLazyListState(cacheWindow = LazyLayoutCacheWindow(ahead = 1200.dp, behind = 600.dp))
+        val list = rememberLazyListState(
+            initialFirstVisibleItemIndex = AppearanceEditor.returnRow,
+            initialFirstVisibleItemScrollOffset = AppearanceEditor.returnOffset,
+            cacheWindow = LazyLayoutCacheWindow(ahead = 1200.dp, behind = 600.dp))
         LaunchedEffect(list) {
+            AppearanceEditor.clearReturnPosition()
             snapshotFlow { list.firstVisibleItemIndex to list.firstVisibleItemScrollOffset }.collect {
                 FloydSettingsNavigation.recordScrollPosition(it.first, it.second)
             }

@@ -27,6 +27,7 @@ internal object FloydSelfPlayer {
     fun isSelf(id: Int): Boolean {
         val local = mc.player
         if (local != null && local.id == id) return true
+        if (id < 0 && gg.floyd.clickgui.FloydSettingsModelPreviews.isAppearanceEntity(id)) return true
         val entity = mc.level?.getEntity(id) ?: return false
         return isSelfEntity(entity)
     }

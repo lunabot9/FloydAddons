@@ -43,6 +43,7 @@ object FloydPlayerSize : Module(
         }
         if (!enabled || !playerSizeActive()) return false
         if (mc.player == null) return false
+        if (gg.floyd.clickgui.FloydSettingsModelPreviews.isAppearanceEntity(id)) return true
         return when (targetName()) {
             "Self" -> FloydSelfPlayer.isSelf(id)
             "Real Players" -> {

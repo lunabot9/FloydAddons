@@ -887,7 +887,7 @@ object FloydLocalControl : Module(
         callClient {
             when (screen) {
                 "floyd", "floydaddons", "legacy", "legacygui", "oldgui" -> FloydOneConfig.open()
-                "oneconfig" -> org.polyfrost.oneconfig.api.ui.v1.OneConfigUI.open()
+                "oneconfig" -> error("Floyd Addons no longer installs or uses OneConfig; use the floyd screen.")
                 "v2", "clickgui", "xrayEditor", "xrayBlocks", "mobEspEditor", "mobEspFilters" -> mc.setScreen(ClickGUI)
                 "hud", "edithud" -> mc.setScreen(HudManager)
                 "chat" -> mc.setScreen(net.minecraft.client.gui.screens.ChatScreen("", false))

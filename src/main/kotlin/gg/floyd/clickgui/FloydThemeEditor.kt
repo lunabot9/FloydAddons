@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.features.impl.render.FloydUiTheme
-import org.polyfrost.oneconfig.internal.ui.components.Text
+import gg.floyd.clickgui.controls.Text
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 import kotlin.math.roundToInt
 

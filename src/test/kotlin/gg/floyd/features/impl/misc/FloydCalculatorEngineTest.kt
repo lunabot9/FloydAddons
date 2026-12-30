@@ -7,6 +7,56 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class FloydCalculatorEngineTest {
+    private fun enter(calculator: FloydCalculatorEngine, digits: String) = digits.forEach { calculator.digit(it.digitToInt()) }
+
+    @Test fun `commas appear while typing and backspace crosses grouping boundaries`() {
+        val calculator = FloydCalculatorEngine()
+        enter(calculator, "1234567")
+        assertEquals("1,234,567", calculator.display)
+        repeat(4) { calculator.backspace() }
+        assertEquals("123", calculator.display)
+        calculator.digit(4)
+        assertEquals("1,234", calculator.display)
+        calculator.decimal()
+        assertEquals("1,234.", calculator.display)
+        enter(calculator, "0050")
+        assertEquals("1,234.0050", calculator.display)
+    }
+
+    @Test fun `grouped operands calculate and repeated equals retains commas`() {
+        val calculator = FloydCalculatorEngine()
+        enter(calculator, "999999")
+        calculator.binary(CalculatorBinaryOperation.ADD)
+        assertEquals("999,999 +", calculator.expression)
+        calculator.digit(1)
+        calculator.equals()
+        assertEquals("1,000,000", calculator.display)
+        assertEquals(CalculatorHistoryEntry("999,999 + 1 =", "1,000,000"), calculator.history.first())
+        calculator.equals()
+        assertEquals("1,000,001", calculator.display)
+        calculator.binary(CalculatorBinaryOperation.SUBTRACT)
+        enter(calculator, "2000000")
+        calculator.equals()
+        assertEquals("-999,999", calculator.display)
+    }
+
+    @Test fun `old history is grouped and recalled results remain usable in arithmetic`() {
+        val calculator = FloydCalculatorEngine(mutableListOf(CalculatorHistoryEntry("1000000 + 2500.5 =", "1002500.5")))
+        assertEquals(CalculatorHistoryEntry("1,000,000 + 2,500.5 =", "1,002,500.5"), calculator.history.first())
+        calculator.recallHistory(calculator.history.first())
+        calculator.binary(CalculatorBinaryOperation.MULTIPLY)
+        calculator.digit(2)
+        calculator.equals()
+        assertEquals("2,005,001", calculator.display)
+    }
+
+    @Test fun `grouping preserves negative fractions error text and scientific notation`() {
+        assertEquals("-1,234,567.00100", CalculatorNumberFormat.number("-1234567.00100"))
+        assertEquals("0.000123456", CalculatorNumberFormat.number("0.000123456"))
+        assertEquals("1.2345678901E100", CalculatorNumberFormat.number("1.2345678901E100"))
+        assertEquals("Cannot divide by zero", CalculatorNumberFormat.number("Cannot divide by zero"))
+        assertEquals("sqr(1,234,567)", CalculatorNumberFormat.expression("sqr(1234567)"))
+    }
     @Test
     fun `standard mode evaluates operations immediately`() {
         val calculator = FloydCalculatorEngine()

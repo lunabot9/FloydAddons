@@ -18,11 +18,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.clickgui.settings.impl.SearchableListSetting
 import gg.floyd.features.ModuleManager
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
-import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.trackTextInputFocus
+import gg.floyd.clickgui.controls.Text
+import gg.floyd.clickgui.controls.LocalOptionWidth
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Registry keys stay authoritative; friendly labels and Minecraft models are only the view. */
@@ -75,16 +75,6 @@ class FloydSearchableListVisualizer(private val setting: SearchableListSetting) 
                     }
                 }
             }
-        }
-    }
-}
-
-class FloydConePreviewVisualizer : Visualizer {
-    @Composable override fun visualize(prop: Property<*>) {
-        Column(Modifier.width(LocalOptionWidth.current), horizontalAlignment = Alignment.CenterHorizontally) {
-            FloydConeModelPreview()
-            if (gg.floyd.FloydAddonsMod.mc.player == null)
-                Text("Join a world to preview your hat", color = LocalTheme.current.textColorSecondary, fontSize = 12.sp)
         }
     }
 }

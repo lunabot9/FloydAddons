@@ -91,6 +91,14 @@ object CustomRenderPipelines {
             .withCull(false).build()
     )
 
+    val CHINA_HAT_XRAY: RenderPipeline = RenderPipelines.register(
+        RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
+            .withLocation(id("china_hat_xray"))
+            .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, false))
+            .withColorTargetState(ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false).build()
+    )
+
     val QUADS_ESP: RenderPipeline = RenderPipelines.register(
         RenderPipeline.builder(RenderPipelines.DEBUG_FILLED_SNIPPET)
             .withDepthStencilState(DepthStencilState(CompareOp.ALWAYS_PASS, true))

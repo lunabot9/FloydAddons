@@ -110,6 +110,11 @@ abstract class Module(
         if (notify) toggleListener?.invoke(this)
     }
 
+    internal fun toggleFromGui() {
+        toggle()
+        gg.floyd.features.impl.render.FloydNotifier.playToggleClick()
+    }
+
     /**
      * Registers a [Setting] to this module and returns itself.
      */

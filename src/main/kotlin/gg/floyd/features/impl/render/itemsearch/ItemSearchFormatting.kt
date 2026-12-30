@@ -12,7 +12,7 @@ internal object ItemSearchFormatting {
         val tooltip get()=listOfNotNull(percentage,fraction?.let { "($it)" },conditions.takeIf { it.isNotBlank() }).joinToString(" ")
     }
     fun dropChance(raw:String):DropChance {
-        val clean=raw.replace(Regex("[§\uFFFD][0-9A-FK-ORa-fk-or]"),"").trim()
+        val clean=raw.replace(Regex("[Ã‚Â§\uFFFD][0-9A-FK-ORa-fk-or]"),"").trim()
         val match=Regex("^([0-9]+(?:\\.[0-9]+)?)%(.*)$").matchEntire(clean) ?: return DropChance(clean,null,"")
         val percent=match.groupValues[1].toBigDecimal()
         if(percent<BigDecimal.ZERO || percent>BigDecimal.valueOf(100))return DropChance(clean,null,"")
@@ -38,10 +38,14 @@ internal object ItemSearchFormatting {
         return value.divide(BigDecimal.valueOf(unit.first),2,RoundingMode.DOWN).stripTrailingZeros().toPlainString()+unit.second
     }
 
+    private val petTiers = listOf("COMMON", "UNCOMMON", "RARE", "EPIC", "LEGENDARY", "MYTHIC", "DIVINE", "SPECIAL", "VERY_SPECIAL")
+
+    fun petTier(id: String): String? = id.substringAfter(';', "").toIntOrNull()?.let { petTiers.getOrNull(it) }
+
     /** Catalog previews show the two endpoint values rather than a player's pet XP. */
     fun petText(id: String, template: String, petNumbers: JsonObject): String {
         val pet=id.substringBefore(';')
-        val rarity=listOf("COMMON","UNCOMMON","RARE","EPIC","LEGENDARY","MYTHIC","SPECIAL","VERY_SPECIAL").getOrNull(id.substringAfter(';',"").toIntOrNull() ?: -1)
+        val rarity = petTier(id)
         val stats=rarity?.let { petNumbers.getAsJsonObject(pet)?.getAsJsonObject(it) }
         fun number(level:String,key:String):String {
             val values=stats?.getAsJsonObject(level)

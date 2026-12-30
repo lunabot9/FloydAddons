@@ -32,6 +32,9 @@ object SackSupercraftFixture {
     private var closeAfterCraft=false
     private var ignoreMaximum=false
     private var fineBatches=false
+    private var delayedMaximum=false
+    private var lateStock=false
+    private var stockAdded=false
     private var fixtureSack="Enchanted Agronomy"
     private var commands=mutableListOf<String>()
     @Volatile private var diagnostics:Map<String,Any?> = emptyMap()
@@ -43,6 +46,8 @@ object SackSupercraftFixture {
         server.execute {
             active=true;reject=rejectCraft;crafts=0;invalid=0;attempts=0;intoSacks=sacks;selectedCrafts=amount;maxSelections=0;partialPackets=0;extraStock=otherStorage;rawWart=rawAmount>0;closeAfterCraft=closeOnCraft;ignoreMaximum=ignoreMax;commands=mutableListOf()
             fineBatches=scenario.equals("GEMSTONE_FINE_BATCHES",true)
+            delayedMaximum=scenario.equals("DELAYED_MAXIMUM",true)
+            lateStock=scenario.equals("LATE_STOCK",true);stockAdded=false
             stock=linkedMapOf("ENCHANTED_NETHER_STALK" to stockAmount,"ENCHANTED_SUGAR" to sugarAmount,"NETHER_STALK" to rawAmount)
             fixtureSack=if(rawWart)"Agronomy" else "Enchanted Agronomy"
             when(scenario.uppercase()) {
@@ -94,6 +99,10 @@ object SackSupercraftFixture {
         }
     }
     private fun openSack() {
+        if(lateStock && crafts>0 && !stockAdded) {
+            stock["ENCHANTED_NETHER_STALK"]=(stock["ENCHANTED_NETHER_STALK"] ?: 0)+320
+            stockAdded=true
+        }
         val contents=SimpleContainer(54)
         if(fixtureSack=="Gemstone") {
             val rough=stock["ROUGH_RUBY_GEM"] ?: 0;val flawed=stock["FLAWED_RUBY_GEM"] ?: 0;val fine=stock["FINE_RUBY_GEM"] ?: 0
@@ -114,7 +123,7 @@ object SackSupercraftFixture {
         else->Items.PAPER
     }
     private fun openRecipe(name:String) {
-        if(fineBatches)selectedCrafts=1
+        if(fineBatches && selectedCrafts!=2L)selectedCrafts=1
         val mappings=mapOf("STUFFED_CHILI_PEPPER" to "CHILI_PEPPER","MUTANT_NETHER_STALK" to "ENCHANTED_NETHER_STALK","ENCHANTED_NETHER_STALK" to "NETHER_STALK","ENCHANTED_SUGAR_CANE" to "ENCHANTED_SUGAR","ENCHANTED_SUGAR" to "SUGAR_CANE","ENCHANTED_WHEAT" to "WHEAT","ENCHANTED_SUNFLOWER" to "DOUBLE_PLANT","ENCHANTED_HUGE_MUSHROOM_2" to "ENCHANTED_RED_MUSHROOM","FLAWED_RUBY_GEM" to "ROUGH_RUBY_GEM","FINE_RUBY_GEM" to "FLAWED_RUBY_GEM","FLAWLESS_RUBY_GEM" to "FINE_RUBY_GEM")
         val fishing=mapOf("ENCHANTED_COOKED_PUFFERFISH" to "ENCHANTED_PUFFERFISH","ENCHANTED_COOKED_TROPICAL_FISH" to "ENCHANTED_CLOWNFISH","ENCHANTED_INK_PUDDLE" to "ENCHANTED_INK_SACK")
         val allMappings=mappings+fishing+mapOf("ENCHANTED_COPPER_INGOT" to "COPPER_INGOT","ENCHANTED_COPPER_BLOCK" to "ENCHANTED_COPPER_INGOT")
@@ -130,6 +139,19 @@ object SackSupercraftFixture {
         // Actual server menus use the output name without a "Recipe" suffix.
         menu(name,contents) { slot,button,clickType,who,current ->
             if(slot==32 && button==0 && clickType==ContainerInput.QUICK_MOVE) {
+                if(delayedMaximum) {
+                    // An unrelated/full inventory update can arrive before the selected amount.
+                    current.sendAllDataToRemote()
+                    maxSelections++;publish()
+                    val server=Minecraft.getInstance().singleplayerServer ?: return@menu
+                    java.util.concurrent.CompletableFuture.delayedExecutor(900,java.util.concurrent.TimeUnit.MILLISECONDS).execute {
+                        server.execute {
+                            selectedCrafts=minOf(((stock[input] ?: 0)+external())/cost,20000)
+                            contents.setItem(32,pickaxe());current.broadcastChanges();current.sendAllDataToRemote();publish()
+                        }
+                    }
+                    return@menu
+                }
                 if(!ignoreMaximum)selectedCrafts=minOf(((stock[input] ?: 0)+external())/cost,20000)
                 if(fineBatches && output=="FINE_RUBY_GEM")selectedCrafts=minOf(selectedCrafts,2)
                 maxSelections++;contents.setItem(32,pickaxe());publish();return@menu

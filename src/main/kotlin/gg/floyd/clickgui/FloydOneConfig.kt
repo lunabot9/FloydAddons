@@ -11,14 +11,12 @@ import gg.floyd.features.impl.render.LegacyClickGUIModule
 import gg.floyd.features.impl.render.FloydUiTheme
 import gg.floyd.utils.Color
 import net.minecraft.client.gui.screens.Screen
-import org.polyfrost.oneconfig.api.config.v1.Config
-import org.polyfrost.oneconfig.api.config.v1.Properties
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Tree
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.api.ui.v1.keybind.OneConfigKeybind
-import org.polyfrost.oneconfig.internal.OneConfigConfig
-import org.polyfrost.oneconfig.internal.ui.components.settings.bumpResetEpoch
+import gg.floyd.clickgui.controls.Properties
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Tree
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.FloydKeybind
+import gg.floyd.clickgui.controls.bumpResetEpoch
 
 /** Floyd-owned settings screen using shared controls over the same live settings as the panel GUI. */
 object FloydOneConfig {
@@ -87,11 +85,7 @@ object FloydOneConfig {
     }
 
     fun initialize() {
-        // Older builds exposed this tree through OneConfig. Remove only that legacy entry.
-        org.polyfrost.oneconfig.api.config.v1.CompatSnapshots.untrack(ID)
-        org.polyfrost.oneconfig.api.config.v1.ConfigManager.active().unregister(ID)
         register()
-        org.polyfrost.oneconfig.internal.ui.themes.ThemeRegistry.init()
     }
 
     fun open(openingKey: Int? = null) { mc.setScreen(createScreen(openingKey)) }
@@ -104,25 +98,28 @@ object FloydOneConfig {
 
     fun state(): Map<String, Any?> = mapOf(
         "registered" to registered,
+        "settingsBackend" to "floyd",
+        "controls" to gg.floyd.clickgui.controls.SettingsControlDiagnostics.state(),
+        "oneConfigLoaded" to net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("oneconfig"),
         "optionCount" to optionCount,
         "primary" to "floyd",
         "isolatedScreen" to true,
-        "oneConfigConfigIds" to org.polyfrost.oneconfig.api.config.v1.ConfigManager.active().trees().map { it.getID() },
-        "registeredWithOneConfig" to org.polyfrost.oneconfig.api.config.v1.ConfigManager.active().trees().any { it.getID() == ID },
+        "oneConfigConfigIds" to emptyList<String>(),
+        "registeredWithOneConfig" to false,
         "floydScreenActive" to isFloydSettingsScreen(),
         "openingProgress" to screen.openingProgress,
         "openingAnimationFrames" to screen.openingAnimationFrames,
         "openingAnimationMs" to 250,
         "closingRequested" to screen.closingRequested,
         "closingAnimationMs" to 160,
-        "upstreamSearchQuery" to org.polyfrost.oneconfig.internal.ui.shell.ShellState.searchQuery,
-        "upstreamLastRoute" to org.polyfrost.oneconfig.internal.ui.shell.ShellController.shared.navigation.lastRoute?.toString(),
-        "upstreamTheme" to org.polyfrost.oneconfig.internal.ThemeConfig.activeTheme,
-        "upstreamAccent" to "%08X".format(org.polyfrost.oneconfig.internal.ThemeConfig.accentColor.rawArgb),
+        "upstreamSearchQuery" to null,
+        "upstreamLastRoute" to null,
+        "upstreamTheme" to null,
+        "upstreamAccent" to null,
         "secondary" to "clickgui",
         "primaryKey" to (LegacyClickGUIModule.settings["Keybind"] as? KeybindSetting)?.value?.name,
         "secondaryKey" to (gg.floyd.features.impl.render.ClickGUIModule.settings["Open GUI Key"] as? KeybindSetting)?.value?.name,
-        "upstreamMenuKeys" to OneConfigConfig.oneConfigKeybind.keyCodes?.toList(),
+        "upstreamMenuKeys" to emptyList<Int>(),
         "screen" to mc.screen?.javaClass?.name,
         "theme" to FloydOneConfigTheme.state(),
         "menuShader" to gg.floyd.features.impl.misc.FloydMenuVideoBackground.state(),
@@ -144,17 +141,17 @@ object FloydOneConfig {
         "presetHighlightAnimationFrames" to FloydSettingsNavigation.presetHighlightAnimationFrames,
         "selectionAnimationMs" to 220,
         "ambientMusicEnabled" to false,
-        "upstreamAmbientMusicEnabled" to OneConfigConfig.enableUIAmbience,
-        "ambientMusicPlaying" to ambientMusicPlaying(),
-        "upstreamAmbienceRequested" to upstreamAmbienceRequested(),
+        "upstreamAmbientMusicEnabled" to false,
+        "ambientMusicPlaying" to false,
+        "upstreamAmbienceRequested" to false,
         "openingSoundEnabled" to false,
         "suppressedOpeningSounds" to suppressedOpeningSounds,
         "closingSoundEnabled" to false,
         "suppressedClosingSounds" to suppressedClosingSounds,
         "searchQuery" to FloydSettingsNavigation.searchQuery,
         "searchResultCount" to searchTree(FloydSettingsNavigation.searchQuery).map.size,
-        "hudPreviewEnabled" to org.polyfrost.oneconfig.api.hud.v1.HudManager.isConfigUiOpen,
-        "hudForcedInScreens" to org.polyfrost.oneconfig.api.hud.v1.HudManager.overrideShowInScreens,
+        "hudPreviewEnabled" to false,
+        "hudForcedInScreens" to false,
         "odinLoaded" to net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("odin"),
         "compatHudOverlaysSuppressed" to isFloydSettingsScreen(),
         "suppressedCompatOverlayFrames" to suppressedCompatOverlays,
@@ -179,7 +176,6 @@ object FloydOneConfig {
         val tree = Tree(ID, Branding.DISPLAY_NAME, "Configure modules, keybinds, and HUD elements.", null)
         tree.addMetadata("mod_id", ID)
         tree.addMetadata("icon", "assets/floydaddons/icons/taskbar_icon_128x128.png")
-        tree.addMetadata("category", Config.Category.QOL)
         tree.addMetadata("custom_save", Runnable { ModuleManager.saveConfigurations() })
         tree.addMetadata("version", Branding.VERSION)
         button(tree, "edit_hud", "Edit HUD", "Move and resize your HUD elements.") { mc.setScreen(HudManager) }
@@ -194,18 +190,11 @@ object FloydOneConfig {
             if (!module.visibleInGui || module === LegacyClickGUIModule) return@forEach
             val prefix = slug(module.name)
             val toggle = property("${prefix}_enabled", "Enabled", module.description, module.enabled,
-                { module.enabled }, { if (it != module.enabled) module.toggle() }, Visualizer.SwitchVisualizer::class.java)
+                { module.enabled }, { if (it != module.enabled) module.toggleFromGui() }, Visualizer.SwitchVisualizer::class.java)
             toggle.addMetadata("floyd_module_toggle", true)
             toggle.addMetadata("visualizer", FloydModuleEnableVisualizer)
             group(toggle, module)
             tree.put(toggle)
-            if (module === gg.floyd.features.impl.cosmetic.FloydConeHat) {
-                val preview = property("cone_hat_preview", "Preview", "Live preview of your cone texture, size, offset, and spin.", false,
-                    { false }, {}, Visualizer.SwitchVisualizer::class.java)
-                preview.addMetadata("visualizer", FloydConePreviewVisualizer())
-                group(preview, module)
-                tree.put(preview)
-            }
             val previous = module.settings.values.filterIsInstance<ActionSetting>().firstOrNull { it.name.startsWith("Previous ") }
             val next = module.settings.values.filterIsInstance<ActionSetting>().firstOrNull { it.name.startsWith("Next ") }
             val file = module.settings.values.filterIsInstance<StringSetting>().firstOrNull { it.name in listOf("Image", "Skin", "Font") }
@@ -254,20 +243,6 @@ object FloydOneConfig {
         registered = true
     }
 
-    private fun upstreamAmbienceRequested(): Boolean? = runCatching {
-        org.polyfrost.oneconfig.internal.ui.sound.UiSounds::class.java
-            .getDeclaredField("ambienceActive").apply { isAccessible = true }.getBoolean(null)
-    }.getOrNull()
-
-    private fun ambientMusicPlaying(): Boolean? = runCatching {
-        val serviceField = org.polyfrost.oneconfig.internal.ui.sound.UiSounds::class.java
-            .getDeclaredField("service\$delegate").apply { isAccessible = true }
-        val service = (serviceField.get(null) as Lazy<*>).value ?: return@runCatching false
-        val loop = service.javaClass.getDeclaredField("ambience").apply { isAccessible = true }.get(service)
-            as? net.minecraft.client.resources.sounds.SoundInstance ?: return@runCatching false
-        mc.soundManager.isActive(loop)
-    }.getOrNull()
-
     private fun adapt(id: String, setting: Setting<*>, title: String = setting.name): Property<*>? = when (setting) {
         is BooleanSetting -> property(id, title, setting.description, setting.default,
             { setting.value }, { setting.value = it }, Visualizer.SwitchVisualizer::class.java)
@@ -279,7 +254,7 @@ object FloydOneConfig {
                 addMetadata("max", setting.maximum.toFloat())
                 addMetadata("step", setting.step.toFloat())
                 if (setting.minutesSeconds) addMetadata("formatter",
-                    org.polyfrost.oneconfig.api.config.v1.ValueFormatter { setting.formattedValue(it) })
+                    gg.floyd.clickgui.controls.ValueFormatter { setting.formattedValue(it) })
             }
         is SelectorSetting -> property(id, title, setting.description, setting.default,
             { setting.value }, { setting.value = it }, Visualizer.DropdownVisualizer::class.java).apply {
@@ -353,10 +328,9 @@ object FloydOneConfig {
         }
     }
 
-    private fun keybind(key: InputConstants.Key): OneConfigKeybind = OneConfigKeybind(
+    private fun keybind(key: InputConstants.Key): FloydKeybind = FloydKeybind(
         if (key.type == InputConstants.Type.KEYSYM && key.value >= 0) intArrayOf(key.value) else null,
         if (key.type == InputConstants.Type.MOUSE) intArrayOf(key.value) else null,
-        0, 0L, { false },
     )
 
     private fun <T : Any> property(id: String, title: String, description: String, default: T,

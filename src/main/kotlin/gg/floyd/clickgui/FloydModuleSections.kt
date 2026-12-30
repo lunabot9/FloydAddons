@@ -19,18 +19,18 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.screens.ConfigListRow
-import org.polyfrost.oneconfig.internal.ui.search.ConfigListEntry
-import org.polyfrost.oneconfig.internal.ui.search.SettingNode
+import gg.floyd.clickgui.controls.Text
+import gg.floyd.clickgui.controls.ConfigListRow
+import gg.floyd.clickgui.controls.ConfigListEntry
+import gg.floyd.clickgui.controls.SettingNode
 import org.polyfrost.design.ui.internal.themes.LocalTheme
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.internal.ui.api.settings.BooleanOptionData
-import org.polyfrost.oneconfig.internal.ui.components.settings.BooleanOption
-import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.BooleanOptionData
+import gg.floyd.clickgui.controls.BooleanOption
+import gg.floyd.clickgui.controls.LocalOptionWidth
 
-private data class ModuleExpansionControl(val key:String,val search:Boolean,val rotation:Float,val placed:(androidx.compose.ui.geometry.Rect)->Unit)
+private data class ModuleExpansionControl(val activate:()->Unit,val appearance:Boolean,val rotation:Float,val placed:(androidx.compose.ui.geometry.Rect)->Unit)
 private val LocalModuleExpansionControl=staticCompositionLocalOf<ModuleExpansionControl?> { null }
 
 /** Uses the native switch binding inside the native full-width option card. */
@@ -42,11 +42,18 @@ object FloydModuleEnableVisualizer:Visualizer {
         val optionWidth=LocalOptionWidth.current
         val color=LocalTheme.current.textColorSecondary
         Row(Modifier.width(optionWidth),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp,Alignment.End)) {
+            if (control.appearance) {
+                CompositionLocalProvider(LocalOptionWidth provides (optionWidth - 88.dp)) { BooleanOption(option) }
+                Box(Modifier.onGloballyPositioned { control.placed(it.boundsInWindow()) }) {
+                    gg.floyd.clickgui.controls.ControlButton("Open", primary = true, action = control.activate)
+                }
+                return@Row
+            }
             CompositionLocalProvider(LocalOptionWidth provides (optionWidth-48.dp)) { BooleanOption(option) }
             Box(Modifier.size(40.dp).onGloballyPositioned { control.placed(it.boundsInWindow()) }
                 .semantics { contentDescription="${if(control.rotation>90)"Collapse" else "Expand"} module settings" }
                 .clickable(interactionSource=remember { MutableInteractionSource() },indication=null) {
-                    FloydModuleExpansion.toggle(control.key,control.search)
+                    control.activate()
                 },contentAlignment=Alignment.Center) {
                 Canvas(Modifier.size(18.dp).rotate(control.rotation)) {
                     drawLine(color,Offset(size.width*.2f,size.height*.35f),Offset(size.width*.5f,size.height*.65f),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
@@ -94,17 +101,20 @@ object FloydModuleExpansion {
         return
     }
     val key="${if(search)"search:$page" else "category:$page"}:${section.name}"
-    val expanded=FloydModuleExpansion.isExpanded(key,search)
+    val appearance = AppearanceEditor.supports(section.name)
+    val expanded=!appearance && FloydModuleExpansion.isExpanded(key,search)
     val rotation by animateFloatAsState(if(expanded)180f else 0f,tween(220))
     var bounds by remember(key) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val arrowBounds=bounds
     DisposableEffect(key) { onDispose { FloydModuleExpansion.remove(key) } }
     SideEffect { FloydModuleExpansion.record(key,mapOf("name" to section.name,"expanded" to expanded,"rotation" to rotation,
-        "settingsCount" to section.settings.size,"arrowX" to arrowBounds.center.x,"arrowY" to arrowBounds.center.y,
+        "openButton" to appearance,"settingsCount" to section.settings.size,"arrowX" to arrowBounds.center.x,"arrowY" to arrowBounds.center.y,
         "arrowWidth" to arrowBounds.width,"arrowBackground" to false,"fullWidthCard" to true)) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(section.name,color=theme.textColor,fontSize=20.sp)
-        CompositionLocalProvider(LocalModuleExpansionControl provides ModuleExpansionControl(key,search,rotation) { bounds=it }) {
+        CompositionLocalProvider(LocalModuleExpansionControl provides ModuleExpansionControl({
+            if (appearance) AppearanceEditor.open(section.name) else FloydModuleExpansion.toggle(key,search)
+        }, appearance, rotation) { bounds=it }) {
             ConfigListRow(section.toggle)
         }
         AnimatedVisibility(expanded,enter=expandVertically(tween(220))+fadeIn(tween(150)),exit=shrinkVertically(tween(220))+fadeOut(tween(120))) {

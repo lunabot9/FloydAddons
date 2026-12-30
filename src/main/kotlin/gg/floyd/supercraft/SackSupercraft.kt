@@ -49,6 +49,9 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     }
     private val iconCache=hashMapOf<String,ItemStack>()
     private val targetCache=hashMapOf<String,Set<String>>()
+    private val nameIds by lazy { catalog.names.entries.associate { it.value.lowercase() to it.key } }
+    private var protectedSource: String? = null
+    private var protectedCache: Set<String> = emptySet()
     private enum class Phase { IDLE,SACK_LIST,SACK_CONTENTS,RECIPE,MAXIMUM,RESULT }
     private var phase=Phase.IDLE
     private var status="Open a sack, or use /supercraft <sack name>"
@@ -64,6 +67,8 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     private var awaitingRecipeMenu=false
     private var items=emptyList<ItemStack>()
     private var revision=0L
+    private var lastUpdateAt=0L
+    private var verifyingCompletion=false
     private var sentRevision=0L
     private var inventory=emptyList<ItemStack>()
     private var pendingOutput=0L
@@ -77,7 +82,6 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     private var maxButton=-1
     private var buttonRevision=0L
     private var sentButtonRevision=0L
-    private var beforeMaximumCrafts=0L
     private var resourceMaximumCrafts=0L
     private var ledger=linkedMapOf<String,Long>()
     private var normalBudget:MutableMap<String,Long>?=null
@@ -92,7 +96,7 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
     private fun id(s:ItemStack):String {
         val custom=s.get(DataComponents.CUSTOM_DATA)?.copyTag()?.getString("id")?.orElse("").orEmpty()
         if(custom.isNotBlank())return custom
-        return catalog.names.entries.firstOrNull { SackCraftPlanner.displayName(s.hoverName.string).equals(it.value,true) }?.key.orEmpty()
+        return nameIds[SackCraftPlanner.displayName(s.hoverName.string).lowercase()].orEmpty()
     }
     private fun sackKey(name:String):String? {
         return SackCraftPlanner.sackName(name,catalog.sacks.keys)
@@ -181,9 +185,15 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         if(phase!=Phase.IDLE)stop("Exceptions changed; start again to use the new plan")
         modMessage(if(add)"Will never craft ${catalog.names[item]}." else "Crafting ${catalog.names[item]} is allowed.")
     }
-    private fun protected():Set<String> = keepTiers.split(',').mapNotNull { token ->
-        val key=SackCraftPlanner.key(token);catalog.names.keys.firstOrNull { it==key } ?: catalog.names.entries.firstOrNull { SackCraftPlanner.key(it.value)==key }?.key
-    }.toSet()
+    private fun protected():Set<String> {
+        if(protectedSource!=keepTiers) {
+            protectedCache=keepTiers.split(',').mapNotNull { token ->
+                val key=SackCraftPlanner.key(token);catalog.names.keys.firstOrNull { it==key } ?: catalog.names.entries.firstOrNull { SackCraftPlanner.key(it.value)==key }?.key
+            }.toSet()
+            protectedSource=keepTiers
+        }
+        return protectedCache
+    }
     private fun invalidExceptions()=keepTiers.split(',').map(String::trim).filter { it.isNotEmpty() }.filter { value ->
         val key=SackCraftPlanner.key(value);key !in catalog.names && catalog.names.values.none { SackCraftPlanner.key(it)==key }
     }
@@ -195,7 +205,7 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         if(!allowed()) { modMessage("Sack Supercraft is available in SkyBlock only.");return }
         val invalid=invalidExceptions()
         if(invalid.isNotEmpty()) { modMessage("Fix these unknown protected tiers before crafting: "+invalid.joinToString());return }
-        stop("Starting");selected=resolved;confirmedCrafts=0;startingExceptions=keepTiers
+        stop("Starting");selected=resolved;confirmedCrafts=0;transactions=0;startingExceptions=keepTiers
         val screen=mc.screen as? AbstractContainerScreen<*>
         if(screen!=null && sackKey(screen.title.string)==selected) {
             attach(screen.menu.containerId);phase=Phase.SACK_CONTENTS;deadline=now()+10000;status="Reading $selected Sack"
@@ -203,7 +213,7 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
             phase=Phase.SACK_LIST;status="Opening Sack of Sacks";deadline=now()+12000;send("sacks")
         }
     }
-    fun stop(reason:String="Stopped") { phase=Phase.IDLE;status=reason;pendingOutput=0;steps=emptyList();remaining=0;navigationClicks=0;pausedAt=0;maxSelected=false;maxButton=-1;awaitingRecipeMenu=false;previousRecipeMenu=null }
+    fun stop(reason:String="Stopped") { phase=Phase.IDLE;status=reason;pendingOutput=0;steps=emptyList();remaining=0;navigationClicks=0;pausedAt=0;maxSelected=false;maxButton=-1;awaitingRecipeMenu=false;previousRecipeMenu=null;verifyingCompletion=false }
     internal fun allowed():Boolean {
         if(mc.singleplayerServer!=null)return true
         val host=mc.currentServer?.ip?.substringBefore(':')?.lowercase() ?: return false
@@ -230,11 +240,11 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         if(slot in items.indices)items=items.toMutableList().also { it[slot]=item.copy() }
         else if(slot-n in inventory.indices)inventory=inventory.toMutableList().also { it[slot-n]=item.copy() }
         else return
-        revision++;if(slot==maxButton)buttonRevision++;acknowledge()
+        revision++;lastUpdateAt=now();if(slot==maxButton)buttonRevision++;acknowledge()
     }
     @JvmStatic fun serverContent(containerId:Int,content:List<ItemStack>) {
         if(!attach(containerId))return
-        val n=menu!!.rowCount*9;items=content.take(n).map { it.copy() };inventory=content.drop(n).map { it.copy() };revision++;buttonRevision++;acknowledge()
+        val n=menu!!.rowCount*9;items=content.take(n).map { it.copy() };inventory=content.drop(n).map { it.copy() };revision++;buttonRevision++;lastUpdateAt=now();acknowledge()
     }
     private fun countInventory(output:String)=inventory.filter { !it.isEmpty && id(it)==output }.sumOf { it.count.toLong() }
     private fun acknowledge() {
@@ -267,10 +277,11 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         mc.gameMode?.handleContainerInput(current.containerId,slot,0,if(shift)ContainerInput.QUICK_MOVE else ContainerInput.PICKUP,player)
     }
     private fun buildPlan() {
+        if(now()-lastUpdateAt<250)return // A sack can arrive as several authoritative slot packets.
         val stock=linkedMapOf<String,Long>()
         items.forEach { item -> val key=id(item)
             if(key in catalog.sacks[selected].orEmpty()) {
-                val parsed=SackCraftPlanner.sackStock(key,text(item),selected=="Gemstone")
+                val parsed=readStock(selected,item)
                 if(selected=="Gemstone" && parsed.isEmpty()) { stop("Could not read exact Rough, Flawed and Fine counts; stopped before crafting");return }
                 stock.putAll(parsed)
             }
@@ -280,8 +291,13 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         runRecipes=if(highest)SackCraftPlanner.familyRecipes(catalog.recipes) else SackCraftPlanner.directRecipes(catalog.sacks[selected].orEmpty(),catalog.recipes)
         normalBudget=if(highest)null else stock.toMutableMap()
         val plan=runCatching { if(highest)SackCraftPlanner.plan(stock,runRecipes,protected()) else SackCraftPlanner.planDirect(stock,runRecipes,protected()) }.getOrElse { stop("Could not build a bounded recipe plan");return }
-        if(plan.steps.isEmpty()) { stop(if(highest)"No allowed highest-tier upgrades: targets are ignored, amounts are too low, or resources are already upgraded" else "No allowed direct enchanted upgrades: targets are ignored, amounts are too low, or no direct counterpart exists");return }
-        observedSacks+=selected;ledger=stock;transactions=0;steps=plan.steps;stepIndex=0;remaining=steps[0].crafts;openRecipe()
+        if(plan.steps.isEmpty()) {
+            if(verifyingCompletion) { stop("Finished: $confirmedCrafts confirmed crafts");modMessage(status) }
+            else stop(if(highest)"No allowed highest-tier upgrades: targets are ignored, amounts are too low, or resources are already upgraded" else "No allowed direct enchanted upgrades: targets are ignored, amounts are too low, or no direct counterpart exists")
+            return
+        }
+        verifyingCompletion=false
+        observedSacks+=selected;ledger=stock;steps=plan.steps;stepIndex=0;remaining=steps[0].crafts;openRecipe()
     }
     private fun openRecipe() {
         val step=steps.getOrNull(stepIndex) ?: run { stop("Finished: $confirmedCrafts confirmed crafts");modMessage(status);return }
@@ -303,9 +319,13 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
         if(clock>deadline) { stop("No server confirmation; stopped without retrying the craft");modMessage(status);return }
         if(clock<nextAt)return
         if(phase==Phase.RECIPE && remaining==0L) {
-            if(transactions>=1000) { stop("Reached 1,000 confirmed transactions; start again to continue");return }
             val plan=runCatching { normalBudget?.let { SackCraftPlanner.planDirect(it,runRecipes,protected()) } ?: SackCraftPlanner.plan(ledger,runRecipes,protected()) }.getOrElse { stop("Could not replan confirmed outputs");return }
-            if(plan.steps.isEmpty()) { stop("Finished: $confirmedCrafts confirmed crafts");modMessage(status);return }
+            if(plan.steps.isEmpty()) {
+                // Re-read server stock before declaring completion: the original snapshot may
+                // have been partial, or more materials may have arrived while crafting.
+                verifyingCompletion=true;phase=Phase.SACK_LIST;deadline=clock+12000
+                status="Checking remaining sack materials";send("sacks");return
+            }
             steps=plan.steps;stepIndex=0;remaining=steps[0].crafts;openRecipe();return
         }
         val screen=mc.screen as? AbstractContainerScreen<*> ?: return
@@ -344,14 +364,15 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
                 val stack=items[slot]
                 if(stack.item!=net.minecraft.world.item.Items.GOLDEN_PICKAXE || !clean(stack.hoverName.string).equals("Supercraft",true)) { status="Waiting for the Supercraft pickaxe";return }
                 resourceMaximumCrafts=SupercraftMenuRead.maximumCrafts(body,catalog.names,step.recipe) ?: run { stop("Could not verify available recipe ingredients");return }
-                beforeMaximumCrafts=amount.outputs/step.recipe.count
                 maxSelected=true;maxButton=slot;sentButtonRevision=buttonRevision;phase=Phase.MAXIMUM
                 status="Selecting maximum for ${catalog.names[expected]}";deadline=clock+8000;click(slot,true);return
             }
-            if(phase==Phase.MAXIMUM && buttonRevision<=sentButtonRevision)return
+            if(phase==Phase.MAXIMUM && (buttonRevision<=sentButtonRevision || clock-lastUpdateAt<250))return
             val actualCrafts=amount.outputs/step.recipe.count
-            if(actualCrafts==beforeMaximumCrafts && actualCrafts<resourceMaximumCrafts || actualCrafts==1L && resourceMaximumCrafts>1L) {
-                stop("Maximum craft amount was not confirmed; stopped before crafting");return
+            // Repeated capped batches can legitimately keep the same amount (e.g. 2 -> 2).
+            // Only the default one-item placeholder still needs the delayed maximum update.
+            if(actualCrafts==1L && resourceMaximumCrafts>1L) {
+                status="Waiting for the server's maximum craft amount";return
             }
             if(!Regex("(?im)^(?:Left-)?Click to (?:perform )?(?:Supercraft|craft)(?:!|\\.)?$").containsMatchIn(body)) { status="Waiting for the server's craft action";return }
             baselineOutput=countInventory(expected);pendingOutput=amount.outputs;intoSacks=amount.intoSacks
@@ -388,9 +409,8 @@ object SackSupercraft:Module("Sack Supercraft",category=Category.PVP,
             if(screen !is AbstractContainerScreen<*>)return@on
             if(phase!=Phase.IDLE)guiGraphics.drawString(ClickGuiFont.font,"Supercraft: $status",8,8,0xFFD6DFEA.toInt(),false)
             if(!showButton || sackKey(screen.title.string)==null)return@on
-            val chest=screen.menu as? ChestMenu ?: return@on
-            val visible=chest.slots.take(chest.rowCount*9).map { it.item }
-            SackSupercraftPanel.render(guiGraphics,screen,visible,ignoredIds(),mouseX,mouseY)
+            if(screen.menu !is ChestMenu)return@on
+            SackSupercraftPanel.render(guiGraphics,screen,ignoredIds(),mouseX,mouseY)
         }
         on<ScreenEvent.MouseClick> {
             if(screen !is AbstractContainerScreen<*>)return@on

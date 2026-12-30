@@ -12,13 +12,39 @@ internal enum class CalculatorBinaryOperation(val symbol: String) {
 
 internal data class CalculatorHistoryEntry(val expression: String, val result: String)
 
+/** Presentation only: keep decimal digits/trailing zeros intact and leave exponents alone. */
+internal object CalculatorNumberFormat {
+    private val plainNumber = Regex("-?[0-9]+(?:\\.[0-9]*)?")
+    private val expressionNumber = Regex("-?[0-9][0-9,]*(?:\\.[0-9]*)?(?:[eE][+-]?[0-9]+)?")
+
+    fun number(text: String): String {
+        val raw = text.replace(",", "")
+        if (!plainNumber.matches(raw)) return text
+        val parts = raw.split('.', limit = 2)
+        val negative = parts[0].startsWith('-')
+        val whole = parts[0].removePrefix("-")
+        return buildString {
+            if (negative) append('-')
+            whole.forEachIndexed { index, digit ->
+                if (index > 0 && (whole.length - index) % 3 == 0) append(',')
+                append(digit)
+            }
+            if (parts.size == 2) { append('.'); append(parts[1]) }
+        }
+    }
+
+    fun expression(text: String): String = expressionNumber.replace(text) { number(it.value) }
+}
+
 /** Stateful, immediate-execution arithmetic used by the Standard calculator screen. */
 internal class FloydCalculatorEngine(
     private val historyEntries: MutableList<CalculatorHistoryEntry> = mutableListOf(),
     private val onHistoryChanged: () -> Unit = {},
 ) {
-    var display: String = "0"
-        private set
+    private var entry = "0"
+    var display: String
+        get() = CalculatorNumberFormat.number(entry)
+        private set(value) { entry = value.replace(",", "") }
     var expression: String = ""
         private set
     val history: List<CalculatorHistoryEntry> get() = historyEntries.take(MAX_HISTORY_ENTRIES)
@@ -29,6 +55,15 @@ internal class FloydCalculatorEngine(
     private var lastOperand: Double? = null
     private var replaceEntry = true
     private var error = false
+
+    init {
+        // Older saved calculations also receive grouping when opened or recalled.
+        historyEntries.indices.forEach { index ->
+            val saved = historyEntries[index]
+            historyEntries[index] = CalculatorHistoryEntry(
+                CalculatorNumberFormat.expression(saved.expression), CalculatorNumberFormat.number(saved.result))
+        }
+    }
 
     fun digit(digit: Int) {
         require(digit in 0..9)
@@ -226,12 +261,12 @@ internal class FloydCalculatorEngine(
         onHistoryChanged()
     }
 
-    private fun currentValue(): Double? = display.toDoubleOrNull()
+    private fun currentValue(): Double? = entry.toDoubleOrNull()
 
     private fun format(value: Double): String {
         if (value == 0.0) return "0"
         val plain = BigDecimal.valueOf(value).stripTrailingZeros().toPlainString()
-        if (plain.length <= MAX_DISPLAY_CHARS) return plain
+        if (plain.length <= MAX_DISPLAY_CHARS) return CalculatorNumberFormat.number(plain)
         return String.format(Locale.ROOT, "%.10E", value)
             .replace("E+", "E")
             .replace(Regex("\\.0+(?=E)"), "")

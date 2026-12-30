@@ -30,6 +30,11 @@ object SackSupercraftPanel {
     private var lastScreen=WeakReference<AbstractContainerScreen<*>>(null)
     private var page=0
     private var lastState:Map<String,Any?> = emptyMap()
+    private var cachedScreen=WeakReference<AbstractContainerScreen<*>>(null)
+    private var cachedStacks=emptyList<ItemStack>()
+    private var cachedEntries=emptyList<Entry>()
+    private var cachedStateId=-1
+    private var entryBuilds=0L
     private fun layout(screen:AbstractContainerScreen<*>):Layout? {
         val access=screen as SackContainerLayoutAccessor
         val width=minOf(132,access.`floyd$sackLeft`()-12)
@@ -47,22 +52,28 @@ object SackSupercraftPanel {
         val sack=SackSupercraft.sackName(screen.title.string) ?: return emptyList()
         val actual=items.asSequence().filter { !it.isEmpty }.associateBy { SackSupercraft.itemId(it) }
         return SackSupercraft.upgradeTargets(sack).map { id ->
-            Entry(id,actual[id] ?: SackSupercraft.targetIcon(id))
+            Entry(id,(actual[id] ?: SackSupercraft.targetIcon(id)).copyWithCount(1))
         }.sortedBy { it.stack.hoverName.string }
     }
     private fun entries(screen:AbstractContainerScreen<*>):List<Entry> {
         val menu=screen.menu as? ChestMenu ?: return emptyList()
-        return entries(screen,menu.slots.take(menu.rowCount*9).map { it.item })
+        val size=menu.rowCount*9
+        if(cachedScreen.get()===screen && cachedStateId==menu.stateId && cachedStacks.size==size &&
+            (0 until size).all { cachedStacks[it]===menu.slots[it].item })return cachedEntries
+        cachedScreen=WeakReference(screen);cachedStateId=menu.stateId
+        cachedStacks=(0 until size).map { menu.slots[it].item }
+        cachedEntries=entries(screen,cachedStacks);entryBuilds++
+        return cachedEntries
     }
     private fun pages(size:Int,layout:Layout)=maxOf(1,ceil(size.toDouble()/layout.capacity).toInt())
     private fun sync(screen:AbstractContainerScreen<*>,size:Int,layout:Layout) {
         if(lastScreen.get()!==screen) { lastScreen=WeakReference(screen);page=0 }
         page=page.coerceIn(0,pages(size,layout)-1)
     }
-    fun render(graphics:GuiGraphics,screen:AbstractContainerScreen<*>,items:List<ItemStack>,ignored:Set<String>,mouseX:Int,mouseY:Int) {
+    fun render(graphics:GuiGraphics,screen:AbstractContainerScreen<*>,ignored:Set<String>,mouseX:Int,mouseY:Int) {
         if(SackSupercraft.sackName(screen.title.string)==null) { lastState=mapOf("visible" to false);return }
         val layout=layout(screen) ?: return
-        val entries=entries(screen,items);sync(screen,entries.size,layout)
+        val entries=entries(screen);sync(screen,entries.size,layout)
         val font=ClickGuiFont.font
         val (x,y,width,height)=layout
         val hoverButton=entries.isNotEmpty() && mouseX>=x+6 && mouseX<x+width-6 && mouseY>=y+6 && mouseY<y+26
@@ -93,7 +104,7 @@ object SackSupercraftPanel {
             val ty=layout.gridY+(index/layout.columns)*CELL
             val blocked=entry.id in ignored
             val hover=mouseX>=tx && mouseX<tx+TILE && mouseY>=ty && mouseY<ty+TILE
-            graphics.renderItem(entry.stack.copyWithCount(1),tx+(TILE-16)/2,ty+(TILE-16)/2)
+            graphics.renderItem(entry.stack,tx+(TILE-16)/2,ty+(TILE-16)/2)
             if(hover)graphics.setComponentTooltipForNextFrame(font,listOf(entry.stack.hoverName,
                 Component.literal(if(blocked)"Ignored: this item will not be crafted" else "Click to prevent crafting this upgrade")),mouseX,mouseY)
             mapOf("id" to entry.id,"ignored" to blocked,"x" to tx,"y" to ty)
@@ -124,6 +135,7 @@ object SackSupercraftPanel {
             graphics.drawString(font,"$count ignored",x+7,footerY,0xFFBAC7D4.toInt(),false)
         }
         lastState=mapOf("visible" to true,"x" to x,"y" to y,"width" to width,"height" to height,
+            "entryBuilds" to entryBuilds,
             "containerX" to (screen as SackContainerLayoutAccessor).`floyd$sackLeft`(),"items" to entries.size,
             "ignored" to count,"page" to page,"pages" to pageCount,"tiles" to tiles,
             "buttonX" to x+6,"buttonY" to y+6,"targetsOnly" to true,"rounded" to true,"smoothCross" to true,

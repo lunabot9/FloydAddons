@@ -1,5 +1,14 @@
 # Third-Party Notices
 
+## Module toggle sound
+
+`assets/floydaddons/sounds/ui/module_toggle.ogg` is the unmodified UI click from
+[Polyfrost OneConfig](https://github.com/Polyfrost/OneConfig), originally
+`assets/oneconfig/sounds/ui/click.ogg` in versions 1.4.2 and 1.9.5.
+It is included under the upstream [LGPL-3.0](https://www.gnu.org/licenses/lgpl-3.0.html)
+with [Polyfrost's additional terms](https://polyfrost.org/legal/oneconfig/additional-terms).
+FloydAddons plays the audio directly and includes no OneConfig code.
+
 ## Standalone SkyBlock item search catalog
 
 `assets/floydaddons/data/item_search.json` contains item names, lore, icon metadata,
@@ -12,10 +21,11 @@ Roughly Enough Items code is bundled.
 
 This repository combines:
 
-- OneConfig 1.4.2 by Polyfrost, distributed unmodified as a nested dependency,
-  licensed under LGPL-3.0 and the Additional Terms Applicable to OneConfig.
-  Its Compose runtime bundle and dependency licenses remain in the upstream jars.
-  Source: https://github.com/Polyfrost/OneConfig
+- PolyCompose 3.1.5 and the standalone Polyfrost design UI/tokens 0.1.0 libraries,
+  distributed unmodified as nested dependencies. Their LGPL-3.0 licenses and
+  dependency notices remain in the upstream jars; the design kit also carries
+  the Additional Terms Applicable to OneConfig. OneConfig itself is not bundled.
+  Rendering library source: https://github.com/Polyfrost/PolyCompose
   Additional terms: https://polyfrost.org/legal/oneconfig/additional-terms
 
 - Odin scaffold code from `odtheking/Odin`, licensed under BSD 3-Clause. See `LICENSE`.

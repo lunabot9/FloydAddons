@@ -53,24 +53,52 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
         return (rgb and 0xFFFFFF) or (alpha shl 24)
     }
 
+    private inline fun faces(center: net.minecraft.world.phys.Vec3, yaw: Float,
+        emit: (ColoredTriangleData, Int, Int) -> Unit) {
+        val tip = center.add(0.0, height.toDouble(), 0.0)
+        val ticks = (mc.player?.tickCount ?: 0) + mc.deltaTracker.getGameTimeDeltaPartialTick(false)
+        val phase = Math.toRadians(ticks * rotation.toDouble() - 90.0 - yaw)
+        val brim = (0..angles).map { i ->
+            val angle = i.toDouble() / angles * 2 * PI + phase
+            center.add(cos(angle) * radius, 0.0, sin(angle) * radius)
+        }
+        for (i in 0 until angles) {
+            val a = color(i, false, 77)
+            val b = if (shade) color(i + 1, false, 77) else a
+            val top = if (shade) color(0, true, 204) else a
+            emit(ColoredTriangleData(tip, brim[i], brim[i + 1], top, a, b),
+                color(i, false, 128), color(i + 1, false, 128))
+        }
+    }
+
+    @JvmStatic
+    fun preview(stack: com.mojang.blaze3d.vertex.PoseStack, collector: net.minecraft.client.renderer.SubmitNodeCollector) {
+        stack.pushPose()
+        stack.scale(1f, -1f, 1f)
+        collector.submitCustomGeometry(stack, gg.floyd.utils.render.CustomRenderType.CHINA_HAT) { pose, out ->
+            fun vertex(v: net.minecraft.world.phys.Vec3, argb: Int, dy: Float = 0f) {
+                out.addVertex(pose, v.x.toFloat(), v.y.toFloat() + dy, v.z.toFloat()).setColor(argb)
+            }
+            faces(net.minecraft.world.phys.Vec3(0.0, .5 + position, 0.0), 0f) { tri, start, end ->
+                vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
+                vertex(tri.b, start); vertex(tri.c, end); vertex(tri.c, end, -.012f); vertex(tri.b, start, -.012f)
+            }
+        }
+        stack.popPose()
+    }
+
     init {
         on<RenderEvent.Extract> {
             if (!enabled || (mc.options.cameraType.isFirstPerson && !firstPerson)) return@on
             val player = mc.player ?: return@on
             if (player.isInvisible || player.isSpectator) return@on
+            // X-Ray terrain still writes depth. Match the visible player instead of letting
+            // those translucent walls erase the hat's fill and brim.
+            val depth = !FloydXray.isActive()
             val center = player.renderPos.add(0.0, player.bbHeight.toDouble() + position, 0.0)
-            val tip = center.add(0.0, height.toDouble(), 0.0)
-            val phase = Math.toRadians((player.tickCount + mc.deltaTracker.getGameTimeDeltaPartialTick(false)) * rotation.toDouble() - 90.0 - player.yBodyRot)
-            val brim = (0..angles).map { i ->
-                val angle = i.toDouble() / angles * 2 * PI + phase
-                center.add(cos(angle) * radius, 0.0, sin(angle) * radius)
-            }
-            for (i in 0 until angles) {
-                val a = color(i, false, 77)
-                val b = if (shade) color(i + 1, false, 77) else a
-                val top = if (shade) color(0, true, 204) else a
-                consumer.coloredTriangles.add(ColoredTriangleData(tip, brim[i], brim[i + 1], top, a, b))
-                drawLine(listOf(brim[i], brim[i+1]), Color(color(i, false, 128)), Color(color(i+1, false, 128)), depth = true, thickness = 2f)
+            faces(center, player.yBodyRot) { tri, start, end ->
+                consumer.coloredTriangles.add(if (depth) tri else tri.copy(depth = false))
+                drawLine(listOf(tri.b, tri.c), Color(start), Color(end), depth = depth, thickness = 2f)
             }
         }
     }

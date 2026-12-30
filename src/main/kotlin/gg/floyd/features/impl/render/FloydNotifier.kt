@@ -9,6 +9,10 @@ import gg.floyd.features.Module
 import gg.floyd.utils.font.ClickGuiFont
 import gg.floyd.utils.ui.rendering.NVGPIPRenderer
 import gg.floyd.utils.ui.rendering.NVGRenderer
+import net.minecraft.client.resources.sounds.SimpleSoundInstance
+import net.minecraft.sounds.SoundEvent
+import net.minecraft.resources.Identifier
+import gg.floyd.FloydAddonsMod
 import net.minecraft.client.gui.GuiGraphics
 import net.minecraft.client.gui.drawString
 import kotlin.math.roundToInt
@@ -35,6 +39,19 @@ object FloydNotifier : Module(
         super.onDisable()
     }
 
+    private var lastToggleSound = ""
+    private var toggleSoundCount = 0L
+    private val toggleClick = SoundEvent.createVariableRangeEvent(
+        Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "ui.module_toggle")
+    )
+
+    // Called only by GUI controls. The general toggle listener also receives keybinds.
+    fun playToggleClick() {
+        val click = SimpleSoundInstance.forUI(toggleClick, 1f, 1f)
+        lastToggleSound = mc.soundManager.play(click).name
+        toggleSoundCount++
+    }
+
     fun onModuleToggled(module: Module) {
         if (!enabled || mc.level == null || mc.player == null) return
         if (module === this || !module.visibleInGui || module === ClickGUIModule) return
@@ -44,6 +61,9 @@ object FloydNotifier : Module(
 
     fun state(): Map<String, Any?> = mapOf(
         "enabled" to enabled,
+        "toggleSoundId" to toggleClick.location().toString(),
+        "lastToggleSound" to lastToggleSound,
+        "toggleSoundCount" to toggleSoundCount,
         "position" to "bottom-right",
         "font" to ClickGuiFont.FONT_ID.toString(),
         "customFontForced" to true,

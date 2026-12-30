@@ -16,11 +16,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import gg.floyd.clickgui.settings.impl.ActionSetting
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.internal.ui.api.settings.TextOptionData
-import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
-import org.polyfrost.oneconfig.internal.ui.components.settings.TextOption
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.TextOptionData
+import gg.floyd.clickgui.controls.LocalOptionWidth
+import gg.floyd.clickgui.controls.TextOption
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Keep the native editable filename and its cycling controls together. */

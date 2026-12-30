@@ -98,8 +98,7 @@ internal object ItemSearchCatalog {
                 if(!contains("id"))putString("id",entry.id)
                 // Modern Hypixel items expose ExtraAttributes directly as custom_data.
                 if(entry.name.contains("[Lvl 1-Lvl 100]")) {
-                    val rarities=listOf("COMMON","UNCOMMON","RARE","EPIC","LEGENDARY","MYTHIC","SPECIAL","VERY_SPECIAL")
-                    val tier=rarities.getOrNull(entry.id.substringAfter(';',"").toIntOrNull() ?: -1)
+                    val tier = ItemSearchFormatting.petTier(entry.id)
                     if(tier!=null) {
                         putString("id","PET")
                         putString("petInfo",com.google.gson.JsonObject().apply {

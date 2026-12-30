@@ -1,1 +1,4 @@
-{"mining_ready_mp3":{"sounds":[{"name":"fabric-sound-api-v1:empty","stream":true}]}}
+{
+  "mining_ready_mp3": {"sounds": [{"name": "fabric-sound-api-v1:empty", "stream": true}]},
+  "ui.module_toggle": {"sounds": ["floydaddons:ui/module_toggle"]}
+}

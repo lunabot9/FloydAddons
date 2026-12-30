@@ -79,7 +79,7 @@ class ModuleButton(val module: Module, val panel: Panel) {
         if (mouseX in lastX..(lastX + Panel.WIDTH) && mouseY in lastY..(lastY + Panel.HEIGHT)) {
             if (click.button() == 0) {
                 colorAnim.start()
-                module.toggle()
+                module.toggleFromGui()
                 return true
             } else if (click.button() == 1) {
                 if (module.settings.isNotEmpty()) {

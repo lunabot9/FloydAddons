@@ -28,7 +28,6 @@
     "mixins.AvatarRendererMixin",
     "mixins.BlockDecorationLayerMixin",
     "mixins.BlockSearchChunkMixin",
-    "mixins.FloydSettingsCompatOverlayMixin",
     "mixins.FloydSettingsAccentMixin",
     "mixins.FloydSettingsModelOverlayMixin",
     "mixins.CameraClientControlMixin",

@@ -14,6 +14,8 @@ import kotlin.math.pow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -33,13 +35,12 @@ import org.polyfrost.design.ui.components.IconButton
 import org.polyfrost.design.ui.internal.components.RetainedVisibility
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 import org.polyfrost.design.ui.theme.ProvidePolyTheme
-import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
-import org.polyfrost.oneconfig.api.ui.v1.platform.OneConfigComposeOptions
-import org.polyfrost.oneconfig.internal.ui.LocalCloseRequest
-import org.polyfrost.oneconfig.internal.ui.components.Text
+import gg.floyd.clickgui.controls.trackTextInputFocus
+import gg.floyd.clickgui.controls.LocalCloseRequest
+import gg.floyd.clickgui.controls.Text
 
 /** Dedicated scene: no native OneConfig navigation, preferences, HUD editor or sound lifecycle. */
-class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigComposeOptions) {
+class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
     companion object {
         private val rendering = ThreadLocal.withInitial { false }
         @JvmStatic fun isRenderingFloyd(): Boolean = rendering.get()
@@ -61,6 +62,8 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
     private var closingAtNanos = 0L
     private var openingKey: Int? = null
     fun prepareOpen(openingKey: Int? = null) {
+        gg.floyd.clickgui.controls.FloydKeyCapture.cancelAll()
+        AppearanceEditor.reset()
         this.openingKey = openingKey
         closingRequested = false
         closingAtNanos = 0L
@@ -86,13 +89,14 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
         closingAtNanos = System.nanoTime()
         closingRequested = true
     }
-    override fun removed() { snowSceneActive = false; snowClock.pause(); FloydSnowfallDiagnostics.stop(); FloydSettingsModelPreviews.close(); ModuleManager.saveConfigurations(); super.removed() }
+    override fun removed() { gg.floyd.clickgui.controls.FloydKeyCapture.cancelAll(); snowSceneActive = false; snowClock.pause(); FloydSnowfallDiagnostics.stop(); FloydSettingsModelPreviews.close(); ModuleManager.saveConfigurations(); super.removed() }
     // The retained scene may still focus a text field. GLFW sends a character callback after
     // the key callback that opened us, so consume that key's text/repeats until its release.
     override fun charTyped(event: CharacterEvent): Boolean =
         if (openingKey != null) true else super.charTyped(event)
 
     override fun keyPressed(event: KeyEvent): Boolean {
+        if (gg.floyd.clickgui.controls.FloydKeyCapture.key(event.key)) return true
         if (event.key == openingKey) return true
         // Recover if focus changed before the opening key's release reached this screen.
         openingKey = null
@@ -105,9 +109,15 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
         }
         return super.keyReleased(event)
     }
+    override fun mouseClicked(event: net.minecraft.client.input.MouseButtonEvent, doubled: Boolean): Boolean {
+        if (gg.floyd.clickgui.controls.FloydKeyCapture.mouse(gg.floyd.utils.platform.MouseButtons.legacy(event.button()))) return true
+        return super.mouseClicked(event, doubled)
+    }
+
     override fun handleKeyPressed(key: Int, modifiers: Int): Boolean {
         if (key == com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE) {
-            if (FloydSettingsNavigation.themeEditorOpen) FloydSettingsNavigation.closeThemeEditor() else onClose()
+            if (AppearanceEditor.active) AppearanceEditor.back()
+            else if (FloydSettingsNavigation.themeEditorOpen) FloydSettingsNavigation.closeThemeEditor() else onClose()
             return true
         }
         return false
@@ -138,16 +148,41 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS, OneConfigCompos
             CompositionLocalProvider(LocalDensity provides Density(density.density * scale, density.fontScale),
                 LocalCloseRequest provides { onClose() }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
+                        if (AppearanceEditor.active) 1f else 0f, tween(480))
+                    val editor = AppearanceEditor.module
+                    val progress = if (editor == null) 0f else animatedProgress
+                    val w = with(LocalDensity.current) { window.width.toDp() }
+                    val h = with(LocalDensity.current) { window.height.toDp() }
+                    val rail = 510.dp
+                    val inset = 18.dp
+                    if (progress > 0f && editor != null) {
+                        AppearanceStage(Modifier.align(Alignment.CenterStart).width(w - rail - inset)
+                            .fillMaxHeight(), progress, editor)
+                    }
+                    val panel = Modifier.offset(x = ((w - rail) / 2 - inset) * progress)
+                        .size(1391.dp + (rail - 1391.dp) * progress, 700.dp + (h - inset * 2 - 700.dp) * progress)
                     RetainedVisibility(visible = !closingRequested, enter = tween(250, easing = Easing { progress ->
                         if (progress >= 1f) 1f else 1f - 2f.pow(-10f * progress)
-                    }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = Modifier.size(1391.dp, 700.dp)) { alpha ->
+                    }), exit = tween(160, easing = EaseOutCubic), openKey = openRevision, modifier = panel) { alpha ->
                         SideEffect {
                             if (openingProgress != alpha) openingAnimationFrames++
                             openingProgress = alpha
                         }
                         Box(Modifier.fillMaxSize().clip(theme.backgroundShape)
                             .background(theme.pageBackground).border(1.dp, theme.borderColor, theme.backgroundShape)) {
-                            Row(Modifier.fillMaxSize()) {
+                            if (editor != null && progress >= .4f) {
+                                Box(Modifier.align(Alignment.CenterEnd).width(rail).fillMaxHeight().alpha(((progress - .4f) / .6f).coerceIn(0f, 1f))) {
+                                    CompositionLocalProvider(gg.floyd.clickgui.controls.LocalOptionWidth provides 215.dp) {
+                                        AppearanceSettings(editor, progress)
+                                    }
+                                }
+                            } else Row(Modifier.requiredSize(1391.dp, 700.dp).graphicsLayer {
+                                val fraction = (progress / .4f).coerceIn(0f, 1f)
+                                this.alpha = 1f - fraction
+                                scaleX = 1f - .25f * fraction
+                                scaleY = 1f - .08f * fraction
+                            }) {
                                 FloydSidebar()
                                 Column(Modifier.weight(1f).fillMaxHeight().padding(vertical = 19.dp),
                                     verticalArrangement = Arrangement.spacedBy(19.dp)) {

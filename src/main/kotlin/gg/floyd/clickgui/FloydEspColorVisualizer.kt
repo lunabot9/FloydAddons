@@ -26,9 +26,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.FloydAddonsMod.mc
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.internal.ui.components.Text
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.Text
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 /** Inline picker keeps the actual native player preview beside the dragged controls. */

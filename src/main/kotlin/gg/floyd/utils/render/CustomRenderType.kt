@@ -10,6 +10,8 @@ import net.minecraft.client.renderer.rendertype.RenderType
 object CustomRenderType {
     val CHINA_HAT: RenderType = RenderType.create("china-hat",
         RenderSetup.builder(CustomRenderPipelines.CHINA_HAT).sortOnUpload().createRenderSetup())
+    val CHINA_HAT_XRAY: RenderType = RenderType.create("china-hat-xray",
+        RenderSetup.builder(CustomRenderPipelines.CHINA_HAT_XRAY).sortOnUpload().createRenderSetup())
 
 
     //? if >=26.2 {

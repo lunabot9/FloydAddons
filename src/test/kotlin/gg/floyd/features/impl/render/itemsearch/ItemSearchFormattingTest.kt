@@ -34,8 +34,14 @@ class ItemSearchFormattingTest {
         assertTrue(pet.name.contains("[Lvl 1-Lvl 100]"))
         assertTrue(pet.lore.any { it.contains("Mining Fortune:") && it.contains("+1.25-125") })
         assertTrue(pet.lore.any { it.contains("Mining Speed:") && it.contains("+1-100") })
-        assertTrue(pet.lore.any { it.contains("+0.4-40%") })
+        assertTrue(pet.lore.any { it.contains("0.5-50%") })
         assertFalse((listOf(pet.name)+pet.lore).any { it.contains('{') || it.contains('?') })
+    }
+    @Test fun `Gold Golem uses special tier stats in its preview`() {
+        val pet = ItemSearchCatalog.byId.getValue("GOLD_GOLEM;7")
+        assertEquals("SPECIAL", ItemSearchFormatting.petTier(pet.id))
+        assertTrue(pet.lore.any { it.contains("Trophy Chance:") && it.contains("+0.01-1%") })
+        assertFalse(pet.lore.any { it.contains('?') })
     }
     @Test fun `every bundled pet template resolves without missing stats`() {
         val pets=ItemSearchCatalog.items.filter { it.name.contains("[Lvl 1-Lvl 100]") }

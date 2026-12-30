@@ -110,7 +110,8 @@ object FloydPlayerModel : Module(
 
     @JvmStatic
     fun isActiveFor(id: Int): Boolean =
-        if (FloydSelfPlayer.isSelf(id)) enabled else FloydSharedCosmetics.appearanceForEntity(id)?.model?.enabled == true
+        if (gg.floyd.clickgui.FloydSettingsModelPreviews.editingBasePlayer(id)) false
+        else if (FloydSelfPlayer.isSelf(id)) enabled else FloydSharedCosmetics.appearanceForEntity(id)?.model?.enabled == true
 
     @JvmStatic
     fun selectedModel(): String = FloydPlayerModelSelection.selectedName(model)

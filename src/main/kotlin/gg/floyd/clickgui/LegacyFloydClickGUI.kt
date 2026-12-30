@@ -5565,7 +5565,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         val hit = animationHitEntries.firstOrNull { it.bounds.contains(x, y) } ?: return false
         when (hit.kind) {
             AnimationHitKind.TOGGLE_MODULE -> {
-                FloydAnimations.toggle()
+                FloydAnimations.toggleFromGui()
                 ModuleManager.saveConfigurations()
             }
             AnimationHitKind.TOGGLE_SETTING -> {
@@ -5630,7 +5630,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
         when (hit.kind) {
             RenderHitKind.BOOLEAN_TOGGLE -> {
                 if (hit.settingName == "Time Changer") {
-                    FloydTimeChanger.toggle()
+                    FloydTimeChanger.toggleFromGui()
                     ModuleManager.saveConfigurations()
                 } else if (hit.settingName == "Server ID Hider" || hit.settingName == "Profile ID Hider") {
                     toggleHider(hit.settingName)
@@ -5649,8 +5649,8 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             }
             RenderHitKind.MODULE_TOGGLE -> {
                 when (hit.settingName) {
-                    "SkyBlock Pack Disabler" -> FloydSkyBlockPackDisabler.toggle()
-                    else -> FloydMobEsp.toggle()
+                    "SkyBlock Pack Disabler" -> FloydSkyBlockPackDisabler.toggleFromGui()
+                    else -> FloydMobEsp.toggleFromGui()
                 }
                 ModuleManager.saveConfigurations()
             }
@@ -5806,11 +5806,11 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                         ModuleManager.saveConfigurations()
                     }
                     FloydMobEsp -> {
-                        FloydMobEsp.toggle()
+                        FloydMobEsp.toggleFromGui()
                         ModuleManager.saveConfigurations()
                     }
                     else -> if (module !== ClickGUIModule && !module.alwaysActive) {
-                        module.toggle()
+                        module.toggleFromGui()
                         ModuleManager.saveConfigurations()
                     }
                 }
@@ -5825,7 +5825,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             }
             LegacyModuleBrowserKind.CAMERA_F5 -> Unit
             LegacyModuleBrowserKind.HIDER_BOOLEAN -> {
-                entry.module.toggle()
+                entry.module.toggleFromGui()
                 ModuleManager.saveConfigurations()
             }
             LegacyModuleBrowserKind.HIDER_NO_ARMOR -> {
@@ -5835,7 +5835,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
                 }
             }
             LegacyModuleBrowserKind.RENDER_HIDER_BOOLEAN -> {
-                entry.module.toggle()
+                entry.module.toggleFromGui()
                 ModuleManager.saveConfigurations()
             }
             LegacyModuleBrowserKind.RENDER_BOOLEAN -> {
@@ -5871,7 +5871,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
             LegacyModuleBrowserKind.RENDER_GUI_STYLE -> Unit
             LegacyModuleBrowserKind.RENDER_ANIMATIONS -> {
                 if (!FloydAnimations.alwaysActive) {
-                    FloydAnimations.toggle()
+                    FloydAnimations.toggleFromGui()
                     ModuleManager.saveConfigurations()
                 }
             }
@@ -6359,7 +6359,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
 
     private fun toggleModuleRow(module: Module, label: String, layout: RowLayout = RowLayout.FULL): LegacyRow =
         actionRow({ "$label: ${onOff(module.enabled)}" }, layout) {
-            module.toggle()
+            module.toggleFromGui()
             ModuleManager.saveConfigurations()
         }
 
@@ -6446,7 +6446,7 @@ object LegacyFloydClickGUI : Screen(Component.literal(Branding.COMPACT_NAME)) {
     private fun hiderEnabled(name: String): Boolean = hiderModule(name)?.enabled ?: false
     private fun toggleHider(name: String) {
         hiderModule(name)?.let {
-            it.toggle()
+            it.toggleFromGui()
             ModuleManager.saveConfigurations()
         }
     }

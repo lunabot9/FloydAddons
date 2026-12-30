@@ -19,11 +19,11 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import gg.floyd.features.impl.render.FloydFont
-import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.Visualizer
-import org.polyfrost.oneconfig.api.ui.v1.keybind.trackTextInputFocus
-import org.polyfrost.oneconfig.internal.ui.components.Text
-import org.polyfrost.oneconfig.internal.ui.components.settings.LocalOptionWidth
+import gg.floyd.clickgui.controls.Property
+import gg.floyd.clickgui.controls.Visualizer
+import gg.floyd.clickgui.controls.trackTextInputFocus
+import gg.floyd.clickgui.controls.Text
+import gg.floyd.clickgui.controls.LocalOptionWidth
 import org.polyfrost.design.ui.internal.themes.LocalTheme
 
 class FloydFontPickerVisualizer:Visualizer {

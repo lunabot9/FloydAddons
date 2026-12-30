@@ -78,7 +78,7 @@ internal data class BeaconData(val pos: BlockPos, val color: Color, val isScopin
 internal data class TextData(val text: String, val pos: Vec3, val scale: Float, val depth: Boolean, val cameraRotation: org.joml.Quaternionf, val font: Font, val textWidth: Float, val color: Int)
 internal data class TexturedQuadData(val texture: Identifier, val bl: Vec3, val tl: Vec3, val tr: Vec3, val br: Vec3, val nx: Float, val ny: Float, val nz: Float, val color: Int, val depth: Boolean)
 
-internal data class ColoredTriangleData(val a: Vec3, val b: Vec3, val c: Vec3, val ca: Int, val cb: Int, val cc: Int)
+internal data class ColoredTriangleData(val a: Vec3, val b: Vec3, val c: Vec3, val ca: Int, val cb: Int, val cc: Int, val depth: Boolean = true)
 
 class RenderConsumer {
     internal val coloredTriangles = ObjectArrayList<ColoredTriangleData>()
@@ -180,9 +180,9 @@ object RenderBatchManager {
             matrix.renderQueuedTracerFans(renderConsumer.tracerFans, bufferSource)
             matrix.renderQueuedFilledBoxes(renderConsumer.filledBoxes, renderConsumer.filledBoxBatches, bufferSource)
             if (renderConsumer.coloredTriangles.isNotEmpty()) {
-                val out = bufferSource.getBuffer(CustomRenderType.CHINA_HAT)
                 val pose = matrix.last()
                 for (tri in renderConsumer.coloredTriangles) {
+                    val out = bufferSource.getBuffer(if (tri.depth) CustomRenderType.CHINA_HAT else CustomRenderType.CHINA_HAT_XRAY)
                     fun vertex(p: Vec3, color: Int) { out.addVertex(pose, p.x.toFloat(), p.y.toFloat(), p.z.toFloat()).setColor(color) }
                     vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
                 }
@@ -217,6 +217,7 @@ object RenderBatchManager {
             ) {
                 lastFlushedCounts = mapOf(
                     "coloredTriangles" to renderConsumer.coloredTriangles.size,
+                    "coloredTrianglesNoDepth" to renderConsumer.coloredTriangles.count { !it.depth },
                     "lines" to renderConsumer.lines.size,
                     "wireBoxes" to renderConsumer.wireBoxes.size,
                     "filledBoxes" to renderConsumer.filledBoxes.size,
