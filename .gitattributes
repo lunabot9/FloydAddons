@@ -1,1 +1,2 @@
 .githooks/* text eol=lf
+src/main/resources/floyd_capture_allowed_ids.txt text eol=lf

@@ -367,6 +367,8 @@ class CaptureFilesTest {
         Path newer = capture(folder, START.plusSeconds(1), LOW, archive(3));
         assertEquals(List.of(newer, older), files(CaptureFiles.list(folder)));
 
+        assumeTrue(Files.getFileStore(newer).supportsFileAttributeView("posix"),
+                "this filesystem does not support POSIX permissions");
         keepingSizeAndTime(newer, () -> Files.setPosixFilePermissions(newer, Set.of()));
         assumeFalse(Files.isReadable(newer), "the superuser reads files without read permission");
         assertEquals(List.of(older), files(CaptureFiles.list(folder)));
