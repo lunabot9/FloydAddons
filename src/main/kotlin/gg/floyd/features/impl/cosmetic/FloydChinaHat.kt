@@ -41,7 +41,7 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
     private val blue2 by NumberSetting("Blue 2", 255, 0, 255, 1, desc = "Brim blue.").withDependency { colorMode == 1 }
 
     internal fun appearance() = SharedChinaHat(
-        enabled, radius, height, position, rotation, angles, firstPerson, shade, colorMode,
+        enabled, radius, height, position, rotation, angles.coerceIn(4, 90), firstPerson, shade, colorMode,
         AwtColor(red, green, blue).rgb and 0xffffff,
         AwtColor(red1, green1, blue1).rgb and 0xffffff,
         AwtColor(red2, green2, blue2).rgb and 0xffffff,
@@ -62,38 +62,55 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
         return (rgb and 0xFFFFFF) or (alpha shl 24)
     }
 
+    private val rings = Array(91) { count ->
+        lazy {
+            DoubleArray((count + 1) * 2) { index ->
+                val angle = (index / 2) * 2.0 * PI / count
+                if (index % 2 == 0) cos(angle) else sin(angle)
+            }
+        }
+    }
+
     private inline fun SharedChinaHat.faces(center: net.minecraft.world.phys.Vec3, yaw: Float,
         emit: (ColoredTriangleData, Int, Int) -> Unit) {
         val tip = center.add(0.0, height.toDouble(), 0.0)
         val ticks = (mc.player?.tickCount ?: 0) + mc.deltaTracker.getGameTimeDeltaPartialTick(false)
         val phase = Math.toRadians(ticks * rotation.toDouble() - 90.0 - yaw)
-        val brim = (0..angles).map { i ->
-            val angle = i.toDouble() / angles * 2 * PI + phase
-            center.add(cos(angle) * radius, 0.0, sin(angle) * radius)
-        }
-        for (i in 0 until angles) {
-            val a = color(i, false, 77)
-            val b = if (shade) color(i + 1, false, 77) else a
-            val top = if (shade) color(0, true, 204) else a
-            emit(ColoredTriangleData(tip, brim[i], brim[i + 1], top, a, b),
-                color(i, false, 128), color(i + 1, false, 128))
+        // Share unit circles across local, preview and remote hats. Only the phase
+        // changes each frame, so rotate with one sine/cosine pair per hat.
+        val ring = rings[angles].value
+        val x = cos(phase) * radius
+        val z = sin(phase) * radius
+        val first = center.add(x, 0.0, z)
+        var prev = first
+        var colorA = color(0, false, 77)
+        val tipColor = if (shade) color(0, true, 204) else 0
+        for (i in 1..angles) {
+            val u = ring[i * 2]
+            val v = ring[i * 2 + 1]
+            val next = if (i == angles) first else center.add(u * x - v * z, 0.0, u * z + v * x)
+            val colorB = color(i, false, 77)
+            emit(ColoredTriangleData(tip, prev, next, if (shade) tipColor else colorA,
+                colorA, if (shade) colorB else colorA),
+                (colorA and 0xffffff) or Int.MIN_VALUE, (colorB and 0xffffff) or Int.MIN_VALUE)
+            prev = next
+            colorA = colorB
         }
     }
 
     @JvmStatic
-    fun preview(stack: com.mojang.blaze3d.vertex.PoseStack, collector: net.minecraft.client.renderer.SubmitNodeCollector) {
-        stack.pushPose()
-        stack.scale(1f, -1f, 1f)
+    fun preview(stack: com.mojang.blaze3d.vertex.PoseStack, collector: net.minecraft.client.renderer.SubmitNodeCollector,
+                bodyHeight: Float, yaw: Float) {
+        val hat = appearance()
         collector.submitCustomGeometry(stack, gg.floyd.utils.render.CustomRenderType.CHINA_HAT) { pose, out ->
             fun vertex(v: net.minecraft.world.phys.Vec3, argb: Int, dy: Float = 0f) {
                 out.addVertex(pose, v.x.toFloat(), v.y.toFloat() + dy, v.z.toFloat()).setColor(argb)
             }
-            appearance().faces(net.minecraft.world.phys.Vec3(0.0, .5 + position, 0.0), 0f) { tri, start, end ->
+            hat.faces(net.minecraft.world.phys.Vec3(0.0, bodyHeight.toDouble() + hat.position, 0.0), yaw) { tri, start, end ->
                 vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
                 vertex(tri.b, start); vertex(tri.c, end); vertex(tri.c, end, -.012f); vertex(tri.b, start, -.012f)
             }
         }
-        stack.popPose()
     }
 
     internal fun draw(event: RenderEvent.Extract, player: net.minecraft.world.entity.player.Player, hat: SharedChinaHat) {

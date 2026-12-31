@@ -3,6 +3,8 @@ package gg.floyd.features.impl.cosmetic
 import com.mojang.blaze3d.platform.NativeImage
 import com.mojang.blaze3d.systems.RenderSystem
 import com.mojang.blaze3d.textures.FilterMode
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import gg.floyd.FloydAddonsMod
 import gg.floyd.clickgui.settings.impl.ActionSetting
 import gg.floyd.clickgui.settings.impl.BooleanSetting
@@ -28,7 +30,7 @@ object FloydCape : Module(
     description = "Floyd cape rendering and selected cape asset.",
     toggled = false,
 ) {
-    var selectedCape by StringSetting("Image", "", 96, desc = "Cape PNG or GIF file in config/floydaddons/images.")
+    var selectedCape by StringSetting("Image", "", 512, desc = "Cape PNG or GIF file in config/floydaddons/images.")
     private val listCapes by ActionSetting("List Capes", desc = "Prints available cape PNG/GIF files in chat.") {
         val capes = availableCapes()
         modMessage(if (capes.isEmpty()) "No cape PNG/GIF files found." else "Available capes:\n${capes.joinToString("\n")}")
@@ -50,7 +52,15 @@ object FloydCape : Module(
 
     private val capeDir: Path get() = CosmeticImages.dir
     private val builtinCape = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "textures/cape/default_cape.png")
-    private val dynamicCape = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "cape/custom")
+    // Alternate two slots so switching files cannot reuse the previous draw's texture binding.
+    private val slots = listOf("cape/custom", "cape/custom_alt").map {
+        Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, it)
+    }
+    private var slot = 1
+    private val dynamicCape get() = slots[slot]
+    private var previousGif: GifTexture? = null
+    private var loadIssue by androidx.compose.runtime.mutableStateOf<String?>(null)
+    internal fun issue() = loadIssue
     private val resolution = SelectionResolutionCache<LoadedCape>()
     private val fallback = LoadedCape(builtinCape, CapeAspect.FALLBACK, null)
 
@@ -93,6 +103,8 @@ object FloydCape : Module(
             "enabled" to enabled,
             "active" to isActive(),
             "selectedCape" to selectedCape,
+            "loadIssue" to loadIssue,
+            "loadedFile" to loaded.source,
             "availableCapes" to availableCapes(),
             "texture" to loaded.texture.toString(),
             "loadedType" to if (loaded.gif != null) "gif" else "image",
@@ -108,16 +120,41 @@ object FloydCape : Module(
      */
     private fun current(): LoadedCape = resolution.get(selectedCape, fallback) { load(selectedCape) }
 
-    private fun load(selected: String): LoadedCape =
-        CapeSource.show(selected, availableCapes(), ::loadFile) { show(readBundledImage()) }
+    private fun load(selected: String): LoadedCape {
+        previousGif?.close()
+        previousGif = null
+        slot = 1 - slot
+        return try {
+            val files = availableCapes()
+            val match = CapeSource.match(selected, files)
+            loadIssue = if (selected.isNotBlank() && match == null) "Cape not found. Check the name and reload." else null
+            val loaded = CapeSource.show(selected, files, ::loadFile) { show(readBundledImage()) }
+            loaded.source = match ?: files.firstOrNull()
+            previousGif = loaded.gif
+            loaded
+        } catch (failure: Exception) {
+            loadIssue = "Could not load this cape. Check the image and reload."
+            FloydAddonsMod.logger.warn("Could not load selected cape", failure)
+            fallback
+        }
+    }
 
     private fun loadFile(name: String): LoadedCape {
         val path = capeDir.resolve(name)
         if (name.lowercase().endsWith(".gif")) {
-            val gif = readGif(path) ?: return fallback
+            val gif = checkNotNull(readGif(path)) { "Unreadable GIF" }
             return LoadedCape(dynamicCape, gif.aspect, gif)
         }
-        return show(path.inputStream().use(NativeImage::read))
+        val image = try {
+            path.inputStream().use(NativeImage::read)
+        } catch (failure: java.io.IOException) {
+            val decoded = path.inputStream().use { ImageIO.read(it) } ?: throw failure
+            NativeImage(decoded.width, decoded.height, false).also { rgba ->
+                for (y in 0 until decoded.height) for (x in 0 until decoded.width)
+                    rgba.setPixel(x, y, decoded.getRGB(x, y))
+            }
+        }
+        return show(image)
     }
 
     private fun show(image: NativeImage): LoadedCape {
@@ -129,6 +166,7 @@ object FloydCape : Module(
         FloydAddonsMod.mc.resourceManager.getResource(builtinCape).orElseThrow().open().use(NativeImage::read)
 
     private class LoadedCape(val texture: Identifier, val aspect: Float, val gif: GifTexture?, val image: NativeImage? = null) {
+        var source: String? = null
         val pixels by lazy {
             gif?.encode() ?: image?.let {
                 CapePixels.encode(it.width, it.height, intArrayOf(100)) { _, x, y -> it.getPixel(x, y) }
@@ -139,9 +177,10 @@ object FloydCape : Module(
     internal fun sharePixels(): String? {
         if (!enabled || selectedCape.isBlank()) return null
         // Missing selections can display a local fallback. Never publish a different file.
-        val file = availableCapes().firstOrNull { it.equals(selectedCape, true) } ?: return null
+        val file = CapeSource.match(selectedCape, availableCapes()) ?: return null
         if (java.nio.file.Files.isSymbolicLink(capeDir.resolve(file))) return null
-        return current().pixels
+        val loaded = current()
+        return if (loadIssue == null && loaded.source == file) loaded.pixels else null
     }
 
     private val shared = linkedMapOf<String, LoadedCape>()
@@ -189,7 +228,7 @@ object FloydCape : Module(
     fun availableCapeFiles(): List<String> = availableCapes()
 
     fun selectCape(name: String): Boolean {
-        val cape = availableCapes().firstOrNull { it.equals(name, ignoreCase = true) } ?: return false
+        val cape = CapeSource.match(name, availableCapes()) ?: return false
         selectedCape = cape
         reload()
         ModuleManager.saveConfigurations()
@@ -203,7 +242,7 @@ object FloydCape : Module(
             modMessage("No cape PNG/GIF files found.")
             return false
         }
-        val current = capes.indexOfFirst { it.equals(selectedCape, ignoreCase = true) }.takeIf { it >= 0 } ?: 0
+        val current = capes.indexOf(CapeSource.match(selectedCape, capes)).coerceAtLeast(0)
         return selectCape(capes[(current + direction).floorMod(capes.size)])
     }
 

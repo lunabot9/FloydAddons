@@ -21,12 +21,6 @@ public class FloydConeHatLayer extends RenderLayer<AvatarRenderState, PlayerMode
 
     @Override
     public void submit(PoseStack poseStack, SubmitNodeCollector collector, int light, AvatarRenderState state, float limbAngle, float limbDistance) {
-        if (gg.floyd.clickgui.FloydSettingsModelPreviews.isAppearanceEntity(state.id)
-                && !gg.floyd.clickgui.FloydSettingsModelPreviews.editingCone(state.id)
-                && gg.floyd.features.impl.cosmetic.FloydChinaHat.INSTANCE.getEnabled()) {
-            gg.floyd.features.impl.cosmetic.FloydChinaHat.preview(poseStack, collector);
-            return;
-        }
         if (!FloydConeHat.isSharedActiveFor(state.id) || state.isInvisible) return;
 
         poseStack.pushPose();

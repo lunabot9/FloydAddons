@@ -36,6 +36,19 @@ public abstract class LivingEntityRendererMixin {
         addLayer(new FloydPlayerModelLayer(parent));
     }
 
+    // Like the world pass, draw the hat at the entity origin before any model scaling.
+    @Inject(method = "submit(Lnet/minecraft/client/renderer/entity/state/LivingEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V", at = @At("HEAD"))
+    private void floydaddons$previewHat(LivingEntityRenderState state, com.mojang.blaze3d.vertex.PoseStack stack,
+            net.minecraft.client.renderer.SubmitNodeCollector collector,
+            net.minecraft.client.renderer.state.level.CameraRenderState camera, CallbackInfo ci) {
+        if (state instanceof AvatarRenderState avatar && avatar.id < 0
+                && gg.floyd.clickgui.FloydSettingsModelPreviews.isAppearanceEntity(avatar.id)
+                && !gg.floyd.clickgui.FloydSettingsModelPreviews.editingCone(avatar.id)
+                && gg.floyd.features.impl.cosmetic.FloydChinaHat.INSTANCE.getEnabled()) {
+            gg.floyd.features.impl.cosmetic.FloydChinaHat.preview(stack, collector, state.boundingBoxHeight, state.bodyRot);
+        }
+    }
+
     @Inject(method = "getRenderType", at = @At("HEAD"), cancellable = true)
     private void floydaddons$hideVanillaPlayerModel(LivingEntityRenderState state, boolean bodyVisible, boolean translucent, boolean glowing, CallbackInfoReturnable<RenderType> cir) {
         if (!((Object) this instanceof AvatarRenderer<?>) || !(state instanceof AvatarRenderState avatarState)) return;

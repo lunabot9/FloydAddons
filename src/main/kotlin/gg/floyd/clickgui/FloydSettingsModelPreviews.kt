@@ -35,16 +35,22 @@ import org.joml.Vector3f
 @Composable internal fun NativePreview(kind: String, id: String, modifier: Modifier) {
     val key = remember(kind, id) { Any() }
     DisposableEffect(key) { onDispose { FloydSettingsModelPreviews.remove(key) } }
-    Box(modifier.onGloballyPositioned { FloydSettingsModelPreviews.place(key, kind, id, it.boundsInWindow()) })
+    val window = androidx.compose.ui.platform.LocalWindowInfo.current
+    Box(modifier.onGloballyPositioned {
+        FloydSettingsModelPreviews.place(key, kind, id, it.boundsInWindow(), window.containerSize)
+    })
 }
 
 /** Submit native items/entities after Compose, at its clipped on-screen coordinates. */
 object FloydSettingsModelPreviews {
-    private data class Preview(val kind: String, val id: String, val bounds: Rect)
+    private data class Preview(val kind: String, val id: String, val bounds: Rect, val viewport: androidx.compose.ui.unit.IntSize)
     private val previews = linkedMapOf<Any, Preview>()
+    private var visiblePreviews: List<Preview>? = null
     private val mobs = hashMapOf<String, LivingEntity?>()
     private var cachedLevel: Any? = null
     private var previewScale = 0
+    private var armorTick = Int.MIN_VALUE
+    private var armorShown = false
     private var appearancePlayer: RemotePlayer? = null
     private var espPlayer: RemotePlayer? = null
     private var renderingEsp = false
@@ -54,8 +60,13 @@ object FloydSettingsModelPreviews {
     private var lastRendered = emptyList<String>()
     private val guiState = GuiRenderState()
     private var guiRenderer: GuiRenderer? = null
-    internal fun place(key: Any, kind: String, id: String, bounds: Rect) { previews[key] = Preview(kind, id, bounds) }
-    internal fun remove(key: Any) { previews.remove(key) }
+    internal fun place(key: Any, kind: String, id: String, bounds: Rect, viewport: androidx.compose.ui.unit.IntSize) {
+        val preview = Preview(kind, id, bounds, viewport)
+        if (previews[key] == preview) return
+        previews[key] = preview
+        visiblePreviews = null
+    }
+    internal fun remove(key: Any) { previews.remove(key); visiblePreviews = null }
     @JvmStatic fun editingCone(id: Int) = isAppearanceEntity(id) && AppearanceEditor.module == "Cone Hat"
     @JvmStatic fun editingBasePlayer(id: Int) = isAppearanceEntity(id) && AppearanceEditor.module != "Player Model"
     @JvmStatic fun isAppearanceEntity(id: Int): Boolean = appearancePlayer?.id == id && mc.screen is FloydSettingsScreen
@@ -76,6 +87,7 @@ object FloydSettingsModelPreviews {
         "bounds" to previews.values.map { mapOf("kind" to it.kind, "id" to it.id, "x" to it.bounds.left, "y" to it.bounds.top, "w" to it.bounds.width, "h" to it.bounds.height) })
     private fun releaseAppearance() {
         appearancePlayer?.let { gg.floyd.features.impl.cosmetic.VanillaMobPlayerModel.releasePreview(it) }
+        armorTick = Int.MIN_VALUE
         appearancePlayer = null
     }
     fun close() {
@@ -84,13 +96,17 @@ object FloydSettingsModelPreviews {
     }
     @JvmStatic fun renderAfterCompose() {
         if (mc.screen !is FloydSettingsScreen) {
-            close()
+            if (guiRenderer != null) close()
+            return
+        }
+        if (previews.isEmpty()) {
+            lastRendered = emptyList()
             return
         }
         val renderer = guiRenderer ?: createRenderer().also { guiRenderer = it }
         val graphics = GuiGraphicsExtractor(mc, guiState, 0, 0)
         // The vanilla entity PIP owns one texture. Flush each entity before another can overwrite it.
-        try { render(graphics) { flush(renderer) }; flush(renderer) }
+        try { render(graphics) { flush(renderer) } }
         finally { renderer.endFrame() }
     }
     private fun createRenderer(): GuiRenderer {
@@ -134,16 +150,23 @@ object FloydSettingsModelPreviews {
     }
     private fun render(graphics: GuiGraphicsExtractor, flushEntities: () -> Unit) {
         if (cachedLevel !== mc.level) { cachedLevel = mc.level; mobs.clear(); releaseAppearance(); espPlayer = null }
-        val scale = mc.window.width.toFloat() / mc.window.guiScaledWidth
+        var pendingBlocks = false
         val rendered = mutableListOf<String>()
         graphics.nextStratum()
-        for (preview in previews.values.toList()) {
+        val frame = visiblePreviews ?: previews.values.toList().also { visiblePreviews = it }
+        for (preview in frame) {
             renderingMobEsp = preview.kind == "mobesp"
             renderingEsp = preview.kind == "esp" || renderingMobEsp
             val b = preview.bounds
             if (b.width < 4 || b.height < 4) continue
-            val l = (b.left / scale).toInt(); val t = (b.top / scale).toInt()
-            val r = (b.right / scale).toInt(); val bottom = (b.bottom / scale).toInt()
+            // Compose positions can be in logical points on Retina. Convert each axis
+            // from the layout viewport directly to Minecraft GUI coordinates.
+            val viewport = preview.viewport
+            if (viewport.width <= 0 || viewport.height <= 0) continue
+            val sx = mc.window.guiScaledWidth.toFloat() / viewport.width
+            val sy = mc.window.guiScaledHeight.toFloat() / viewport.height
+            val l = (b.left * sx).toInt(); val t = (b.top * sy).toInt()
+            val r = (b.right * sx).toInt(); val bottom = (b.bottom * sy).toInt()
             if (r <= l || bottom <= t) continue
             graphics.enableScissor(l, t, r, bottom)
             try {
@@ -163,16 +186,23 @@ object FloydSettingsModelPreviews {
                         val entity = if (preview.kind == "esp") {
                             val player = mc.player ?: continue
                             val clone = espPlayer ?: gg.floyd.utils.ClientPreviewEntities.assignId(RemotePlayer(level, player.gameProfile)).also { espPlayer = it }
-                            for (slot in EquipmentSlot.entries) clone.setItemSlot(slot, player.getItemBySlot(slot).copy())
+                            for (slot in EquipmentSlot.entries) {
+                                val stack = player.getItemBySlot(slot)
+                                if (!ItemStack.matches(clone.getItemBySlot(slot), stack)) clone.setItemSlot(slot, stack.copy())
+                            }
                             clone
                         } else if (preview.kind == "appearance") {
                             val player = mc.player ?: continue
                             val clone = appearancePlayer ?: gg.floyd.utils.ClientPreviewEntities.assignId(RemotePlayer(level, player.gameProfile)).also { appearancePlayer = it }
                             // Keep the preview in its neutral pose, independent of either held item.
-                            for (slot in EquipmentSlot.entries) {
-                                if (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND) continue
-                                val stack = if (AppearanceEditor.showArmor) player.getItemBySlot(slot) else ItemStack.EMPTY
-                                if (!ItemStack.matches(clone.getItemBySlot(slot), stack)) clone.setItemSlot(slot, stack.copy())
+                            if (armorTick != player.tickCount || armorShown != AppearanceEditor.showArmor) {
+                                armorTick = player.tickCount
+                                armorShown = AppearanceEditor.showArmor
+                                for (slot in EquipmentSlot.entries) {
+                                    if (slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND) continue
+                                    val stack = if (armorShown) player.getItemBySlot(slot) else ItemStack.EMPTY
+                                    if (!ItemStack.matches(clone.getItemBySlot(slot), stack)) clone.setItemSlot(slot, stack.copy())
+                                }
                             }
                             gg.floyd.features.impl.cosmetic.VanillaMobPlayerModel.previewEntityFor(clone)
                         } else mobs.getOrPut(preview.id) {
@@ -231,8 +261,10 @@ object FloydSettingsModelPreviews {
                 }
                 rendered += "${preview.kind}:${preview.id}"
             } finally { graphics.disableScissor() }
-            if (preview.kind != "block") flushEntities()
+            pendingBlocks = preview.kind == "block"
+            if (!pendingBlocks) flushEntities()
         }
+        if (pendingBlocks) flushEntities()
         lastRendered = rendered
     }
 }

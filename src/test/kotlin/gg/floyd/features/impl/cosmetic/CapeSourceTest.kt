@@ -15,6 +15,14 @@ class CapeSourceTest {
     @TempDir
     lateinit var tempDir: Path
 
+    @Test
+    fun `Mac resource forks are skipped and decomposed filenames resolve`() {
+        Files.createFile(tempDir.resolve("._cape.png"))
+        Files.createFile(tempDir.resolve("cape.png"))
+        assertEquals(listOf("cape.png"), CapeSource.files(tempDir))
+        assertEquals("cafe\u0301.png", CapeSource.match("CAF\u00c9.PNG", listOf("cafe\u0301.png")))
+    }
+
     private class Shown(val aspect: Float)
 
     private val fallback = Shown(CapeAspect.FALLBACK)

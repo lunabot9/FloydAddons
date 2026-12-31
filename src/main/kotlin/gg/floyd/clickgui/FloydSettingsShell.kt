@@ -145,7 +145,7 @@ fun FloydSidebar() {
     val highlight = remember { Animatable(target) }
     // A new destination slides the highlight there; scrolling the list carries it with its row at once.
     LaunchedEffect(editorOpen, selectedIndex) {
-        highlight.animateTo(currentTarget, tween(220, easing = FastOutSlowInEasing))
+        highlight.animateTo(currentTarget, tween(140, easing = FastOutSlowInEasing))
         highlight.snapTo(currentTarget)
     }
     LaunchedEffect(scroll, px) { if (!highlight.isRunning) highlight.snapTo(currentTarget) }
@@ -298,7 +298,7 @@ internal fun FloydSettingsList(tree: Tree, page: String, search: Boolean) {
             }
         }
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 26.dp),
+            LazyColumn(Modifier.fillMaxSize().elasticEdge(list), state = list, contentPadding = PaddingValues(horizontal = 26.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(sections, key = { it.name }) { section ->
                     FloydModuleSection(section, search, page)

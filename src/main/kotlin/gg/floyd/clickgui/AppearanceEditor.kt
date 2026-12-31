@@ -5,6 +5,8 @@ import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -12,7 +14,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
@@ -125,8 +126,8 @@ internal fun AppearanceStage(modifier: Modifier, progress: Float, module: String
                     val delta = change.position - down.position
                     if (delta.getDistance() > viewConfiguration.touchSlop) dragging = true
                     if (dragging) {
-                        editor.yaw = (startYaw + delta.x * 360f / size.width) % 360f
-                        editor.elevation = (startElevation + delta.y * 360f / size.height) % 360f
+                        editor.yaw = (startYaw - delta.x * 360f / size.width) % 360f
+                        editor.elevation = (startElevation - delta.y * 360f / size.height) % 360f
                     }
                     change.consume()
                     if (!change.pressed) break
@@ -176,8 +177,11 @@ internal fun AppearanceSettings(module: String, progress: Float) {
         Spacer(Modifier.height(16.dp))
         val scroll = rememberScrollState()
         Box(Modifier.fillMaxSize()) {
-            Column(Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
+            Column(Modifier.fillMaxSize().elasticEdge(scroll).verticalScroll(scroll).padding(horizontal = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (module == "Custom Cape") gg.floyd.features.impl.cosmetic.FloydCape.issue()?.let {
+                    Text(it, color = FloydOneConfigTheme.accent)
+                }
                 if (module == "Cone Hat" && FloydChinaHat.enabled)
                     Text("China Hat takes priority in game. Turn it off to wear Cone Hat.", color = FloydOneConfigTheme.accent)
                 props.forEachIndexed { index, prop -> key(prop) {
@@ -192,21 +196,17 @@ internal fun AppearanceSettings(module: String, progress: Float) {
                         }
                         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(label, fontSize = 17.sp)
-                            Text("Use $name", Modifier.clickable {
+                            Text("Use $name", Modifier.clip(theme.buttonShape).background(theme.componentBackground).clickable {
                                 mode.set(if (single) 2 else 1)
                                 bumpResetEpoch(mode)
-                            }, color = FloydOneConfigTheme.accent)
+                            }.padding(horizontal = 12.dp, vertical = 8.dp), color = FloydOneConfigTheme.accent)
                         }
                     }
                     // Stagger the first screenful. Reversing the same progress folds cards back on Back.
                     val start = .4f + index.coerceAtMost(8) * .023f
                     val reveal = ((progress - start) / (1f - start)).coerceIn(0f, 1f)
-                    Box(Modifier.fillMaxWidth().graphicsLayer {
-                        transformOrigin = TransformOrigin(1f, 0f)
-                        alpha = reveal
-                        scaleX = .9f + .1f * reveal
-                        scaleY = .6f + .4f * reveal
-                        translationY = -24.dp.toPx() * (1f - reveal)
+                    Box(Modifier.fillMaxWidth().drawWithContent {
+                        clipRect(left = size.width * (1f - reveal)) { this@drawWithContent.drawContent() }
                     }) {
                         ConfigListRow(ConfigListEntry.Item(SettingNode.Leaf(prop)))
                     }

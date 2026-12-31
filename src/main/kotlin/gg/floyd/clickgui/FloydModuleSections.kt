@@ -49,13 +49,13 @@ object FloydModuleEnableVisualizer:Visualizer {
                 }
                 return@Row
             }
-            CompositionLocalProvider(LocalOptionWidth provides (optionWidth-48.dp)) { BooleanOption(option) }
-            Box(Modifier.size(40.dp).onGloballyPositioned { control.placed(it.boundsInWindow()) }
+            CompositionLocalProvider(LocalOptionWidth provides (optionWidth-56.dp)) { BooleanOption(option) }
+            Box(Modifier.size(48.dp, 40.dp).onGloballyPositioned { control.placed(it.boundsInWindow()) }
                 .semantics { contentDescription="${if(control.rotation>90)"Collapse" else "Expand"} module settings" }
                 .clickable(interactionSource=remember { MutableInteractionSource() },indication=null) {
                     control.activate()
                 },contentAlignment=Alignment.Center) {
-                Canvas(Modifier.size(18.dp).rotate(control.rotation)) {
+                Canvas(Modifier.size(20.dp).rotate(control.rotation)) {
                     drawLine(color,Offset(size.width*.2f,size.height*.35f),Offset(size.width*.5f,size.height*.65f),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
                     drawLine(color,Offset(size.width*.5f,size.height*.65f),Offset(size.width*.8f,size.height*.35f),2.dp.toPx(),androidx.compose.ui.graphics.StrokeCap.Round)
                 }
@@ -102,7 +102,8 @@ object FloydModuleExpansion {
     }
     val key="${if(search)"search:$page" else "category:$page"}:${section.name}"
     val appearance = AppearanceEditor.supports(section.name)
-    val expanded=!appearance && FloydModuleExpansion.isExpanded(key,search)
+    val expandable = section.settings.isNotEmpty()
+    val expanded=expandable && !appearance && FloydModuleExpansion.isExpanded(key,search)
     val rotation by animateFloatAsState(if(expanded)180f else 0f,tween(220))
     var bounds by remember(key) { mutableStateOf(androidx.compose.ui.geometry.Rect.Zero) }
     val arrowBounds=bounds
@@ -112,12 +113,16 @@ object FloydModuleExpansion {
         "arrowWidth" to arrowBounds.width,"arrowBackground" to false,"fullWidthCard" to true)) }
     Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(8.dp)) {
         Text(section.name,color=theme.textColor,fontSize=20.sp)
+        if (!appearance && !expandable) {
+            ConfigListRow(section.toggle)
+            return@Column
+        }
         CompositionLocalProvider(LocalModuleExpansionControl provides ModuleExpansionControl({
             if (appearance) AppearanceEditor.open(section.name) else FloydModuleExpansion.toggle(key,search)
         }, appearance, rotation) { bounds=it }) {
             ConfigListRow(section.toggle)
         }
-        AnimatedVisibility(expanded,enter=expandVertically(tween(220))+fadeIn(tween(150)),exit=shrinkVertically(tween(220))+fadeOut(tween(120))) {
+        AnimatedVisibility(expanded,enter=expandVertically(tween(220), expandFrom = Alignment.Top),exit=shrinkVertically(tween(220), shrinkTowards = Alignment.Top)) {
             Column(Modifier.fillMaxWidth().padding(start=12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 section.settings.forEach { ConfigListRow(it) }
             }

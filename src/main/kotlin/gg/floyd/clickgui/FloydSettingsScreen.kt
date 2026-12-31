@@ -148,7 +148,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
                 LocalCloseRequest provides { onClose() }) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     val animatedProgress by androidx.compose.animation.core.animateFloatAsState(
-                        if (AppearanceEditor.active) 1f else 0f, tween(480))
+                        if (AppearanceEditor.active) 1f else 0f, tween(340))
                     val editor = AppearanceEditor.module
                     val progress = if (editor == null) 0f else animatedProgress
                     val w = with(LocalDensity.current) { window.width.toDp() }
@@ -156,6 +156,7 @@ class FloydSettingsScreen : ComposeScreen(RenderMode.CONTINUOUS) {
                     val rail = 510.dp
                     val inset = 18.dp
                     if (progress > 0f && editor != null) {
+                        Box(Modifier.fillMaxSize().background(androidx.compose.ui.graphics.Color.Black.copy(alpha = .22f * progress)))
                         AppearanceStage(Modifier.align(Alignment.CenterStart).width(w - rail - inset)
                             .fillMaxHeight(), progress, editor)
                     }

@@ -2,6 +2,12 @@
 @file:OptIn(org.polyfrost.design.ui.ExperimentalDesignUiApi::class)
 package gg.floyd.clickgui.controls
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.blur
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.border
@@ -270,7 +276,20 @@ class TextOptionData(val prop: Property<*>)
     val prop = option.prop as Property<Boolean>
     var value by remember(prop, resets[prop]) { mutableStateOf(prop.get()) }
     Box(Modifier.width(LocalOptionWidth.current), contentAlignment = Alignment.CenterEnd) {
-        Switch(value, { prop.set(it); value = prop.get() })
+        val pulse = remember(prop) { Animatable(1f) }
+        val scope = rememberCoroutineScope()
+        Switch(value, { requested ->
+            prop.set(requested)
+            val actual = prop.get()
+            if (value != actual) scope.launch {
+                pulse.animateTo(1.075f, tween(65))
+                pulse.animateTo(1f, tween(110))
+            }
+            value = actual
+        }, modifier = Modifier.graphicsLayer {
+            scaleX = pulse.value
+            scaleY = pulse.value
+        }.heightIn(min = 36.dp))
     }
 }
 
@@ -291,7 +310,7 @@ class TextOptionData(val prop: Property<*>)
     val hovered by interaction.collectIsHoveredAsState()
     val background = if (primary) gg.floyd.clickgui.FloydOneConfigTheme.accent else theme.componentBackground
     val width = if (dropdown) Modifier.width(LocalOptionWidth.current) else Modifier.widthIn(max = LocalOptionWidth.current)
-    Box(width.clip(theme.buttonShape)
+    Box(width.heightIn(min = 34.dp).widthIn(min = 34.dp).clip(theme.buttonShape)
         .background(if (hovered) background.copy(alpha = .75f) else background)
         .then(if (dropdown || keybind) Modifier.border(1.dp, theme.borderColor, theme.buttonShape) else Modifier)
         .clickable(interactionSource = interaction, indication = null, onClick = action)
@@ -339,23 +358,22 @@ class TextOptionData(val prop: Property<*>)
             Text(prop.title.orEmpty(), fontSize = 15.sp, fontWeight = FontWeight.Medium)
             if (!prop.description.isNullOrBlank()) Text(prop.description, color = theme.textColorSecondary, fontSize = 13.sp)
         }
-        prop.getMetadata<Any>("default")?.let { default ->
+        val default = prop.getMetadata<Any>("default")
+        if (default != null) {
             Box {
-                Canvas(Modifier.size(24.dp).alpha(if (hovered || resetMenuOpen) 1f else 0f)
+                val opacity by animateFloatAsState(if (hovered || resetMenuOpen) 1f else 0f, tween(90))
+                val morph by animateFloatAsState(if (resetMenuOpen) 1f else 0f, tween(145))
+                Canvas(Modifier.size(32.dp).alpha(opacity)
                     .semantics { contentDescription = "Actions for ${prop.title}" }
-                    .clickable(enabled = hovered || resetMenuOpen) { resetMenuOpen = !resetMenuOpen }) {
-                    for (i in -1..1) drawCircle(theme.textColorSecondary, 1.5.dp.toPx(),
+                    .clickable(enabled = hovered || resetMenuOpen) { resetMenuOpen = !resetMenuOpen }
+                    .blur((1.5f * (1f - kotlin.math.abs(2f * morph - 1f))).dp)) {
+                    val radius = 5.dp.toPx()
+                    val delta = Offset(radius, radius)
+                    val cross = theme.textColor.copy(alpha = morph)
+                    drawLine(cross, center - delta, center + delta, 1.6.dp.toPx(), StrokeCap.Round)
+                    drawLine(cross, center + Offset(-radius, radius), center + Offset(radius, -radius), 1.6.dp.toPx(), StrokeCap.Round)
+                    for (i in -1..1) drawCircle(theme.textColorSecondary.copy(alpha = 1f - morph), 1.5.dp.toPx(),
                         Offset(size.width / 2, size.height / 2 + i * 5.dp.toPx()))
-                }
-                if (resetMenuOpen) Popup(alignment = Alignment.TopEnd, onDismissRequest = { resetMenuOpen = false }) {
-                    Box(Modifier.background(theme.popupBackground, theme.buttonShape)
-                        .border(1.dp, theme.borderColor, theme.buttonShape).padding(6.dp)) {
-                        ControlButton("Reset to default") {
-                            (prop as Property<Any>).set(default)
-                            gg.floyd.clickgui.FloydOneConfig.refreshSettings()
-                            resetMenuOpen = false
-                        }
-                    }
                 }
             }
         }
@@ -364,6 +382,16 @@ class TextOptionData(val prop: Property<*>)
             SettingsControlDiagnostics.visible[prop.id] = mapOf("x" to bounds.center.x, "y" to bounds.center.y,
                 "width" to bounds.width, "height" to bounds.height, "control" to visualizer.javaClass.simpleName,
                 "compactActions" to true, "resetVisible" to (hovered || resetMenuOpen), "resetMenuOpen" to resetMenuOpen)
-        }) { key(resets[prop]) { visualizer.visualize(prop) } }
+        }, contentAlignment = Alignment.CenterEnd) {
+            if (resetMenuOpen && default != null) {
+                Box(Modifier.width(LocalOptionWidth.current), contentAlignment = Alignment.CenterStart) {
+                    ControlButton("Reset to default") {
+                        resetMenuOpen = false
+                        (prop as Property<Any>).set(default)
+                        gg.floyd.clickgui.FloydOneConfig.refreshSettings()
+                    }
+                }
+            } else key(resets[prop]) { visualizer.visualize(prop) }
+        }
     }
 }
