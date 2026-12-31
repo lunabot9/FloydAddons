@@ -32,7 +32,7 @@ object FloydGemstoneTracker : Module(
         desc = "Idle time in minutes:seconds before resetting or pausing. Server swaps do not reset the session."))
     private val timeout by timeoutSetting
     private val pauseWhenIdle by BooleanSetting("Pause When Idle", false,
-        desc = "Pause at the idle limit, keeping totals and freezing session time. Mining resumes the session. Off resets and hides it.")
+        desc = "Pause at the idle limit. After 5 minutes paused, the HUD hides until mining resumes. Totals are kept. Off resets the session.")
     private val reset by ActionSetting("Reset Session", desc = "Clear the current mining session and hide the HUD.") { session.reset() }
     private val session = GemstoneSession()
     private val target = FloydPanelStyle.PanelTarget.GEMSTONE_TRACKER
@@ -48,7 +48,7 @@ object FloydGemstoneTracker : Module(
         on<TickEvent.ClientEnd> {
             val time = now()
             session.expire(time, timeout * 1000L, pauseWhenIdle)
-            if (!npcOnly && session.startedMs != null) GemstonePrices.refresh(time)
+            if (!npcOnly && session.showHud(time)) GemstonePrices.refresh(time)
         }
         // Deliberately no WorldEvent reset: loading screens and server swaps keep the ledger.
     }
@@ -68,13 +68,21 @@ object FloydGemstoneTracker : Module(
         session.chat(component.string, details, now(), timeout * 1000L, pauseWhenIdle)
     }
 
+    internal fun previewPauseBoundary(resume: Boolean) {
+        check(FabricLoader.getInstance().isDevelopmentEnvironment && mc.singleplayerServer != null && enabled && pauseWhenIdle)
+        val idle = timeout * 1000L
+        if (!resume) session.reset()
+        val mined = if (resume) now() else now() - idle - 297_000L
+        session.chat("PRISTINE! You found Flawed Peridot Gemstone x20!", emptyList(), mined, idle, true)
+    }
+
     override fun onDisable() { super.onDisable(); session.reset() }
 
     private data class Layout(val rows: List<Pair<String, String>>, val width: Int, val height: Int, val pad: Int)
     private fun layout(example: Boolean): Layout {
         val time = now()
         session.expire(time, timeout * 1000L, pauseWhenIdle)
-        if (!example && session.startedMs == null) return Layout(emptyList(), 0, 0, 0)
+        if (!example && !session.showHud(time)) return Layout(emptyList(), 0, 0, 0)
         val preview = session.startedMs == null
         val seconds = if (preview) 120.0 else session.elapsedSeconds(time)
         val coins = if (preview) 1_280_000.0 else session.coins(quality) { gem, q -> GemstonePrices.price(gem, q, npcOnly, time) }
@@ -123,7 +131,7 @@ object FloydGemstoneTracker : Module(
         val elapsed = session.elapsedSeconds(time)
         val coins = session.coins(quality) { gem, q -> GemstonePrices.price(gem, q, npcOnly, time) }
         return mapOf("enabled" to enabled, "active" to (session.startedMs != null),
-            "visible" to (enabled && hud.enabled && session.startedMs != null && mc.level != null && !mc.options.hideGui),
+            "visible" to (enabled && hud.enabled && session.showHud(time) && mc.level != null && !mc.options.hideGui),
             "roughCounts" to session.roughCounts.toMap(), "coins" to coins,
             "coinsPerHour" to if (elapsed > 0) coins / elapsed * 3600 else 0.0,
             "gemsPerHour" to if (elapsed > 0) session.gems(quality) / elapsed * 3600 else 0.0,

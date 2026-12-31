@@ -112,7 +112,9 @@ object FloydCamera {
     /** Invoked by [FloydFreelook.onDisable]. */
     @JvmStatic
     fun endFreelook() {
+        if (!freelook) return
         freelook = false
+        mc.options.setCameraType(CameraType.FIRST_PERSON)
     }
 
     @JvmStatic

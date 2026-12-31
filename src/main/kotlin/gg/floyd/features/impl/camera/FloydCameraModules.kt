@@ -44,13 +44,20 @@ object FloydFreecam : Module(
 
 object FloydFreelook : Module(
     name = "Freelook",
+    key = null, // Register both existing bindings below so they cannot double-toggle.
     category = Category.CAMERA,
     description = "Orbit camera around the player.",
 ) {
     var distance by NumberSetting("Distance", 4.0f, 1.0f, 20.0f, 0.5f, desc = "Third-person freelook distance.")
-    private val toggleKey by KeybindSetting("Toggle Freelook", GLFW.GLFW_KEY_V, desc = "Floyd freelook toggle key.").onPress {
-        toggle()
-        if (ClickGUIModule.enableNotification) moduleToggle(name, enabled)
+    private val toggleKey by KeybindSetting("Toggle Freelook", GLFW.GLFW_KEY_V,
+        desc = "Press once to orbit and again to return to first person.").onPress(repeat = false) { onKeybind() }
+    private val alternate = registerSetting(KeybindSetting("Keybind", GLFW.GLFW_KEY_UNKNOWN,
+        desc = "Optional second key for Freelook."))
+
+    init {
+        alternate.onPress(repeat = false) {
+            if (alternate.value != toggleKey) onKeybind()
+        }
     }
 
     override fun onEnable() {

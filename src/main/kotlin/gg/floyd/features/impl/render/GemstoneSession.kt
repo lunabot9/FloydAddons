@@ -3,6 +3,7 @@ package gg.floyd.features.impl.render
 /** Counts mined drops in rough equivalents. Server/world lifetime never owns this session. */
 internal class GemstoneSession {
     companion object {
+        private const val PAUSED_HUD_LIMIT_MS = 5 * 60_000L
         val npcRoughPrices = linkedMapOf("Ruby" to 3.0, "Amber" to 4.0, "Sapphire" to 4.0,
             "Jade" to 4.0, "Amethyst" to 4.0, "Topaz" to 5.0, "Jasper" to 6.0,
             "Opal" to 4.0, "Aquamarine" to 6.0, "Citrine" to 6.0, "Onyx" to 6.0, "Peridot" to 6.0)
@@ -21,6 +22,9 @@ internal class GemstoneSession {
     private var pausedAtMs: Long? = null
     private var excludedMs = 0L
     val paused: Boolean get() = pausedAtMs != null
+
+    fun showHud(now: Long): Boolean =
+        startedMs != null && (pausedAtMs?.let { now - it <= PAUSED_HUD_LIMIT_MS } ?: true)
 
     fun reset() {
         roughCounts.clear(); startedMs = null; lastMinedMs = null; lastGemstone = null; pendingSackMs = null

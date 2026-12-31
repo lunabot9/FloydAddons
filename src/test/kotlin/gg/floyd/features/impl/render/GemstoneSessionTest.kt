@@ -4,6 +4,23 @@ import org.junit.jupiter.api.Test
 import kotlin.test.*
 
 class GemstoneSessionTest {
+    @Test fun `HUD hides after five paused minutes and returns with preserved totals on each resume`() {
+        val session = GemstoneSession()
+        assertFalse(session.showHud(0))
+        session.chat(pristine, emptyList(), 0, 90_000, true)
+        assertTrue(session.showHud(0))
+        session.expire(390_001, 90_000, true)
+        assertTrue(session.showHud(390_000))
+        assertFalse(session.showHud(390_001))
+        assertEquals(90.0, session.elapsedSeconds(400_000))
+        session.chat(pristine, emptyList(), 400_000, 90_000, true)
+        assertTrue(session.showHud(400_000))
+        assertEquals(3200L, session.roughCounts["Peridot"])
+        session.expire(490_000, 90_000, true)
+        assertTrue(session.showHud(790_000))
+        assertFalse(session.showHud(790_001))
+    }
+
     @Test fun `idle pause freezes at deadline and repeated resumes exclude every paused interval`() {
         val session = GemstoneSession()
         session.chat(pristine, emptyList(), 0, 5000, true)

@@ -1,5 +1,12 @@
 # Floyd Addons 6.3
 
+## Updated 6.3 downloads
+
+Download the JAR again if you installed the original 6.3 build.
+
+- **Freelook** returns to first person when switched off or when you cycle perspective. Holding the toggle key or assigning the same key twice no longer causes repeated toggles.
+- **Gemstone Tracker** hides after more than five minutes paused. The next qualifying drop brings the overlay back with your previous totals and active mining time.
+
 ## Cosmetic previews
 
 - Drag the player in either direction to rotate it. Both axes now respond in the opposite direction from 6.2. Releasing the mouse returns to the 20° view and resumes rotation.
