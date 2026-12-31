@@ -8,6 +8,10 @@
   "observability": {
     "enabled": true
   },
+  "durable_objects": {
+    "bindings": [{ "name": "LIVE", "class_name": "AppearanceUpdates" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AppearanceUpdates"] }],
   "d1_databases": [
     {
       "binding": "DB",

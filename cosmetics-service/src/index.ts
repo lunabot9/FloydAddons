@@ -2,6 +2,7 @@ import { sanitizeAppearance } from "./appearance";
 
 interface Env {
   DB: D1Database;
+  LIVE: DurableObjectNamespace;
 }
 
 interface ChallengeRow {
@@ -29,11 +30,47 @@ const TRUSTED_PLAYER_CERTIFICATE_KEYS = [
   "MIICIjANBgkqhkiG9w0BAQEFAAOCAg8AMIICCgKCAgEAt4t9NPuu7cktclnaH7eZj0omkLcJHeLz5MKsyJEntHZ0INtuBjSSul3Pp3pBeJN8k3ADdcdBLUN90bcAi7WsQqTx3Ft363q3W7TbM8j2iTEdp/0uVspoRt/DP1tkaWFs/w2WwUv9jbVoBUzfUc4pSTIxRwdjmqjZQfvjwKNDbOx3IhP2H0WXodbISejPi1wBZqNW4m1rnZAXp/EpUguxA8mobCa4vUCBkyFDyXdl69/wUSJHyCPmgcMJ364OlAhIqtwVPShBZObvrK/f0BYk6ShJD3N7TFDatSYsIIdcTKRknaIm91s+EsMrdB9U4Yw+ZJ/pyCB4S3vk8zfDCnb0DWIxYH3/EMzaxl77djmTmMzi/JDITup5z3jfWtRZmrAhU2/+W5IO5hEpo3/bCS9PXIY5xb41Lmp2ZO8dXKtyD66Chchy0W129n8vPl2GIruOdrxsjZAHnneyAb9jm0uaGaphwnEnuecX/qgHY6ZMtayvLLsPst8PO6R1vufMy8WqjK+j7LnC1krL7CPDg0NEhyQTmw5l+NCNjSlvB1juM9V4PARg0bYCOkGXm7ydRCjSSH8CJXZpwnd5cBB5WKAX3KPzutRgMi/LFwNSMZzFuUyXaYOZPpD259yqph1LmGqegEdDriACVU+dVEONFMm8eIuBofe7ljmsAFKW9BINwK0CAwEAAQ==",
 ] as const;
 
+function live(env: Env) {
+  return env.LIVE.get(env.LIVE.idFromName("appearance-updates"));
+}
+
+// Hibernating sockets only receive invalidations for their subscribed players.
+// No public route forwards notification writes into this object.
+export class AppearanceUpdates {
+  constructor(private state: DurableObjectState) {}
+
+  async fetch(request: Request): Promise<Response> {
+    if (request.method === "POST") {
+      const uuid = await request.text();
+      for (const socket of this.state.getWebSockets()) {
+        try {
+          const ids = socket.deserializeAttachment() as string[] | null;
+          if (ids?.includes(uuid)) socket.send("changed");
+        } catch { /* disconnected */ }
+      }
+      return new Response(null, { status: 204 });
+    }
+    const [client, server] = Object.values(new WebSocketPair());
+    this.state.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  webSocketMessage(socket: WebSocket, message: string | ArrayBuffer) {
+    if (typeof message !== "string" || message.length > 1650) return socket.close(1008, "Invalid subscription");
+    const ids = message.split(",");
+    if (ids.length > 50 || !ids.every(id => UUID_PATTERN.test(id))) return socket.close(1008, "Invalid subscription");
+    socket.serializeAttachment(ids);
+    socket.send("ready");
+  }
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     try {
       return await route(request, env);
     } catch (error) {
+      if (error instanceof Error && error.message === "request_too_large") return json({ error: "request_too_large" }, 413);
+      if (error instanceof SyntaxError || (error instanceof Error && error.message === "missing_body")) return json({ error: "invalid_body" }, 400);
       console.error(error);
       return json({ error: "internal_error" }, 500);
     }
@@ -43,7 +80,22 @@ export default {
 async function route(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   if (request.method === "GET" && url.pathname === "/health") {
-    return json({ ok: true, service: "floyd-cosmetics", protocolVersion: 1 });
+    return json({ ok: true, service: "floyd-cosmetics", protocolVersion: 1, features: ["chinaHat", "capePixels", "liveUpdates"] });
+  }
+  if (request.method === "GET" && url.pathname === "/v1/live" && request.headers.get("Upgrade")?.toLowerCase() === "websocket") {
+    return live(env).fetch(request);
+  }
+  const cape = /^\/v1\/capes\/([a-f0-9-]{32,36})\/([a-f0-9]{64})$/.exec(url.pathname);
+  if (request.method === "GET" && cape) {
+    const uuid = normalizeUuid(cape[1]);
+    if (!uuid) return json({ error: "not_found" }, 404);
+    const row = await env.DB.prepare(
+      "SELECT json_extract(appearance_json, '$.capePixels') AS pixels FROM appearances WHERE uuid = ? AND json_extract(appearance_json, '$.cape.id') = ?"
+    ).bind(uuid, cape[2]).first<{ pixels: string }>();
+    if (!row?.pixels) return json({ error: "not_found" }, 404);
+    return new Response(Uint8Array.from(atob(row.pixels), c => c.charCodeAt(0)), {
+      headers: { "Content-Type": "application/octet-stream", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store" },
+    });
   }
   if (request.method === "GET" && url.pathname === "/v1/appearances") {
     return lookupAppearances(url, env);
@@ -70,7 +122,7 @@ async function lookupAppearances(url: URL, env: Env): Promise<Response> {
 
   const placeholders = uuids.map(() => "?").join(",");
   const result = await env.DB.prepare(
-    `SELECT uuid, appearance_json FROM appearances WHERE uuid IN (${placeholders})`
+    `SELECT uuid, json_remove(appearance_json, '$.capePixels') AS appearance_json FROM appearances WHERE json_valid(appearance_json) AND uuid IN (${placeholders})`
   ).bind(...uuids).all<{ uuid: string; appearance_json: string }>();
   const appearances: Record<string, unknown> = {};
   for (const row of result.results) {
@@ -80,7 +132,7 @@ async function lookupAppearances(url: URL, env: Env): Promise<Response> {
       // Ignore a damaged row instead of failing the whole batched lookup.
     }
   }
-  return json({ appearances }, 200, { "Cache-Control": "public, max-age=5" });
+  return json({ appearances }, 200, { "Cache-Control": "no-store" });
 }
 
 async function createChallenge(request: Request, env: Env): Promise<Response> {
@@ -228,12 +280,19 @@ function concatBytes(...parts: Uint8Array[]): Uint8Array {
 async function publishAppearance(request: Request, env: Env): Promise<Response> {
   const session = await authenticate(request, env);
   if (session === null) return json({ error: "unauthorized" }, 401);
-  const appearance = sanitizeAppearance(await readJson(request));
+  const body = await readJson(request, 360_000);
+  const appearance = sanitizeAppearance(body);
+  const capePixels = appearance.cape.enabled ? body.capePixels : undefined;
+  if (capePixels !== undefined && !validCape(capePixels)) return json({ error: "invalid_cape" }, 400);
+  appearance.cape.id = typeof capePixels === "string" ? await sha256(capePixels) : "default";
   const now = Date.now();
   await env.DB.prepare(
     `INSERT INTO appearances (uuid, appearance_json, updated_at) VALUES (?, ?, ?)
      ON CONFLICT(uuid) DO UPDATE SET appearance_json = excluded.appearance_json, updated_at = excluded.updated_at`
-  ).bind(session.uuid, JSON.stringify(appearance), now).run();
+  ).bind(session.uuid, JSON.stringify({ ...appearance, capePixels }), now).run();
+  try {
+    await live(env).fetch("https://internal/change", { method: "POST", body: session.uuid });
+  } catch { /* Clients also periodically refresh their directory. */ }
   return json({ ok: true, appearance, updatedAt: now });
 }
 
@@ -248,10 +307,34 @@ async function authenticate(request: Request, env: Env): Promise<SessionRow | nu
   return row !== null && row.expires_at > Date.now() ? row : null;
 }
 
-async function readJson(request: Request): Promise<Record<string, unknown>> {
+// Big-endian width, height, frame count, then delay (all uint16) and ARGB pixels per frame.
+export function validCape(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 350_000) return false;
+  let bytes: string;
+  try { bytes = atob(value); } catch { return false; }
+  if (btoa(bytes) !== value) return false;
+  const u16 = (i: number) => bytes.charCodeAt(i) * 256 + bytes.charCodeAt(i + 1);
+  const w = u16(0), h = u16(2), frames = u16(4);
+  return w > 0 && w <= 256 && h > 0 && h <= 256 && frames > 0 && frames <= 64 &&
+    w * h * frames <= 65536 && bytes.length === 6 + frames * (2 + 4 * w * h);
+}
+
+async function readJson(request: Request, limit = 16_384): Promise<Record<string, unknown>> {
   const contentLength = Number(request.headers.get("Content-Length") ?? 0);
-  if (contentLength > 16_384) throw new Error("request_too_large");
-  const value: unknown = await request.json();
+  if (contentLength > limit) throw new Error("request_too_large");
+  const reader = request.body?.getReader();
+  if (!reader) throw new Error("missing_body");
+  let total = 0;
+  const decoder = new TextDecoder();
+  let text = "";
+  while (true) {
+    const chunk = await reader.read();
+    if (chunk.done) break;
+    total += chunk.value.byteLength;
+    if (total > limit) { await reader.cancel(); throw new Error("request_too_large"); }
+    text += decoder.decode(chunk.value, { stream: true });
+  }
+  const value: unknown = JSON.parse(text + decoder.decode());
   return value !== null && typeof value === "object" && !Array.isArray(value)
     ? value as Record<string, unknown>
     : {};

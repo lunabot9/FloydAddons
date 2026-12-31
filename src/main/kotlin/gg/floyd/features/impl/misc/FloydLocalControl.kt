@@ -911,7 +911,7 @@ object FloydLocalControl : Module(
                     checkNotNull(info).setTabListDisplayName(body["text"]?.takeIf { !it.isJsonNull }?.asString?.let(net.minecraft.network.chat.Component::literal))
                 }
                 "fontWorldFixture" -> gg.floyd.utils.font.WorldFontCompatFixture.setEnabled(body["enabled"]?.asBoolean ?: true)
-                "playerEspFixture" -> gg.floyd.features.impl.render.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0)
+                "playerEspFixture" -> gg.floyd.features.impl.render.PlayerEspFixture.setEnabled(body["enabled"]?.asBoolean ?: true, number(body, "distance")?.toDouble() ?: 7.0, number(body, "side")?.toDouble() ?: 2.0, body["cosmetics"]?.asBoolean ?: false)
                 "mobEspVisualFixture" -> gg.floyd.features.impl.render.MobEspVisualFixture.create(body["star"]?.asBoolean ?: false)
                 "slayerBossVisibilityFixture" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.create()
                 "slayerBossVisibilityOwner" -> gg.floyd.features.impl.render.SlayerBossVisibilityFixture.changeOtherOwner(body["own"]?.asBoolean ?: false)

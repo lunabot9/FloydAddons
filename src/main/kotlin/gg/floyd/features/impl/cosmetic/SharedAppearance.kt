@@ -13,6 +13,27 @@ data class SharedModelAppearance(
 
 data class SharedCapeAppearance(val enabled: Boolean = false, val id: String = "default")
 
+data class SharedChinaHat(
+    val enabled: Boolean = false,
+    val radius: Float = .7f, val height: Float = .3f, val position: Float = .1f,
+    val rotation: Float = 5f, val angles: Int = 8, val firstPerson: Boolean = false,
+    val shade: Boolean = true, val colorMode: Int = 0,
+    val single: Int = 0x0050ff, val tip: Int = 0xff00ff, val brim: Int = 0x5a0aff,
+    val theme: Int = 0xffffff,
+) {
+    fun sanitized() = copy(
+        radius = radius.safe(.5f, 1f, .7f), height = height.safe(.1f, .7f, .3f),
+        position = position.safe(-.5f, .5f, .1f), rotation = rotation.safe(0f, 5f, 5f),
+        angles = angles.coerceIn(4, 90), colorMode = colorMode.coerceIn(0, 3),
+        single = single.coerceIn(0, 0xffffff), tip = tip.coerceIn(0, 0xffffff),
+        brim = brim.coerceIn(0, 0xffffff), theme = theme.coerceIn(0, 0xffffff)
+    )
+    private fun Float.safe(min: Float, max: Float, fallback: Float) =
+        if (isFinite()) coerceIn(min, max) else fallback
+}
+
+private val capeHash = Regex("[0-9a-f]{64}")
+
 data class SharedConeAppearance(
     val enabled: Boolean = false,
     val id: String = "default",
@@ -41,6 +62,7 @@ data class SharedAppearance(
     val version: Int = SHARED_APPEARANCE_VERSION,
     val model: SharedModelAppearance = SharedModelAppearance(),
     val cape: SharedCapeAppearance = SharedCapeAppearance(),
+    val chinaHat: SharedChinaHat = SharedChinaHat(),
     val cone: SharedConeAppearance = SharedConeAppearance(),
     val skin: SharedSkinAppearance = SharedSkinAppearance(),
     val size: SharedSizeAppearance = SharedSizeAppearance(),
@@ -52,8 +74,10 @@ data class SharedAppearance(
             id = FloydPlayerModelSelection.canonicalModelName(model.id)
                 ?: FloydPlayerModelSelection.models.first()
         ),
-        cape = cape.copy(id = "default"),
+        cape = cape.copy(id = cape.id.takeIf { cape.enabled && capeHash.matches(it) } ?: "default"),
+        chinaHat = chinaHat.sanitized(),
         cone = cone.copy(
+            enabled = cone.enabled && !chinaHat.enabled,
             id = "default",
             height = cone.height.coerceIn(0.1f, 1.5f),
             radius = cone.radius.coerceIn(0.05f, 0.8f),

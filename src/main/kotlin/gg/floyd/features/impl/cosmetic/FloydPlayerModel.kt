@@ -36,6 +36,7 @@ internal object FloydPlayerModelSelection {
             .removePrefix("minecraft:")
             .lowercase()
             .replace(' ', '_')
+        if (normalizedId == "low_poly_tung" || normalizedId == "low_poly_tung_tung_sahur") return LOW_POLY_TUNG_MODEL
         if (normalizedId == "minion") return MINION_MODEL
 
         VanillaMobCatalog.labelForId(normalizedId)?.let { return it }

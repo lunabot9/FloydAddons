@@ -19,7 +19,7 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Oringo-style local cosmetic, using the modern deferred world geometry pass. */
+/** Local and shared hats use the same deferred geometry pass. */
 object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
     description = "Translucent rotating hat with rainbow, gradient, single, and theme colors.") {
     private val radius by NumberSetting("Radius", .7f, .5f, 1f, .01f, desc = "Hat brim radius.")
@@ -40,21 +40,29 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
     private val green2 by NumberSetting("Green 2", 10, 0, 255, 1, desc = "Brim green.").withDependency { colorMode == 1 }
     private val blue2 by NumberSetting("Blue 2", 255, 0, 255, 1, desc = "Brim blue.").withDependency { colorMode == 1 }
 
-    private fun color(index: Int, tip: Boolean, alpha: Int): Int {
+    internal fun appearance() = SharedChinaHat(
+        enabled, radius, height, position, rotation, angles, firstPerson, shade, colorMode,
+        AwtColor(red, green, blue).rgb and 0xffffff,
+        AwtColor(red1, green1, blue1).rgb and 0xffffff,
+        AwtColor(red2, green2, blue2).rgb and 0xffffff,
+        if (colorMode == 3) ClickGUI.accent() and 0xffffff else 0xffffff
+    )
+
+    private fun SharedChinaHat.color(index: Int, tip: Boolean, alpha: Int): Int {
         val rgb = when (colorMode) {
             0 -> AwtColor.HSBtoRGB(index.toFloat() / angles, .65f, 1f)
-            1 -> if (tip) AwtColor(red1, green1, blue1).rgb else AwtColor(red2, green2, blue2).rgb
+            1 -> if (tip) this.tip else brim
             3 -> {
-                val base = AwtColor(ClickGUI.accent())
+                val base = AwtColor(theme)
                 val wave = 1f - .3f * (sin(index.toDouble() / angles * PI)).toFloat()
                 AwtColor((base.red * wave).toInt(), (base.green * wave).toInt(), (base.blue * wave).toInt()).rgb
             }
-            else -> AwtColor(red, green, blue).let { if (tip) it.darker().darker() else it }.rgb
+            else -> AwtColor(single).let { if (tip) it.darker().darker() else it }.rgb
         }
         return (rgb and 0xFFFFFF) or (alpha shl 24)
     }
 
-    private inline fun faces(center: net.minecraft.world.phys.Vec3, yaw: Float,
+    private inline fun SharedChinaHat.faces(center: net.minecraft.world.phys.Vec3, yaw: Float,
         emit: (ColoredTriangleData, Int, Int) -> Unit) {
         val tip = center.add(0.0, height.toDouble(), 0.0)
         val ticks = (mc.player?.tickCount ?: 0) + mc.deltaTracker.getGameTimeDeltaPartialTick(false)
@@ -80,7 +88,7 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
             fun vertex(v: net.minecraft.world.phys.Vec3, argb: Int, dy: Float = 0f) {
                 out.addVertex(pose, v.x.toFloat(), v.y.toFloat() + dy, v.z.toFloat()).setColor(argb)
             }
-            faces(net.minecraft.world.phys.Vec3(0.0, .5 + position, 0.0), 0f) { tri, start, end ->
+            appearance().faces(net.minecraft.world.phys.Vec3(0.0, .5 + position, 0.0), 0f) { tri, start, end ->
                 vertex(tri.a, tri.ca); vertex(tri.b, tri.cb); vertex(tri.c, tri.cc); vertex(tri.a, tri.ca)
                 vertex(tri.b, start); vertex(tri.c, end); vertex(tri.c, end, -.012f); vertex(tri.b, start, -.012f)
             }
@@ -88,19 +96,20 @@ object FloydChinaHat : Module("China Hat", category = Category.COSMETIC,
         stack.popPose()
     }
 
+    internal fun draw(event: RenderEvent.Extract, player: net.minecraft.world.entity.player.Player, hat: SharedChinaHat) {
+        if (!hat.enabled || player.isInvisible || player.isSpectator) return
+        val depth = !FloydXray.isActive()
+        val center = player.renderPos.add(0.0, player.bbHeight.toDouble() + hat.position, 0.0)
+        hat.faces(center, player.yBodyRot) { tri, start, end ->
+            event.consumer.coloredTriangles.add(if (depth) tri else tri.copy(depth = false))
+            event.drawLine(listOf(tri.b, tri.c), Color(start), Color(end), depth = depth, thickness = 2f)
+        }
+    }
+
     init {
         on<RenderEvent.Extract> {
             if (!enabled || (mc.options.cameraType.isFirstPerson && !firstPerson)) return@on
-            val player = mc.player ?: return@on
-            if (player.isInvisible || player.isSpectator) return@on
-            // X-Ray terrain still writes depth. Match the visible player instead of letting
-            // those translucent walls erase the hat's fill and brim.
-            val depth = !FloydXray.isActive()
-            val center = player.renderPos.add(0.0, player.bbHeight.toDouble() + position, 0.0)
-            faces(center, player.yBodyRot) { tri, start, end ->
-                consumer.coloredTriangles.add(if (depth) tri else tri.copy(depth = false))
-                drawLine(listOf(tri.b, tri.c), Color(start), Color(end), depth = depth, thickness = 2f)
-            }
+            draw(this, mc.player ?: return@on, appearance())
         }
     }
 }

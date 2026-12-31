@@ -45,6 +45,7 @@ export function sanitizeAppearance(input: unknown) {
   const model = record(root.model);
   const cape = record(root.cape);
   const cone = record(root.cone);
+  const hat = record(root.chinaHat);
   const skin = record(root.skin);
   const size = record(root.size);
   const neckHider = record(root.neckHider);
@@ -57,9 +58,24 @@ export function sanitizeAppearance(input: unknown) {
       id: modelIdLabel,
       showHeads: bool(model.showHeads),
     },
-    cape: { enabled: bool(cape.enabled), id: "default" },
+    cape: { enabled: bool(cape.enabled), id: bool(cape.enabled) && typeof cape.id === "string" && /^[a-f0-9]{64}$/.test(cape.id) ? cape.id : "default" },
+    chinaHat: {
+      enabled: bool(hat.enabled),
+      radius: clamp(hat.radius, .5, 1, .7),
+      height: clamp(hat.height, .1, .7, .3),
+      position: clamp(hat.position, -.5, .5, .1),
+      rotation: clamp(hat.rotation, 0, 5, 5),
+      angles: Math.trunc(clamp(hat.angles, 4, 90, 8)),
+      firstPerson: bool(hat.firstPerson),
+      shade: hat.shade !== false,
+      colorMode: Math.trunc(clamp(hat.colorMode, 0, 3, 0)),
+      single: Math.trunc(clamp(hat.single, 0, 0xffffff, 0x0050ff)),
+      tip: Math.trunc(clamp(hat.tip, 0, 0xffffff, 0xff00ff)),
+      brim: Math.trunc(clamp(hat.brim, 0, 0xffffff, 0x5a0aff)),
+      theme: Math.trunc(clamp(hat.theme, 0, 0xffffff, 0xffffff)),
+    },
     cone: {
-      enabled: bool(cone.enabled),
+      enabled: bool(cone.enabled) && !bool(hat.enabled),
       id: "default",
       height: clamp(cone.height, 0.1, 1.5, 0.45),
       radius: clamp(cone.radius, 0.05, 0.8, 0.25),

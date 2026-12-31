@@ -1,5 +1,13 @@
 # Floyd Addons 6.2
 
+## Shared cosmetics update
+
+Download the refreshed 6.2 JAR on both clients for live updates. Turn on **Shared Cosmetics** and **Share My Appearance** to share your look. Viewers need **Show Other Players** enabled.
+
+- Other Floyd players can see your China Hat settings, including your theme color. Low Poly Tung keeps its selected model.
+- To share your selected PNG or animated GIF, enable **Share Cape Texture**. This publishes the cape pixels and timing to the public cosmetics service. Large images and long animations may be downsampled.
+- Nearby players receive live change notifications for up to 50 players, with a periodic refresh if the connection drops.
+
 ## Live cosmetic previews
 
 In **Cosmetic**, click **Open** beside Player Model, Player Size, Custom Skin, Custom Cape, Cone Hat or China Hat. The settings slide into a right-hand panel and changes appear on the player as you edit.

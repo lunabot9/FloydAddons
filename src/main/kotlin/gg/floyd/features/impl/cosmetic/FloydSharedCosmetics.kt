@@ -57,6 +57,13 @@ object FloydSharedCosmetics : Module(
         true,
         desc = "Publishes your supported appearance settings after Minecraft account verification."
     )
+    private val shareCape by BooleanSetting(
+        "Share Cape Texture", false,
+        desc = "Publishes the selected cape image or animation to the public cosmetics service with your appearance."
+    )
+    private val pendingCapes = mutableSetOf<String>()
+    private val failedCapes = mutableMapOf<String, Long>()
+    private var generation = 0L
     private var ticks = 0
     @Volatile private var session: AuthSession? = loadSession()
     @Volatile private var lastPublishedJson: String? = null
@@ -64,11 +71,48 @@ object FloydSharedCosmetics : Module(
     @Volatile private var lastSuccessMs = 0L
     @Volatile private var lastPublishMs = 0L
 
+    private val live = LiveCosmetics(http, URI.create(SERVICE_URL.replace("https:", "wss:") + "/v1/live"))
+    private var observed: Pair<SharedAppearance, String?>? = null
+    private var dirty = false
+    private var watched = emptySet<UUID>()
+
+    private fun snapshot() = if (shareMine) {
+        localAppearance() to FloydCape.selectedCape.takeIf { shareCape && FloydCape.enabled }
+    } else null
+
+    private fun watchChanges() {
+        val next = snapshot()
+        if (next != observed) {
+            observed = next
+            dirty = true
+        } else if (dirty && !publishInFlight.get()) {
+            dirty = false
+            if (shareMine) publishOrAuthenticate(SERVICE_URL) else withdraw()
+        }
+    }
+
     init {
+        on<gg.floyd.events.RenderEvent.Extract> {
+            if (!enabled || !showOthers || registry.size() == 0) return@on
+            for (player in mc.level?.players().orEmpty()) {
+                val hat = registry.get(player.uuid)?.chinaHat ?: continue
+                if (player.distanceToSqr(mc.player ?: return@on) > 128.0 * 128.0) continue
+                if (hat.enabled && !FloydSelfPlayer.isSelfEntity(player)) FloydChinaHat.draw(this, player, hat)
+            }
+        }
         on<TickEvent.ClientEnd> {
             SharedNeckHiderNames.setActive(enabled && showOthers)
+            if (!enabled || mc.level == null || mc.singleplayerServer != null) return@on
             if (++ticks >= POLL_INTERVAL_TICKS) {
                 ticks = 0
+                if (shareMine) publishOrAuthenticate(SERVICE_URL) else withdraw()
+                observed = snapshot()
+                dirty = publishInFlight.get()
+                live.changed.set(true)
+            } else if (ticks % 5 == 0) watchChanges()
+            if (!showOthers) {
+                if (watched.isNotEmpty()) clearDirectory()
+            } else if (ticks % 5 == 0 && !lookupInFlight.get() && (ticks % 40 == 0 || live.changed.get())) {
                 refresh()
             }
         }
@@ -76,9 +120,53 @@ object FloydSharedCosmetics : Module(
             ticks = POLL_INTERVAL_TICKS
         }
         on<WorldEvent.Unload> {
-            registry.clear()
-            SharedNeckHiderNames.clear()
+            clearDirectory()
             ticks = 0
+        }
+    }
+
+    private fun clearDirectory() {
+        live.close()
+        watched = emptySet()
+        generation++
+        registry.clear()
+        SharedNeckHiderNames.clear()
+        FloydCape.retainShared(emptySet())
+        failedCapes.clear()
+    }
+
+    override fun onDisable() {
+        super.onDisable()
+        clearDirectory()
+        withdraw()
+    }
+
+    override fun onEnable() {
+        super.onEnable()
+        ticks = POLL_INTERVAL_TICKS
+    }
+
+    internal fun requestCape(uuid: UUID, id: String) {
+        if (pendingCapes.size >= 4 || FloydCape.sharedCount() >= 32 || id in pendingCapes) return
+        if ((failedCapes[id] ?: 0L) > System.currentTimeMillis()) return
+        val epoch = generation
+        val request = HttpRequest.newBuilder(URI.create("$SERVICE_URL/v1/capes/$uuid/$id"))
+            .timeout(Duration.ofSeconds(10)).GET().build()
+        pendingCapes.add(id)
+        http.sendAsync(request, HttpResponse.BodyHandlers.ofInputStream()).thenApplyAsync { response ->
+            response.body().use { stream ->
+                check(response.statusCode() == 200)
+                val bytes = stream.readNBytes(CapePixels.MAX_BYTES + 1)
+                check(bytes.size <= CapePixels.MAX_BYTES && CapePixels.id(bytes) == id)
+                CapePixels.decode(bytes)
+            }
+        }.whenComplete { frames, failure ->
+            mc.execute {
+                pendingCapes.remove(id)
+                if (generation != epoch || !enabled || !showOthers || registry.get(uuid)?.cape?.id != id) return@execute
+                if (failure == null) FloydCape.installShared(id, frames)
+                else failedCapes[id] = System.currentTimeMillis() + 60_000
+            }
         }
     }
 
@@ -94,6 +182,7 @@ object FloydSharedCosmetics : Module(
     fun localAppearance(): SharedAppearance = SharedAppearance(
         model = SharedModelAppearance(FloydPlayerModel.enabled, FloydPlayerModel.selectedModel(), FloydPlayerModel.shouldShowHeads()),
         cape = SharedCapeAppearance(FloydCape.enabled),
+        chinaHat = FloydChinaHat.appearance(),
         cone = SharedConeAppearance(
             enabled = FloydConeHat.enabled,
             height = FloydConeHat.height(),
@@ -114,6 +203,9 @@ object FloydSharedCosmetics : Module(
         "enabled" to enabled,
         "showOthers" to showOthers,
         "shareMine" to shareMine,
+        "shareCape" to shareCape,
+        "liveConnected" to live.connected(),
+        "remoteCapes" to FloydCape.sharedCount(),
         "serviceConfigured" to normalizedServiceUrl().isNotEmpty(),
         "cachedPlayers" to registry.size(),
         "lookupInFlight" to lookupInFlight.get(),
@@ -134,20 +226,27 @@ object FloydSharedCosmetics : Module(
     private fun refresh() {
         val base = normalizedServiceUrl()
         if (!enabled || base.isEmpty()) return
-        if (shareMine) publishOrAuthenticate(base)
         if (!showOthers || !lookupInFlight.compareAndSet(false, true)) return
         val self = FloydSelfPlayer.localProfileIds()
         val profiles = mc.connection?.onlinePlayers.orEmpty()
             .filter { it.profile.id !in self }
             .associate { it.profile.id to it.profile.name }
-        val uuids = profiles.keys
+        val nearby = mc.level?.players().orEmpty().filter { it.uuid in profiles }
+            .sortedBy { mc.player?.distanceToSqr(it) }.map { it.uuid }
+        val uuids = (nearby + profiles.keys).distinct().take(100).toSet()
+        val epoch = generation
         if (uuids.isEmpty()) {
-            registry.clear()
-            SharedNeckHiderNames.clear()
+            clearDirectory()
             lookupInFlight.set(false)
             return
         }
 
+        live.watch(uuids.take(50).toSet())
+        if (!live.changed.getAndSet(false) && watched == uuids) {
+            lookupInFlight.set(false)
+            return
+        }
+        watched = uuids
         val encoded = URLEncoder.encode(uuids.joinToString(","), StandardCharsets.UTF_8)
         val request = runCatching {
             HttpRequest.newBuilder(URI.create("$base/v1/appearances?uuids=$encoded"))
@@ -166,8 +265,16 @@ object FloydSharedCosmetics : Module(
             try {
                 if (error != null) throw error
                 if (response.statusCode() !in 200..299) error("HTTP ${response.statusCode()}")
-                registry.replace(uuids, parseDirectory(response.body()))
-                SharedNeckHiderNames.replace(registry.nicknameMappings(profiles))
+                val records = parseDirectory(response.body()).filterKeys { it in uuids }
+                mc.execute {
+                    if (epoch != generation || !enabled || !showOthers) return@execute
+                    registry.clear()
+                    registry.replace(uuids, records)
+                    val ids = records.values.map { it.cape.id }.toSet()
+                    FloydCape.retainShared(ids)
+                    failedCapes.keys.retainAll(ids)
+                    SharedNeckHiderNames.replace(registry.nicknameMappings(profiles))
+                }
                 lastSuccessMs = System.currentTimeMillis()
                 lastError = null
             } catch (failure: Throwable) {
@@ -179,13 +286,25 @@ object FloydSharedCosmetics : Module(
         }
     }
 
+    private fun withdraw() {
+        if (lastPublishedJson == null || publishInFlight.get()) return
+        val active = validSession() ?: return
+        publish(SERVICE_URL, active, "{}", withdrawing = true)
+    }
+
     private fun publishOrAuthenticate(base: String) {
+        if (!enabled || !shareMine || mc.level == null || mc.singleplayerServer != null) return
         val activeSession = validSession()
         if (activeSession == null) {
             authenticate(base)
             return
         }
-        val appearanceJson = gson.toJson(localAppearance())
+        val body = gson.toJsonTree(localAppearance()).asJsonObject
+        if (shareCape) runCatching { FloydCape.sharePixels() }.getOrNull()?.let { body.addProperty("capePixels", it) }
+        publish(base, activeSession, gson.toJson(body))
+    }
+
+    private fun publish(base: String, activeSession: AuthSession, appearanceJson: String, withdrawing: Boolean = false) {
         if (appearanceJson == lastPublishedJson || !publishInFlight.compareAndSet(false, true)) return
         val request = jsonRequest("$base/v1/appearances/me", "PUT", appearanceJson, activeSession.token)
         if (request == null) {
@@ -200,7 +319,7 @@ object FloydSharedCosmetics : Module(
                     error("Cosmetics session expired")
                 }
                 if (response.statusCode() !in 200..299) error("Publish HTTP ${response.statusCode()}")
-                lastPublishedJson = appearanceJson
+                lastPublishedJson = if (withdrawing) null else appearanceJson
                 lastPublishMs = System.currentTimeMillis()
                 lastError = null
             } catch (failure: Throwable) {
@@ -208,6 +327,7 @@ object FloydSharedCosmetics : Module(
                 FloydAddonsMod.logger.debug("Shared cosmetics publish failed", failure)
             } finally {
                 publishInFlight.set(false)
+                if (!withdrawing) mc.execute { if (!enabled || !shareMine) withdraw() }
             }
         }
     }
@@ -272,7 +392,7 @@ object FloydSharedCosmetics : Module(
                         FloydAddonsMod.logger.info("[SharedCosmetics] Authentication failed: {}: {}", failure.javaClass.simpleName, lastError)
                     } finally {
                         authInFlight.set(false)
-                        if (session != null) publishOrAuthenticate(base)
+                        if (session != null) mc.execute { publishOrAuthenticate(base) }
                     }
                 }
                 return@challenge
@@ -355,7 +475,7 @@ object FloydSharedCosmetics : Module(
             val uuid = runCatching { UUID.fromString(key) }.getOrNull() ?: return@mapNotNull null
             val appearance = runCatching { gson.fromJson(value, SharedAppearance::class.java) }.getOrNull()
                 ?: return@mapNotNull null
-            uuid to appearance
+            uuid to (runCatching { appearance.sanitized() }.getOrNull() ?: return@mapNotNull null)
         }.toMap()
     }
 

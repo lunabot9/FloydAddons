@@ -67,11 +67,14 @@ object FloydCape : Module(
 
     @JvmStatic
     fun textureFor(id: Int): Identifier =
-        if (FloydSelfPlayer.isSelf(id)) texture() else builtinCape
+        if (FloydSelfPlayer.isSelf(id)) texture() else remote(id)?.let {
+            it.gif?.tick()
+            it.texture
+        } ?: builtinCape
 
     @JvmStatic
     fun aspectRatioFor(id: Int): Float =
-        if (FloydSelfPlayer.isSelf(id)) aspectRatio() else CapeAspect.FALLBACK
+        if (FloydSelfPlayer.isSelf(id)) aspectRatio() else remote(id)?.aspect ?: CapeAspect.FALLBACK
 
     @JvmStatic
     fun texture(): Identifier {
@@ -119,13 +122,64 @@ object FloydCape : Module(
 
     private fun show(image: NativeImage): LoadedCape {
         FloydAddonsMod.mc.textureManager.register(dynamicCape, LinearCapeTexture({ "floydaddons_cape" }, image))
-        return LoadedCape(dynamicCape, CapeAspect.of(image.width, image.height), null)
+        return LoadedCape(dynamicCape, CapeAspect.of(image.width, image.height), null, image)
     }
 
     private fun readBundledImage(): NativeImage =
         FloydAddonsMod.mc.resourceManager.getResource(builtinCape).orElseThrow().open().use(NativeImage::read)
 
-    private class LoadedCape(val texture: Identifier, val aspect: Float, val gif: GifTexture?)
+    private class LoadedCape(val texture: Identifier, val aspect: Float, val gif: GifTexture?, val image: NativeImage? = null) {
+        val pixels by lazy {
+            gif?.encode() ?: image?.let {
+                CapePixels.encode(it.width, it.height, intArrayOf(100)) { _, x, y -> it.getPixel(x, y) }
+            }
+        }
+    }
+
+    internal fun sharePixels(): String? {
+        if (!enabled || selectedCape.isBlank()) return null
+        // Missing selections can display a local fallback. Never publish a different file.
+        val file = availableCapes().firstOrNull { it.equals(selectedCape, true) } ?: return null
+        if (java.nio.file.Files.isSymbolicLink(capeDir.resolve(file))) return null
+        return current().pixels
+    }
+
+    private val shared = linkedMapOf<String, LoadedCape>()
+    private fun remote(entity: Int): LoadedCape? {
+        val cape = FloydSharedCosmetics.appearanceForEntity(entity)?.cape ?: return null
+        if (!cape.enabled || cape.id == "default") return null
+        shared[cape.id]?.let { return it }
+        val uuid = mc.level?.getEntity(entity)?.uuid ?: return null
+        FloydSharedCosmetics.requestCape(uuid, cape.id)
+        return null
+    }
+
+    internal fun installShared(id: String, data: CapePixels.Frames) {
+        if (id in shared || shared.size >= 32) return
+        val key = Identifier.fromNamespaceAndPath(FloydAddonsMod.MOD_ID, "cape/shared/$id")
+        val frames = data.pixels.map { pixels ->
+            NativeImage(data.width, data.height, false).also { image ->
+                pixels.forEachIndexed { i, argb -> image.setPixel(i % data.width, i / data.width, argb) }
+            }
+        }
+        val working = NativeImage(data.width, data.height, false)
+        working.copyFrom(frames.first())
+        val texture = LinearCapeTexture({ "floydaddons_shared_cape" }, working)
+        mc.textureManager.register(key, texture)
+        val aspect = CapeAspect.of(data.width, data.height)
+        shared[id] = LoadedCape(key, aspect, GifTexture(texture, frames, data.delays, aspect))
+    }
+
+    internal fun retainShared(ids: Set<String>) {
+        for (id in shared.keys.toList()) {
+            if (id in ids) continue
+            val old = shared.remove(id) ?: continue
+            mc.textureManager.release(old.texture)
+            old.gif?.close()
+        }
+    }
+
+    internal fun sharedCount() = shared.size
 
     @JvmStatic
     fun reload() {
@@ -273,6 +327,12 @@ object FloydCape : Module(
     ) {
         private var frameIndex = 0
         private var lastSwitchMs = System.currentTimeMillis()
+
+        fun encode() = CapePixels.encode(frames.first().width, frames.first().height, delaysMs) { i, x, y ->
+            frames[i].getPixel(x, y)
+        }
+
+        fun close() = frames.forEach { it.close() }
 
         fun tick() {
             if (frames.size <= 1) return

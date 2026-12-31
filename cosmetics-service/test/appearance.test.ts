@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { sanitizeAppearance } from "../src/appearance";
-import { verifyCertifiedChallenge } from "../src/index";
+import { validCape, verifyCertifiedChallenge } from "../src/index";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -13,7 +13,7 @@ describe("sanitizeAppearance", () => {
       skin: { enabled: true, id: "bad.png" },
       size: { enabled: true, x: -9, y: 9, z: 2 },
       neckHider: { enabled: true, nickname: "Floyd\u0000Name that is much longer than thirty-two characters" },
-    })).toEqual({
+    })).toMatchObject({
       version: 1,
       model: { enabled: true, id: "Tung Tung Sahur", showHeads: true },
       cape: { enabled: true, id: "default" },
@@ -22,6 +22,21 @@ describe("sanitizeAppearance", () => {
       size: { enabled: true, x: -1, y: 5, z: 2 },
       neckHider: { enabled: true, nickname: "FloydName that is much longer th" },
     });
+  });
+
+  it("keeps the owner theme and clamps hat geometry while hiding the cone", () => {
+    const a = sanitizeAppearance({ chinaHat: { enabled: true, theme: 123, angles: 99, radius: -1, shade: false }, cone: { enabled: true } });
+    expect(a.chinaHat).toMatchObject({ enabled: true, angles: 90, radius: .5, theme: 123, shade: false });
+    expect(a.cone.enabled).toBe(false);
+    expect(sanitizeAppearance({}).chinaHat.enabled).toBe(false);
+  });
+
+  it("accepts only complete bounded pixel frames", () => {
+    const header = String.fromCharCode(0,1,0,1,0,1,0,100);
+    expect(validCape(btoa(header + "abcd"))).toBe(true);
+    expect(validCape(btoa(header))).toBe(false);
+    expect(validCape("cape.png")).toBe(false);
+    expect(validCape(btoa(header + "abcde"))).toBe(false);
   });
 
   it("keeps client-owned model labels instead of rewriting them to the default", () => {
